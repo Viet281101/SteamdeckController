@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+:root {
+  --bg-base: #0b0e14;
+  --bg-surface: #131822;
+  --bg-elevated: #1b2230;
+  --text-primary: #f1f5f9;
+  --text-muted: #94a3b8;
+  --accent-primary: #1a9fff;
+  --border-default: #232c3d;
+  --state-error: #ef4444;
+  --state-success: #22c55e;
+  --state-warning: #f59e0b;
+
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco,
+    Consolas, monospace;
+}
+
+* {
+  border-color: var(--border-default);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+code,
+pre,
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+/* Custom calm dark-theme range slider (cross-engine, WebKitGTK friendly) */
+.deck-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  border: 1px solid var(--border-default);
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--accent-primary) 70%, transparent) 0%,
+    color-mix(in srgb, var(--accent-primary) 70%, transparent) var(--slider-pct, 50%),
+    var(--bg-elevated) var(--slider-pct, 50%),
+    var(--bg-elevated) 100%
+  );
+  outline: none;
+  cursor: pointer;
+}
+
+.deck-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--bg-surface);
+  border: 2px solid var(--accent-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--bg-base) 80%, transparent);
+  transition: transform 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.deck-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.08);
+  background: var(--bg-elevated);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-primary) 18%, transparent);
+}
+
+.deck-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-primary) 28%, transparent);
+}
+
+.deck-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--bg-surface);
+  border: 2px solid var(--accent-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--bg-base) 80%, transparent);
+  transition: transform 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.deck-slider:hover::-moz-range-thumb {
+  transform: scale(1.08);
+  background: var(--bg-elevated);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-primary) 18%, transparent);
+}

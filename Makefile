@@ -1,0 +1,44 @@
+export PATH := $(HOME)/.cargo/bin:$(PATH)
+DECK_HOST ?= deck@steamdeck.local
+AGENT_TARGET ?= x86_64-unknown-linux-musl
+
+.PHONY: help dev dev-web build check test install-agent agent-status agent-logs agent-restart clean
+
+help: ## Show available make commands
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
+
+dev: ## Run Tauri desktop app in dev mode (Linux WebKit safe)
+	cd app && WEBKIT_DISABLE_DMABUF_RENDERER=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 npm run tauri dev
+
+dev-web: ## Run React/Vite frontend only
+	cd app && npm run dev
+
+build: ## Build release binaries (static deck-agent + Tauri desktop app)
+	cargo build --release --target $(AGENT_TARGET) --manifest-path agent/Cargo.toml
+	cd app && npm run tauri build
+
+check: ## Run cargo check (agent & Tauri) and frontend TypeScript/Vite build
+	cargo check --manifest-path agent/Cargo.toml
+	cargo check --manifest-path app/src-tauri/Cargo.toml
+	cd app && npm run build
+
+test: ## Run Rust unit tests
+	cargo test --manifest-path agent/Cargo.toml
+	cargo test --manifest-path app/src-tauri/Cargo.toml
+
+install-agent: ## Build and install deck-agent to Steam Deck via SSH (DECK_HOST=deck@steamdeck.local)
+	./scripts/install-agent.sh $(DECK_HOST)
+
+agent-status: ## Check deck-agent service status and pairing PIN on Steam Deck
+	ssh $(DECK_HOST) "systemctl --user status deck-agent.service --no-pager; echo '--- config.toml ---'; cat ~/.config/deck-agent/config.toml"
+
+agent-logs: ## Stream live deck-agent logs from Steam Deck
+	ssh $(DECK_HOST) "journalctl --user -u deck-agent.service -f"
+
+agent-restart: ## Restart deck-agent service on Steam Deck
+	ssh $(DECK_HOST) "systemctl --user restart deck-agent.service"
+
+clean: ## Clean build artifacts
+	cargo clean --manifest-path agent/Cargo.toml
+	cargo clean --manifest-path app/src-tauri/Cargo.toml
+	rm -rf app/dist

@@ -1,0 +1,476 @@
+import React, { useEffect, useRef, useState } from "react";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  ClipboardPaste,
+  Gamepad2,
+  Keyboard,
+  Mouse,
+  Send,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { ClientMessage, GamepadButton, MouseButton } from "@/lib/protocol";
+
+interface RemoteInputViewProps {
+  connected: boolean;
+  send: (msg: ClientMessage) => void;
+}
+
+const STORAGE_SENSITIVITY_KEY = "deckcontrol.mouseSensitivity";
+
+interface DeckButtonProps {
+  btn: GamepadButton;
+  label: React.ReactNode;
+  connected: boolean;
+  onTrigger: (button: GamepadButton, pressed: boolean) => void;
+  className?: string;
+}
+
+function DeckButton({
+  btn,
+  label,
+  connected,
+  onTrigger,
+  className = "",
+}: DeckButtonProps) {
+  const pressedRef = useRef(false);
+
+  const press = () => {
+    if (!connected || pressedRef.current) return;
+    pressedRef.current = true;
+    onTrigger(btn, true);
+  };
+
+  const release = () => {
+    if (!pressedRef.current) return;
+    pressedRef.current = false;
+    onTrigger(btn, false);
+  };
+
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      size="sm"
+      disabled={!connected}
+      className={className}
+      onPointerDown={press}
+      onPointerUp={release}
+      onPointerCancel={release}
+      onPointerLeave={release}
+    >
+      {label}
+    </Button>
+  );
+}
+
+export function RemoteInputView({ connected, send }: RemoteInputViewProps) {
+  const [pasteText, setPasteText] = useState("");
+  const [clipboardNotice, setClipboardNotice] = useState<string | null>(null);
+  const [keyboardActive, setKeyboardActive] = useState(false);
+  const [mouseLocked, setMouseLocked] = useState(false);
+  const [sensitivity, setSensitivity] = useState<number>(() => {
+    const saved = Number(localStorage.getItem(STORAGE_SENSITIVITY_KEY));
+    return Number.isFinite(saved) && saved >= 1 && saved <= 6 ? saved : 2.5;
+  });
+  const lockAreaRef = useRef<HTMLDivElement | null>(null);
+  const pointerRemRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const pressedKeysRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    const handleLockChange = () => {
+      const locked =
+        lockAreaRef.current !== null &&
+        document.pointerLockElement === lockAreaRef.current;
+      setMouseLocked(locked);
+      if (!locked) {
+        pointerRemRef.current = { x: 0, y: 0 };
+        send({ type: "mouse_button", button: "left", pressed: false });
+        send({ type: "mouse_button", button: "right", pressed: false });
+        send({ type: "mouse_button", button: "middle", pressed: false });
+      }
+    };
+
+    document.addEventListener("pointerlockchange", handleLockChange);
+    return () => {
+      document.removeEventListener("pointerlockchange", handleLockChange);
+    };
+  }, [send]);
+
+  useEffect(() => {
+    if (!connected && document.pointerLockElement === lockAreaRef.current) {
+      document.exitPointerLock();
+    }
+  }, [connected]);
+
+  useEffect(() => {
+    const handleWindowBlur = () => {
+      if (pressedKeysRef.current.size > 0) {
+        pressedKeysRef.current.clear();
+        send({ type: "release_all" });
+      }
+      setKeyboardActive(false);
+    };
+    window.addEventListener("blur", handleWindowBlur);
+    return () => {
+      window.removeEventListener("blur", handleWindowBlur);
+    };
+  }, [send]);
+
+  const releaseHeldKeys = () => {
+    if (pressedKeysRef.current.size > 0) {
+      pressedKeysRef.current.clear();
+      send({ type: "release_all" });
+    }
+  };
+
+  const startMouseControl = () => {
+    if (!connected || !lockAreaRef.current) return;
+    lockAreaRef.current.requestPointerLock();
+  };
+
+  const mapMouseButton = (btn: number): MouseButton | null => {
+    if (btn === 0) return "left";
+    if (btn === 1) return "middle";
+    if (btn === 2) return "right";
+    return null;
+  };
+
+  const handlePasteAndSend = () => {
+    if (!pasteText || !connected) return;
+    send({ type: "text_paste", text: pasteText });
+    setPasteText("");
+    setClipboardNotice(null);
+  };
+
+  const handlePasteFromClipboard = async () => {
+    if (!connected) return;
+    setClipboardNotice(null);
+    try {
+      const clip = await navigator.clipboard.readText();
+      if (clip) {
+        send({ type: "text_paste", text: clip });
+      } else {
+        setClipboardNotice("Clipboard is empty.");
+      }
+    } catch {
+      setClipboardNotice("Clipboard access blocked — paste into the box instead.");
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!keyboardActive || !connected) return;
+    e.preventDefault();
+    if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      send({ type: "text_paste", text: e.key });
+      return;
+    }
+    const keyName = e.code || e.key;
+    pressedKeysRef.current.add(keyName);
+    send({ type: "key_event", key: keyName, pressed: true });
+  };
+
+  const handleKeyUp = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!keyboardActive || !connected) return;
+    e.preventDefault();
+    const keyName = e.code || e.key;
+    if (pressedKeysRef.current.has(keyName)) {
+      pressedKeysRef.current.delete(keyName);
+      send({ type: "key_event", key: keyName, pressed: false });
+    }
+  };
+
+  const triggerGamepad = (button: GamepadButton, pressed: boolean) => {
+    if (!connected) return;
+    send({ type: "gamepad_button", button, pressed });
+  };
+
+  return (
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Keyboard className="h-4 w-4 text-[var(--accent-primary)]" />
+            Live Keyboard & Paste
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div
+            tabIndex={0}
+            onFocus={() => setKeyboardActive(true)}
+            onBlur={() => {
+              setKeyboardActive(false);
+              releaseHeldKeys();
+            }}
+            onKeyDown={handleKeyDown}
+            onKeyUp={handleKeyUp}
+            className={`rounded-lg border border-dashed p-4 text-center text-sm transition-colors outline-none ${
+              keyboardActive
+                ? "border-[var(--accent-primary)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                : "border-[var(--border-default)] bg-[var(--bg-base)] text-[var(--text-muted)]"
+            }`}
+          >
+            {keyboardActive
+              ? "Keyboard capture active — type directly to send to Steam Deck"
+              : "Click here to capture laptop keyboard input"}
+          </div>
+
+          <div className="flex gap-2">
+            <Input
+              value={pasteText}
+              onChange={(e) => setPasteText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") handlePasteAndSend();
+              }}
+              placeholder="Type or paste URL, password, or command..."
+              disabled={!connected}
+            />
+            <Button
+              type="button"
+              onClick={handlePasteAndSend}
+              disabled={!connected || !pasteText}
+            >
+              <Send className="h-4 w-4" />
+              Send
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={handlePasteFromClipboard}
+              disabled={!connected}
+              title="Paste from clipboard and send immediately"
+            >
+              <ClipboardPaste className="h-4 w-4" />
+            </Button>
+          </div>
+          {clipboardNotice && (
+            <p className="text-xs text-[var(--state-warning)]">
+              {clipboardNotice}
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+          <CardTitle className="flex items-center gap-2">
+            <Mouse className="h-4 w-4 text-[var(--accent-primary)]" />
+            Mouse Control
+          </CardTitle>
+          {mouseLocked ? (
+            <Badge variant="success">Active · Press Esc to exit</Badge>
+          ) : (
+            <Badge variant="default">Standby</Badge>
+          )}
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div
+            ref={lockAreaRef}
+            onMouseMove={(e) => {
+              if (!mouseLocked || !connected) return;
+              const rawDx = e.movementX * sensitivity;
+              const rawDy = e.movementY * sensitivity;
+              const totalX = pointerRemRef.current.x + rawDx;
+              const totalY = pointerRemRef.current.y + rawDy;
+              const dx = Math.trunc(totalX);
+              const dy = Math.trunc(totalY);
+              pointerRemRef.current = { x: totalX - dx, y: totalY - dy };
+              if (dx !== 0 || dy !== 0) {
+                send({ type: "mouse_move", dx, dy });
+              }
+            }}
+            onMouseDown={(e) => {
+              if (!mouseLocked || !connected) return;
+              e.preventDefault();
+              const button = mapMouseButton(e.button);
+              if (button) {
+                send({ type: "mouse_button", button, pressed: true });
+              }
+            }}
+            onMouseUp={(e) => {
+              if (!mouseLocked || !connected) return;
+              e.preventDefault();
+              const button = mapMouseButton(e.button);
+              if (button) {
+                send({ type: "mouse_button", button, pressed: false });
+              }
+            }}
+            onContextMenu={(e) => {
+              if (mouseLocked) e.preventDefault();
+            }}
+            onWheel={(e) => {
+              if (!mouseLocked || !connected) return;
+              const dy = e.deltaY > 0 ? -1 : 1;
+              send({ type: "mouse_scroll", dy });
+            }}
+            className={`flex h-36 flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-4 text-center transition-colors ${
+              mouseLocked
+                ? "border-[var(--accent-primary)] bg-[var(--bg-elevated)]"
+                : "border-[var(--border-default)] bg-[var(--bg-base)]"
+            }`}
+          >
+            {mouseLocked ? (
+              <>
+                <p className="text-sm font-medium text-[var(--text-primary)]">
+                  Controlling Steam Deck Mouse
+                </p>
+                <p className="text-xs text-[var(--text-muted)]">
+                  Move, click (Left / Right / Middle), or scroll freely. Press{" "}
+                  <kbd className="rounded border border-[var(--border-default)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-primary)]">
+                    Esc
+                  </kbd>{" "}
+                  to return mouse to your laptop.
+                </p>
+              </>
+            ) : (
+              <>
+                <Button
+                  type="button"
+                  disabled={!connected}
+                  onClick={startMouseControl}
+                >
+                  <Mouse className="h-4 w-4" />
+                  Mouse Control
+                </Button>
+                <p className="text-xs text-[var(--text-muted)]">
+                  Locks laptop mouse to control Steam Deck directly. Press{" "}
+                  <kbd className="rounded border border-[var(--border-default)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-primary)]">
+                    Esc
+                  </kbd>{" "}
+                  anytime to exit.
+                </p>
+              </>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between gap-3 pt-1">
+            <label
+              htmlFor="mouse-sensitivity"
+              className="text-xs text-[var(--text-muted)] shrink-0"
+            >
+              Sensitivity:{" "}
+              <span className="font-mono text-[var(--text-primary)]">
+                {sensitivity.toFixed(1)}x
+              </span>
+            </label>
+            <input
+              id="mouse-sensitivity"
+              type="range"
+              min={1}
+              max={6}
+              step={0.5}
+              value={sensitivity}
+              onChange={(e) => {
+                const next = Number(e.target.value);
+                setSensitivity(next);
+                localStorage.setItem(STORAGE_SENSITIVITY_KEY, String(next));
+              }}
+              style={
+                {
+                  "--slider-pct": `${((sensitivity - 1) / (6 - 1)) * 100}%`,
+                } as React.CSSProperties
+              }
+              className="deck-slider w-full"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="lg:col-span-2">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Gamepad2 className="h-4 w-4 text-[var(--accent-primary)]" />
+            Virtual Deck Controls
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center justify-between gap-6">
+          <div className="grid grid-cols-3 gap-1.5 w-32">
+            <div />
+            <DeckButton
+              btn="DPAD_UP"
+              label={<ArrowUp className="h-4 w-4" />}
+              connected={connected}
+              onTrigger={triggerGamepad}
+            />
+            <div />
+            <DeckButton
+              btn="DPAD_LEFT"
+              label={<ArrowLeft className="h-4 w-4" />}
+              connected={connected}
+              onTrigger={triggerGamepad}
+            />
+            <div />
+            <DeckButton
+              btn="DPAD_RIGHT"
+              label={<ArrowRight className="h-4 w-4" />}
+              connected={connected}
+              onTrigger={triggerGamepad}
+            />
+            <div />
+            <DeckButton
+              btn="DPAD_DOWN"
+              label={<ArrowDown className="h-4 w-4" />}
+              connected={connected}
+              onTrigger={triggerGamepad}
+            />
+            <div />
+          </div>
+
+          <div className="flex items-center gap-3">
+            <DeckButton
+              btn="STEAM"
+              label="STEAM"
+              className="px-4"
+              connected={connected}
+              onTrigger={triggerGamepad}
+            />
+            <DeckButton
+              btn="QAM"
+              label="··· QAM"
+              className="px-4"
+              connected={connected}
+              onTrigger={triggerGamepad}
+            />
+          </div>
+
+          <div className="grid grid-cols-3 gap-1.5 w-32">
+            <div />
+            <DeckButton
+              btn="Y"
+              label="Y"
+              connected={connected}
+              onTrigger={triggerGamepad}
+            />
+            <div />
+            <DeckButton
+              btn="X"
+              label="X"
+              connected={connected}
+              onTrigger={triggerGamepad}
+            />
+            <div />
+            <DeckButton
+              btn="B"
+              label="B"
+              connected={connected}
+              onTrigger={triggerGamepad}
+            />
+            <div />
+            <DeckButton
+              btn="A"
+              label="A"
+              connected={connected}
+              onTrigger={triggerGamepad}
+            />
+            <div />
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

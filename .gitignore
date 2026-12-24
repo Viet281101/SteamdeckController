@@ -1,0 +1,15 @@
+# Rust build artifacts
+/agent/target/
+/app/src-tauri/target/
+/app/src-tauri/gen/
+
+# Node / Vite frontend
+/app/node_modules/
+/app/dist/
+
+# Local OS / editor noise
+.DS_Store
+*.swp
+*.swo
+.env
+.env.local

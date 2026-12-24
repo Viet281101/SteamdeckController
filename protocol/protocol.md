@@ -1,0 +1,59 @@
+# SteamDeck Controller Protocol (v1)
+
+Transport:
+- **Discovery:** mDNS service `_deckcontrol._tcp.local` (TXT records: `version=1`, `hostname`, `device_id`).
+- **Control & Input:** WebSocket at `ws://<host>:<port>/ws` (JSON text frames).
+- **File Transfer (Phase 2+):** HTTP Multipart at `http://<host>:<port>/api/...` with `Authorization: Bearer <token>`.
+
+## Error Shape
+
+All structured errors returned over HTTP or WebSocket follow:
+
+```json
+{
+  "type": "error",
+  "code": "UNAUTHORIZED",
+  "message": "Invalid or missing bearer token",
+  "details": null
+}
+```
+
+## Authentication & Pairing
+
+1. Client connects to `/ws` and sends either:
+   - `{"type":"pair","pin":"123456","client_name":"Ubuntu-Laptop"}` -> receives `{"type":"pair_ok","token":"...","device_name":"steamdeck"}`
+   - `{"type":"auth","token":"..."}` -> receives `{"type":"auth_ok","device_name":"steamdeck"}`
+2. Unauthenticated connections cannot send input events.
+
+## WebSocket Messages (Client -> Agent)
+
+- `{"type":"ping","ts":1700000000}`
+- `{"type":"pair","pin":"123456","client_name":"..."}`
+- `{"type":"auth","token":"..."}`
+- `{"type":"key_event","key":"KEY_A","pressed":true}`
+- `{"type":"text_paste","text":"hello world"}`
+- `{"type":"mouse_move","dx":12,"dy":-4}`
+- `{"type":"mouse_button","button":"left","pressed":true}`
+- `{"type":"mouse_scroll","dy":-1}`
+- `{"type":"gamepad_button","button":"STEAM","pressed":true}`
+  - Supported `button` values: `STEAM`, `QAM`, `DPAD_UP`, `DPAD_DOWN`, `DPAD_LEFT`, `DPAD_RIGHT`, `A`, `B`, `X`, `Y`, `LB`, `RB`, `START`, `SELECT`.
+- `{"type":"release_all"}` (releases all currently held virtual keys, mouse buttons, and gamepad buttons).
+
+## WebSocket Messages (Agent -> Client)
+
+- `{"type":"pong","ts":1700000000}`
+- `{"type":"pair_ok","token":"...","device_name":"..."}`
+- `{"type":"auth_ok","device_name":"..."}`
+- `{"type":"error","code":"...","message":"...","details":null}`
+
+## HTTP API (Phase 2+)
+
+All `/api/*` endpoints require `Authorization: Bearer <token>`.
+
+### OpenVPN / VPN Gate (`/api/vpn`)
+
+- `GET /api/vpn/profiles` -> `{"profiles":[{"name":"vpngate-jp","active":false}],"active":null}`
+- `POST /api/vpn/profiles` (JSON `{"name":"vpngate-jp","content":"..."}` or multipart `.ovpn` file) -> imports `.ovpn` into NetworkManager (`nmcli`).
+- `POST /api/vpn/connect` (`{"name":"vpngate-jp"}`) -> disconnects any active VPN and activates the selected profile.
+- `POST /api/vpn/disconnect` -> disconnects the active VPN profile.
+- `DELETE /api/vpn/profiles/{name}` -> deletes the saved `.ovpn` profile and NetworkManager connection.

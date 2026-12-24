@@ -1,0 +1,67 @@
+mod config;
+mod http_auth;
+mod mdns;
+mod protocol;
+mod uinput;
+mod vpn;
+mod ws;
+
+use anyhow::Result;
+use axum::{
+    routing::{delete, get, post},
+    Router,
+};
+use config::AgentConfig;
+use mdns::MdnsAdvertiser;
+use std::net::SocketAddr;
+use std::sync::Arc;
+use tokio::sync::RwLock;
+use tower_http::cors::CorsLayer;
+use tracing::info;
+use uinput::InputHandle;
+use ws::{ws_handler, AppState};
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "deck_agent=info".into()),
+        )
+        .init();
+
+    let config_path = AgentConfig::config_path();
+    let cfg = AgentConfig::load_or_create(&config_path)?;
+    let port = cfg.port;
+    let device_name = cfg.device_name.clone();
+    info!(
+        "loaded config from {} (pairing PIN: {})",
+        config_path.display(),
+        cfg.pairing_pin
+    );
+
+    let input = InputHandle::spawn()?;
+    let _mdns = MdnsAdvertiser::start(&device_name, port)?;
+
+    let state = AppState {
+        config: Arc::new(RwLock::new(cfg)),
+        config_path,
+        input,
+    };
+
+    let app = Router::new()
+        .route("/ws", get(ws_handler))
+        .route("/health", get(|| async { "ok" }))
+        .route("/api/vpn/profiles", get(vpn::list_profiles).post(vpn::import_profile))
+        .route("/api/vpn/connect", post(vpn::connect_profile))
+        .route("/api/vpn/disconnect", post(vpn::disconnect_vpn))
+        .route("/api/vpn/profiles/{name}", delete(vpn::delete_profile))
+        .layer(CorsLayer::permissive())
+        .with_state(state);
+
+    let addr = SocketAddr::from(([0, 0, 0, 0], port));
+    let listener = tokio::net::TcpListener::bind(addr).await?;
+    info!("deck-agent listening on ws://{addr}/ws");
+    axum::serve(listener, app).await?;
+    Ok(())
+}
