@@ -4,6 +4,7 @@ mod flatpak;
 mod games;
 mod http_auth;
 mod mdns;
+mod mods;
 mod protocol;
 mod shortcuts;
 mod steam_vdf;
@@ -90,6 +91,15 @@ async fn main() -> Result<()> {
         .route(
             "/api/games/{app_id}/launch-options",
             put(games::set_launch_options),
+        )
+        .route(
+            "/api/games/{app_id}/mods/deploy",
+            post(mods::deploy_mod).layer(DefaultBodyLimit::disable()),
+        )
+        .route("/api/games/{app_id}/backups", get(mods::list_mod_backups))
+        .route(
+            "/api/games/{app_id}/backups/{backup_id}/restore",
+            post(mods::restore_backup),
         )
         .layer(CorsLayer::permissive())
         .with_state(state);

@@ -386,3 +386,144 @@ export function setGameLaunchOptions(
     },
   );
 }
+
+// --- Safe Mod & Localization Deployment (Phase 3 Unit 3.2) ---
+
+export type ModTargetRoot = "game" | "compatdata_pfx";
+
+export interface ModDeployResponse {
+  app_id: string;
+  backup_id: string;
+  target_dir: string;
+  files_deployed: number;
+  files_overwritten: number;
+  files_added: number;
+  backup_path: string;
+}
+
+export interface ModBackupManifest {
+  backup_id: string;
+  app_id: string;
+  game_name: string;
+  source_filename: string;
+  target_root: ModTargetRoot;
+  target_dir: string;
+  created_at: number;
+  backed_up_files: string[];
+  added_files: string[];
+}
+
+export interface ModBackupsListResponse {
+  app_id: string;
+  backups: ModBackupManifest[];
+}
+
+export interface ModRestoreResponse {
+  app_id: string;
+  backup_id: string;
+  files_restored: number;
+  files_removed: number;
+}
+
+export interface DeployModOptions {
+  target: ModTargetRoot;
+  subpath?: string;
+  extractZip?: boolean;
+  stripTopDir?: boolean;
+  onProgress?: (percent: number) => void;
+}
+
+export function deployGameMod(
+  host: string,
+  appId: string,
+  file: File,
+  options: DeployModOptions,
+): Promise<ModDeployResponse> {
+  const token = getSavedToken();
+  if (!token) {
+    return Promise.reject(
+      new Error("Pair or connect to the Steam Deck first."),
+    );
+  }
+
+  return new Promise((resolve, reject) => {
+    const form = new FormData();
+    form.append("target", options.target);
+    if (options.subpath?.trim()) {
+      form.append("subpath", options.subpath.trim());
+    }
+    form.append("extract_zip", (options.extractZip ?? true) ? "true" : "false");
+    form.append(
+      "strip_top_dir",
+      (options.stripTopDir ?? false) ? "true" : "false",
+    );
+    form.append("file", file, file.name);
+
+    const xhr = new XMLHttpRequest();
+    xhr.open(
+      "POST",
+      `http://${host}/api/games/${encodeURIComponent(appId)}/mods/deploy`,
+    );
+    xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+
+    xhr.upload.onprogress = (evt) => {
+      if (evt.lengthComputable && options.onProgress) {
+        options.onProgress(Math.round((evt.loaded / evt.total) * 100));
+      }
+    };
+
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          resolve(JSON.parse(xhr.responseText) as ModDeployResponse);
+        } catch {
+          reject(new Error("Invalid JSON response from deck-agent"));
+        }
+        return;
+      }
+
+      let msg = `HTTP ${xhr.status}`;
+      try {
+        const errBody = JSON.parse(xhr.responseText) as HttpErrorPayload;
+        if (errBody.message) {
+          msg = errBody.code
+            ? `${errBody.code}: ${errBody.message}`
+            : errBody.message;
+        }
+      } catch {
+        // ignore non-JSON body
+      }
+      reject(new Error(msg));
+    };
+
+    xhr.onerror = () => {
+      reject(new Error("Network error while deploying mod/patch"));
+    };
+
+    xhr.send(form);
+  });
+}
+
+export function listGameModBackups(
+  host: string,
+  appId: string,
+): Promise<ModBackupsListResponse> {
+  return apiRequest<ModBackupsListResponse>(
+    host,
+    `/api/games/${encodeURIComponent(appId)}/backups`,
+  );
+}
+
+export function restoreGameModBackup(
+  host: string,
+  appId: string,
+  backupId: string,
+): Promise<ModRestoreResponse> {
+  return apiRequest<ModRestoreResponse>(
+    host,
+    `/api/games/${encodeURIComponent(appId)}/backups/${encodeURIComponent(backupId)}/restore`,
+    {
+      method: "POST",
+    },
+  );
+}

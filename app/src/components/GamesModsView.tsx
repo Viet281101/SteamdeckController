@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { ModDeployPanel } from "@/components/ModDeployPanel";
 import {
   listSteamGames,
   setGameLaunchOptions,
@@ -530,19 +531,12 @@ export function GamesModsView({ host, connected }: GamesModsViewProps) {
                 </CardContent>
               </Card>
 
-              {/* Mod / Patch Deployment placeholder for Unit 3.2 */}
-              <Card className="border-dashed">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm text-[var(--text-muted)]">
-                    Safe Mod & Localization Deployment (Unit 3.2)
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="text-xs text-[var(--text-muted)]">
-                  Drag-and-drop mod/patch installation into{" "}
-                  <code className="font-mono">{selectedGame.name}</code> with
-                  automatic file backups is next up in Unit 3.2.
-                </CardContent>
-              </Card>
+              {/* Safe Mod & Localization Deployment + Rollback (Unit 3.2) */}
+              <ModDeployPanel
+                host={host}
+                connected={connected}
+                game={selectedGame}
+              />
             </>
           ) : (
             <Card>
