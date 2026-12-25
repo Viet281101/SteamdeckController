@@ -389,43 +389,66 @@ export function RemoteInputView({ connected, send }: RemoteInputViewProps) {
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center justify-between gap-6">
-          <div className="grid grid-cols-3 gap-1.5 w-32">
-            <div />
-            <DeckButton
-              btn="DPAD_UP"
-              label={<ArrowUp className="h-4 w-4" />}
-              connected={connected}
-              onTrigger={triggerGamepad}
-            />
-            <div />
-            <DeckButton
-              btn="DPAD_LEFT"
-              label={<ArrowLeft className="h-4 w-4" />}
-              connected={connected}
-              onTrigger={triggerGamepad}
-            />
-            <div />
-            <DeckButton
-              btn="DPAD_RIGHT"
-              label={<ArrowRight className="h-4 w-4" />}
-              connected={connected}
-              onTrigger={triggerGamepad}
-            />
-            <div />
-            <DeckButton
-              btn="DPAD_DOWN"
-              label={<ArrowDown className="h-4 w-4" />}
-              connected={connected}
-              onTrigger={triggerGamepad}
-            />
-            <div />
+          <div className="flex flex-col items-center gap-3">
+            <div className="grid grid-cols-2 gap-1.5 w-32">
+              <DeckButton
+                btn="LT"
+                label="L2"
+                connected={connected}
+                onTrigger={triggerGamepad}
+              />
+              <DeckButton
+                btn="LB"
+                label="L1"
+                connected={connected}
+                onTrigger={triggerGamepad}
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-1.5 w-32">
+              <div />
+              <DeckButton
+                btn="DPAD_UP"
+                label={<ArrowUp className="h-4 w-4" />}
+                connected={connected}
+                onTrigger={triggerGamepad}
+              />
+              <div />
+              <DeckButton
+                btn="DPAD_LEFT"
+                label={<ArrowLeft className="h-4 w-4" />}
+                connected={connected}
+                onTrigger={triggerGamepad}
+              />
+              <div />
+              <DeckButton
+                btn="DPAD_RIGHT"
+                label={<ArrowRight className="h-4 w-4" />}
+                connected={connected}
+                onTrigger={triggerGamepad}
+              />
+              <div />
+              <DeckButton
+                btn="DPAD_DOWN"
+                label={<ArrowDown className="h-4 w-4" />}
+                connected={connected}
+                onTrigger={triggerGamepad}
+              />
+              <div />
+            </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-3">
             <DeckButton
               btn="STEAM"
               label="STEAM"
               className="px-4"
+              connected={connected}
+              onTrigger={triggerGamepad}
+            />
+            <DeckButton
+              btn="START"
+              label="☰ Menu"
+              className="px-3.5"
               connected={connected}
               onTrigger={triggerGamepad}
             />
@@ -438,36 +461,52 @@ export function RemoteInputView({ connected, send }: RemoteInputViewProps) {
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-1.5 w-32">
-            <div />
-            <DeckButton
-              btn="Y"
-              label="Y"
-              connected={connected}
-              onTrigger={triggerGamepad}
-            />
-            <div />
-            <DeckButton
-              btn="X"
-              label="X"
-              connected={connected}
-              onTrigger={triggerGamepad}
-            />
-            <div />
-            <DeckButton
-              btn="B"
-              label="B"
-              connected={connected}
-              onTrigger={triggerGamepad}
-            />
-            <div />
-            <DeckButton
-              btn="A"
-              label="A"
-              connected={connected}
-              onTrigger={triggerGamepad}
-            />
-            <div />
+          <div className="flex flex-col items-center gap-3">
+            <div className="grid grid-cols-2 gap-1.5 w-32">
+              <DeckButton
+                btn="RB"
+                label="R1"
+                connected={connected}
+                onTrigger={triggerGamepad}
+              />
+              <DeckButton
+                btn="RT"
+                label="R2"
+                connected={connected}
+                onTrigger={triggerGamepad}
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-1.5 w-32">
+              <div />
+              <DeckButton
+                btn="Y"
+                label="Y"
+                connected={connected}
+                onTrigger={triggerGamepad}
+              />
+              <div />
+              <DeckButton
+                btn="X"
+                label="X"
+                connected={connected}
+                onTrigger={triggerGamepad}
+              />
+              <div />
+              <DeckButton
+                btn="B"
+                label="B"
+                connected={connected}
+                onTrigger={triggerGamepad}
+              />
+              <div />
+              <DeckButton
+                btn="A"
+                label="A"
+                connected={connected}
+                onTrigger={triggerGamepad}
+              />
+              <div />
+            </div>
           </div>
         </CardContent>
       </Card>

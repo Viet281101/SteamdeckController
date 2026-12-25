@@ -13,6 +13,8 @@ export type GamepadButton =
   | "Y"
   | "LB"
   | "RB"
+  | "LT"
+  | "RT"
   | "START"
   | "SELECT";
 

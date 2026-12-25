@@ -36,7 +36,7 @@ All structured errors returned over HTTP or WebSocket follow:
 - `{"type":"mouse_button","button":"left","pressed":true}`
 - `{"type":"mouse_scroll","dy":-1}`
 - `{"type":"gamepad_button","button":"STEAM","pressed":true}`
-  - Supported `button` values: `STEAM`, `QAM`, `DPAD_UP`, `DPAD_DOWN`, `DPAD_LEFT`, `DPAD_RIGHT`, `A`, `B`, `X`, `Y`, `LB`, `RB`, `START`, `SELECT`.
+  - Supported `button` values: `STEAM`, `QAM`, `DPAD_UP`, `DPAD_DOWN`, `DPAD_LEFT`, `DPAD_RIGHT`, `A`, `B`, `X`, `Y`, `LB`, `RB`, `LT`, `RT`, `START`, `SELECT`.
 - `{"type":"release_all"}` (releases all currently held virtual keys, mouse buttons, and gamepad buttons).
 
 ## WebSocket Messages (Agent -> Client)

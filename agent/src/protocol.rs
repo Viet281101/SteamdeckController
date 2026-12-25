@@ -52,6 +52,8 @@ pub enum GamepadButton {
     Y,
     Lb,
     Rb,
+    Lt,
+    Rt,
     Start,
     Select,
 }

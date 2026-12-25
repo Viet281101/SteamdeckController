@@ -50,6 +50,7 @@ struct UinputWorker {
     pressed_keys: HashSet<u16>,
     pressed_mouse: HashSet<u16>,
     pressed_gamepad: HashSet<u16>,
+    pressed_triggers: HashSet<u16>,
 }
 
 impl UinputWorker {
@@ -124,6 +125,7 @@ impl UinputWorker {
             pressed_keys: HashSet::new(),
             pressed_mouse: HashSet::new(),
             pressed_gamepad: HashSet::new(),
+            pressed_triggers: HashSet::new(),
         })
     }
 
@@ -214,6 +216,22 @@ impl UinputWorker {
                         )?;
                     }
                 }
+                GamepadButton::Lt => {
+                    emit_trigger(
+                        &mut self.gamepad,
+                        &mut self.pressed_triggers,
+                        AbsoluteAxisType::ABS_Z,
+                        pressed,
+                    )?;
+                }
+                GamepadButton::Rt => {
+                    emit_trigger(
+                        &mut self.gamepad,
+                        &mut self.pressed_triggers,
+                        AbsoluteAxisType::ABS_RZ,
+                        pressed,
+                    )?;
+                }
                 _ => {
                     let k = map_gamepad_button(button);
                     emit_key(&mut self.gamepad, &mut self.pressed_gamepad, k, pressed)?;
@@ -239,8 +257,28 @@ impl UinputWorker {
             self.gamepad
                 .emit(&[InputEvent::new(EventType::KEY, code, 0)])?;
         }
+        for code in self.pressed_triggers.drain().collect::<Vec<_>>() {
+            self.gamepad
+                .emit(&[InputEvent::new(EventType::ABSOLUTE, code, 0)])?;
+        }
         Ok(())
     }
+}
+
+fn emit_trigger(
+    dev: &mut VirtualDevice,
+    pressed_set: &mut HashSet<u16>,
+    axis: AbsoluteAxisType,
+    pressed: bool,
+) -> Result<()> {
+    let val = if pressed { 255 } else { 0 };
+    if pressed {
+        pressed_set.insert(axis.0);
+    } else {
+        pressed_set.remove(&axis.0);
+    }
+    dev.emit(&[InputEvent::new(EventType::ABSOLUTE, axis.0, val)])?;
+    Ok(())
 }
 
 fn emit_key(
@@ -272,6 +310,8 @@ fn map_gamepad_button(btn: GamepadButton) -> Key {
         GamepadButton::Y => Key::BTN_NORTH,
         GamepadButton::Lb => Key::BTN_TL,
         GamepadButton::Rb => Key::BTN_TR,
+        GamepadButton::Lt => Key::BTN_TL2,
+        GamepadButton::Rt => Key::BTN_TR2,
         GamepadButton::Start => Key::BTN_START,
         GamepadButton::Select => Key::BTN_SELECT,
     }
