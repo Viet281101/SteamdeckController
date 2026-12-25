@@ -1,28 +1,49 @@
 use crate::http_auth::{require_bearer, HttpApiError};
 use crate::ws::AppState;
-use axum::extract::{Path as AxumPath, State};
+use axum::extract::{Path as AxumPath, Query, State};
 use axum::http::HeaderMap;
 use axum::Json;
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::process::Stdio;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 use tokio::fs;
+use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::net::TcpStream;
 use tokio::process::Command;
 use tokio::sync::RwLock;
 use tokio::task::JoinSet;
 
 const VPNGATE_API_URL: &str = "https://www.vpngate.net/api/iphone/";
-const MAX_PROBE_CANDIDATES: usize = 24;
-const PROBE_TIMEOUT_MS: u64 = 2000;
+const MAX_PROBE_CANDIDATES: usize = 20;
+const PROBE_TIMEOUT_MS: u64 = 1200;
+const PROBE_CACHE_TTL_SECS: u64 = 120;
 
 static VPNGATE_CACHE: OnceLock<RwLock<HashMap<String, CachedVpnGate>>> = OnceLock::new();
+static VPNGATE_LIST_CACHE: OnceLock<RwLock<Option<CachedVpnGateList>>> = OnceLock::new();
 
 fn vpngate_cache() -> &'static RwLock<HashMap<String, CachedVpnGate>> {
     VPNGATE_CACHE.get_or_init(|| RwLock::new(HashMap::new()))
+}
+
+fn vpngate_list_cache() -> &'static RwLock<Option<CachedVpnGateList>> {
+    VPNGATE_LIST_CACHE.get_or_init(|| RwLock::new(None))
+}
+
+#[derive(Debug, Clone)]
+struct CachedVpnGateList {
+    servers: Vec<VpnGateServer>,
+    checked_count: usize,
+    fetched_at: Instant,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct VpnGateQuery {
+    #[serde(default)]
+    pub force: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -182,57 +203,54 @@ fn extract_remote_endpoint(ovpn: &str) -> Option<(String, u16, bool)> {
     remote.map(|(h, p)| (h, p, is_tcp))
 }
 
-fn parse_vpngate_csv(raw: &str) -> Vec<RawVpnGateCandidate> {
-    let engine = base64::engine::general_purpose::STANDARD;
-    let mut candidates = Vec::new();
+fn parse_vpngate_csv_line(line: &str) -> Option<RawVpnGateCandidate> {
+    let trimmed = line.trim();
+    if trimmed.is_empty() || trimmed.starts_with('*') || trimmed.starts_with('#') {
+        return None;
+    }
+    let cols: Vec<&str> = trimmed.split(',').collect();
+    if cols.len() < 15 {
+        return None;
+    }
+    let hostname = cols[0].trim();
+    let ip = cols[1].trim();
+    let score = cols[2].trim().parse::<u64>().unwrap_or(0);
+    let speed_bps = cols[4].trim().parse::<u64>().unwrap_or(0);
+    let country_long = cols[5].trim();
+    let country_short = cols[6].trim();
+    let sessions = cols[7].trim().parse::<u32>().unwrap_or(0);
+    let b64 = cols[14].trim();
 
-    for line in raw.lines() {
-        let trimmed = line.trim();
-        if trimmed.is_empty() || trimmed.starts_with('*') || trimmed.starts_with('#') {
-            continue;
-        }
-        let cols: Vec<&str> = trimmed.split(',').collect();
-        if cols.len() < 15 {
-            continue;
-        }
-        let hostname = cols[0].trim();
-        let ip = cols[1].trim();
-        let score = cols[2].trim().parse::<u64>().unwrap_or(0);
-        let speed_bps = cols[4].trim().parse::<u64>().unwrap_or(0);
-        let country_long = cols[5].trim();
-        let country_short = cols[6].trim();
-        let sessions = cols[7].trim().parse::<u32>().unwrap_or(0);
-        let b64 = cols[14].trim();
-
-        if hostname.is_empty() || ip.is_empty() || b64.is_empty() {
-            continue;
-        }
-
-        let Ok(decoded_bytes) = engine.decode(b64) else {
-            continue;
-        };
-        let Ok(ovpn_content) = String::from_utf8(decoded_bytes) else {
-            continue;
-        };
-        let Some((remote_ip, port, is_tcp)) = extract_remote_endpoint(&ovpn_content) else {
-            continue;
-        };
-
-        candidates.push(RawVpnGateCandidate {
-            hostname: hostname.to_string(),
-            ip: remote_ip,
-            port,
-            is_tcp,
-            country_short: country_short.to_string(),
-            country_long: country_long.to_string(),
-            speed_bps,
-            score,
-            sessions,
-            ovpn_content,
-        });
+    if hostname.is_empty() || ip.is_empty() || b64.is_empty() {
+        return None;
     }
 
-    // Prefer TCP (directly probeable & ISP-friendly) and highest VPN Gate score / speed
+    let engine = base64::engine::general_purpose::STANDARD;
+    let decoded_bytes = engine.decode(b64).ok()?;
+    let ovpn_content = String::from_utf8(decoded_bytes).ok()?;
+    let (remote_ip, port, is_tcp) = extract_remote_endpoint(&ovpn_content)?;
+
+    Some(RawVpnGateCandidate {
+        hostname: hostname.to_string(),
+        ip: remote_ip,
+        port,
+        is_tcp,
+        country_short: country_short.to_string(),
+        country_long: country_long.to_string(),
+        speed_bps,
+        score,
+        sessions,
+        ovpn_content,
+    })
+}
+
+#[cfg(test)]
+fn parse_vpngate_csv(raw: &str) -> Vec<RawVpnGateCandidate> {
+    let mut candidates: Vec<RawVpnGateCandidate> = raw
+        .lines()
+        .filter_map(parse_vpngate_csv_line)
+        .collect();
+
     candidates.sort_by(|a, b| {
         b.is_tcp
             .cmp(&a.is_tcp)
@@ -258,37 +276,65 @@ fn make_vpngate_profile_name(country_short: &str, hostname: &str) -> String {
     cleaned
 }
 
-async fn fetch_and_probe_vpngate() -> Result<(Vec<VpnGateServer>, usize), HttpApiError> {
-    let output = Command::new("curl")
+async fn fetch_and_probe_vpngate(
+    force: bool,
+) -> Result<(Vec<VpnGateServer>, usize), HttpApiError> {
+    if !force {
+        let guard = vpngate_list_cache().read().await;
+        if let Some(cached) = guard.as_ref() {
+            if cached.fetched_at.elapsed() < Duration::from_secs(PROBE_CACHE_TTL_SECS) {
+                return Ok((cached.servers.clone(), cached.checked_count));
+            }
+        }
+    }
+
+    // Stream the gzipped VPN Gate CSV and stop as soon as we collect MAX_PROBE_CANDIDATES
+    // top-ranked TCP servers (the CSV is pre-sorted by score descending, so we only download ~200 KB).
+    let mut child = Command::new("curl")
         .args([
             "-fsSL",
             "--compressed",
             "--connect-timeout",
-            "10",
+            "8",
             "--max-time",
-            "30",
+            "20",
             VPNGATE_API_URL,
         ])
-        .output()
-        .await
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
         .map_err(|e| HttpApiError::internal(format!("failed to execute curl for VPN Gate: {e}")))?;
 
-    // If curl timed out (exit 28) after already receiving partial CSV rows, still parse
-    // the complete lines received so far rather than failing completely on slow links.
-    let stdout_str = String::from_utf8_lossy(&output.stdout);
-    let has_partial_csv = output.status.code() == Some(28) && stdout_str.contains('\n');
-    if !output.status.success() && !has_partial_csv {
-        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-        return Err(HttpApiError::internal(format!(
-            "failed to fetch VPN Gate server list: {stderr}"
-        )));
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| HttpApiError::internal("failed to capture curl stdout"))?;
+
+    let mut lines = BufReader::new(stdout).lines();
+    let mut candidates = Vec::with_capacity(MAX_PROBE_CANDIDATES);
+
+    while let Ok(Ok(Some(line))) =
+        tokio::time::timeout(Duration::from_secs(12), lines.next_line()).await
+    {
+        if let Some(cand) = parse_vpngate_csv_line(&line) {
+            if cand.is_tcp {
+                candidates.push(cand);
+                if candidates.len() >= MAX_PROBE_CANDIDATES {
+                    break;
+                }
+            }
+        }
     }
 
-    let candidates: Vec<RawVpnGateCandidate> = parse_vpngate_csv(&stdout_str)
-        .into_iter()
-        .filter(|c| c.is_tcp)
-        .take(MAX_PROBE_CANDIDATES)
-        .collect();
+    let _ = child.kill().await;
+    let _ = child.wait().await;
+
+    if candidates.is_empty() {
+        return Err(HttpApiError::internal(
+            "failed to fetch VPN Gate server list (timed out or unreachable)",
+        ));
+    }
+
     let checked_count = candidates.len();
 
     let mut join_set = JoinSet::new();
@@ -356,6 +402,14 @@ async fn fetch_and_probe_vpngate() -> Result<(Vec<VpnGateServer>, usize), HttpAp
     {
         let mut guard = vpngate_cache().write().await;
         *guard = cache_map;
+    }
+    {
+        let mut guard = vpngate_list_cache().write().await;
+        *guard = Some(CachedVpnGateList {
+            servers: servers.clone(),
+            checked_count,
+            fetched_at: Instant::now(),
+        });
     }
 
     Ok((servers, checked_count))
@@ -471,9 +525,10 @@ pub async fn vpn_status(
 pub async fn list_vpngate_servers(
     headers: HeaderMap,
     State(state): State<AppState>,
+    Query(query): Query<VpnGateQuery>,
 ) -> Result<Json<VpnGateListResponse>, HttpApiError> {
     require_bearer(&headers, &state).await?;
-    let (servers, checked_count) = fetch_and_probe_vpngate().await?;
+    let (servers, checked_count) = fetch_and_probe_vpngate(query.force).await?;
     Ok(Json(VpnGateListResponse {
         servers,
         checked_count,
@@ -496,7 +551,7 @@ pub async fn connect_vpngate(
             match cached {
                 Some(entry) => entry,
                 None => {
-                    let (servers, _) = fetch_and_probe_vpngate().await?;
+                    let (servers, _) = fetch_and_probe_vpngate(false).await?;
                     let guard = vpngate_cache().read().await;
                     guard.get(host).cloned().or_else(|| {
                         servers.first().and_then(|s| guard.get(&s.hostname).cloned())
@@ -511,7 +566,7 @@ pub async fn connect_vpngate(
         }
         None => {
             // Auto-select #1 strongest reachable server
-            let (servers, _) = fetch_and_probe_vpngate().await?;
+            let (servers, _) = fetch_and_probe_vpngate(false).await?;
             let best = servers.first().ok_or_else(|| {
                 HttpApiError::internal(
                     "no reachable VPN Gate servers found from this network right now",

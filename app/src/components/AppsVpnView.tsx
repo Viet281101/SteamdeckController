@@ -78,36 +78,39 @@ export function AppsVpnView({
     }
   }, [connected, host]);
 
-  const refreshVpnGate = useCallback(async () => {
-    if (!connected) return;
-    setLoadingGate(true);
-    setError(null);
-    try {
-      const data = await listVpnGateServers(host);
-      setGateServers(data.servers);
-      setCheckedCount(data.checked_count);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to fetch live VPN Gate servers",
-      );
-    } finally {
-      setLoadingGate(false);
-    }
-  }, [connected, host]);
+  const refreshVpnGate = useCallback(
+    async (force = false) => {
+      if (!connected) return;
+      setLoadingGate(true);
+      setError(null);
+      try {
+        const data = await listVpnGateServers(host, force);
+        setGateServers(data.servers);
+        setCheckedCount(data.checked_count);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Failed to fetch live VPN Gate servers",
+        );
+      } finally {
+        setLoadingGate(false);
+      }
+    },
+    [connected, host],
+  );
 
   useEffect(() => {
     if (connected) {
       void refreshProfiles();
-      void refreshVpnGate();
+      void refreshVpnGate(false);
     }
   }, [connected, refreshProfiles, refreshVpnGate]);
 
   const handleRefreshAll = () => {
     setNotice(null);
     void refreshProfiles();
-    void refreshVpnGate();
+    void refreshVpnGate(true);
   };
 
   const handleConnectVpnGate = async (hostname?: string) => {
@@ -379,7 +382,7 @@ export function AppsVpnView({
                 size="sm"
                 variant="ghost"
                 disabled={!connected || loadingGate}
-                onClick={() => void refreshVpnGate()}
+                onClick={() => void refreshVpnGate(true)}
                 className="h-7 px-2 text-xs"
               >
                 <RefreshCw

@@ -86,8 +86,12 @@ export function getVpnStatus(host: string): Promise<VpnStatusResponse> {
   return apiRequest<VpnStatusResponse>(host, "/api/vpn/status");
 }
 
-export function listVpnGateServers(host: string): Promise<VpnGateListResponse> {
-  return apiRequest<VpnGateListResponse>(host, "/api/vpn/vpngate");
+export function listVpnGateServers(
+  host: string,
+  force = false,
+): Promise<VpnGateListResponse> {
+  const qs = force ? "?force=true" : "";
+  return apiRequest<VpnGateListResponse>(host, `/api/vpn/vpngate${qs}`);
 }
 
 export function connectVpnGate(
