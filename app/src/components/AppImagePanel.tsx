@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   Check,
   FileUp,
@@ -72,6 +74,63 @@ export function AppImagePanel({ host, connected }: AppImagePanelProps) {
       void refresh();
     }
   }, [connected, refresh]);
+
+  useEffect(() => {
+    if (!connected) return;
+    let unlisten: (() => void) | null = null;
+    let cancelled = false;
+
+    const bindNativeDrop = async () => {
+      try {
+        const stop = await getCurrentWebview().onDragDropEvent(async (event) => {
+          if (event.payload.type === "enter") {
+            const hasAppImage = event.payload.paths.some((p) =>
+              p.toLowerCase().endsWith(".appimage"),
+            );
+            if (hasAppImage) setDragOver(true);
+          } else if (event.payload.type === "leave") {
+            setDragOver(false);
+          } else if (event.payload.type === "drop") {
+            setDragOver(false);
+            const match = event.payload.paths.find((p) =>
+              p.toLowerCase().endsWith(".appimage"),
+            );
+            if (!match) return;
+            try {
+              const bytes = await invoke<ArrayBuffer>("read_local_file", {
+                path: match,
+              });
+              const filename = match.split(/[/\\]/).pop() ?? "app.AppImage";
+              const file = new File([bytes], filename);
+              setError(null);
+              setNotice(null);
+              setSelectedFile(file);
+              setAppName(defaultAppName(filename));
+            } catch (err) {
+              setError(
+                err instanceof Error
+                  ? err.message
+                  : "Failed to read dropped AppImage",
+              );
+            }
+          }
+        });
+        if (cancelled) {
+          stop();
+        } else {
+          unlisten = stop;
+        }
+      } catch {
+        // Not running in Tauri desktop host; HTML5 drop fallback remains active.
+      }
+    };
+
+    void bindNativeDrop();
+    return () => {
+      cancelled = true;
+      if (unlisten) unlisten();
+    };
+  }, [connected]);
 
   const handleSelectFile = (files: FileList | null) => {
     if (!files || files.length === 0) return;

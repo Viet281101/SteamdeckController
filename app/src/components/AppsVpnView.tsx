@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   FileUp,
   Globe,
@@ -106,6 +108,70 @@ export function AppsVpnView({
       void refreshVpnGate(false);
     }
   }, [connected, refreshProfiles, refreshVpnGate]);
+
+  useEffect(() => {
+    if (!connected) return;
+    let unlisten: (() => void) | null = null;
+    let cancelled = false;
+
+    const bindNativeOvpnDrop = async () => {
+      try {
+        const stop = await getCurrentWebview().onDragDropEvent(async (event) => {
+          if (event.payload.type === "enter") {
+            const hasOvpn = event.payload.paths.some((p) =>
+              p.toLowerCase().endsWith(".ovpn"),
+            );
+            if (hasOvpn) setDragOver(true);
+          } else if (event.payload.type === "leave") {
+            setDragOver(false);
+          } else if (event.payload.type === "drop") {
+            setDragOver(false);
+            const ovpnPaths = event.payload.paths.filter((p) =>
+              p.toLowerCase().endsWith(".ovpn"),
+            );
+            if (ovpnPaths.length === 0) return;
+            setError(null);
+            setNotice(null);
+            setLoadingProfiles(true);
+            try {
+              for (const p of ovpnPaths) {
+                const bytes = await invoke<ArrayBuffer>("read_local_file", {
+                  path: p,
+                });
+                const content = new TextDecoder().decode(bytes);
+                const filename = p.split(/[/\\]/).pop() ?? "profile.ovpn";
+                const data = await importVpnProfile(host, filename, content);
+                setProfiles(data.profiles);
+                setActiveVpn(data.active);
+              }
+              setShowSetupCard(false);
+            } catch (err) {
+              setError(
+                err instanceof Error
+                  ? err.message
+                  : "Failed to import dropped .ovpn",
+              );
+            } finally {
+              setLoadingProfiles(false);
+            }
+          }
+        });
+        if (cancelled) {
+          stop();
+        } else {
+          unlisten = stop;
+        }
+      } catch {
+        // Plain browser fallback
+      }
+    };
+
+    void bindNativeOvpnDrop();
+    return () => {
+      cancelled = true;
+      if (unlisten) unlisten();
+    };
+  }, [connected, host]);
 
   const handleRefreshAll = () => {
     setNotice(null);
