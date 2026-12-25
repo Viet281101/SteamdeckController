@@ -1,10 +1,12 @@
 mod config;
 mod files;
 mod flatpak;
+mod games;
 mod http_auth;
 mod mdns;
 mod protocol;
 mod shortcuts;
+mod steam_vdf;
 mod uinput;
 mod vpn;
 mod ws;
@@ -12,7 +14,7 @@ mod ws;
 use anyhow::Result;
 use axum::{
     extract::DefaultBodyLimit,
-    routing::{delete, get, post},
+    routing::{delete, get, post, put},
     Router,
 };
 use config::AgentConfig;
@@ -84,6 +86,11 @@ async fn main() -> Result<()> {
             post(files::install_appimage).layer(DefaultBodyLimit::disable()),
         )
         .route("/api/appimage/{filename}", delete(files::delete_appimage))
+        .route("/api/games", get(games::list_games))
+        .route(
+            "/api/games/{app_id}/launch-options",
+            put(games::set_launch_options),
+        )
         .layer(CorsLayer::permissive())
         .with_state(state);
 

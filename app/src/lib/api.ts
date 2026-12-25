@@ -332,3 +332,57 @@ export function installAppImage(
     xhr.send(form);
   });
 }
+
+// --- Steam Games & Launch Options (Phase 3) ---
+
+export interface SteamLibrary {
+  path: string;
+  label: string;
+  is_sd_card: boolean;
+}
+
+export interface SteamGame {
+  app_id: string;
+  name: string;
+  library_path: string;
+  install_dir: string;
+  compatdata_dir: string;
+  compatdata_pfx_dir: string;
+  has_compatdata: boolean;
+  size_on_disk: number;
+  last_updated: number;
+  launch_options: string;
+  is_sd_card: boolean;
+  is_tool: boolean;
+}
+
+export interface GamesListResponse {
+  games: SteamGame[];
+  libraries: SteamLibrary[];
+}
+
+export interface SetLaunchOptionsResponse {
+  app_id: string;
+  launch_options: string;
+  users_updated: number;
+  backup_paths: string[];
+}
+
+export function listSteamGames(host: string): Promise<GamesListResponse> {
+  return apiRequest<GamesListResponse>(host, "/api/games");
+}
+
+export function setGameLaunchOptions(
+  host: string,
+  appId: string,
+  launchOptions: string,
+): Promise<SetLaunchOptionsResponse> {
+  return apiRequest<SetLaunchOptionsResponse>(
+    host,
+    `/api/games/${encodeURIComponent(appId)}/launch-options`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ launch_options: launchOptions }),
+    },
+  );
+}

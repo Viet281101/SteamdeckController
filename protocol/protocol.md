@@ -77,3 +77,8 @@ All `/api/*` endpoints require `Authorization: Bearer <token>`.
 - `GET /api/appimage/list` -> `{"apps":[{"filename","path","size_bytes","executable","in_steam"}],"applications_dir":"..."}`
 - `POST /api/appimage/install` (multipart: `file`, optional `app_name`, `launch_options`, `add_to_steam`) -> streams `.AppImage` to `/home/deck/Applications/`, applies `chmod 0755`, backs up `shortcuts.vdf`, and registers Non-Steam shortcut.
 - `DELETE /api/appimage/{filename}` -> removes `.AppImage` from `/home/deck/Applications/`.
+
+### Steam Games & Launch Options (Phase 3 — `/api/games`)
+
+- `GET /api/games` -> parses Steam `libraryfolders.vdf`, `steamapps/appmanifest_*.acf`, and `userdata/<id>/config/localconfig.vdf`; returns `{"games":[{"app_id","name","library_path","install_dir","compatdata_dir","compatdata_pfx_dir","has_compatdata","size_on_disk","last_updated","launch_options","is_sd_card","is_tool"}],"libraries":[{"path","label","is_sd_card"}]}`.
+- `PUT /api/games/{app_id}/launch-options` (`{"launch_options":"..."}`) -> backs up every Steam user's `localconfig.vdf` to `~/.local/share/deck-agent/backups/` and atomically updates (or clears if empty) `LaunchOptions` for `app_id`; returns `{"app_id","launch_options","users_updated","backup_paths"}`.
