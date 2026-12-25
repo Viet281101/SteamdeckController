@@ -10,6 +10,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { AppImagePanel } from "@/components/AppImagePanel";
 import { FlatpakPanel } from "@/components/FlatpakPanel";
 import {
   connectVpnProfile,
@@ -273,15 +274,7 @@ export function AppsVpnView({
         lastTaskEvent={lastTaskEvent}
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>AppImage & Non-Steam Shortcuts</CardTitle>
-        </CardHeader>
-        <CardContent className="text-sm text-[var(--text-muted)]">
-          Coming next in Phase 2 (Unit 2.3: Streaming File Transfer & AppImage{" "}
-          <span className="font-mono">shortcuts.vdf</span> installer).
-        </CardContent>
-      </Card>
+      <AppImagePanel host={host} connected={connected} />
     </div>
   );
 }

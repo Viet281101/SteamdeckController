@@ -28,7 +28,7 @@ A lightweight desktop companion app and SteamOS background agent to control, con
 
 ## Project Status
 
-**Phase 1 (MVP — Remote Control)** and **Unit 2.1 (OpenVPN / VPN Gate Switcher)** are complete. Currently building **Phase 2 (Apps, VPN & File Transfer)**. See [`context/progress-tracker.md`](context/progress-tracker.md) for the roadmap and current milestones.
+**Phase 1 (MVP — Remote Control)** and **Phase 2 (Apps, VPN & File Transfer)** are complete. Next up: **Phase 3 (Games, Mods & Maintenance)**. See [`context/progress-tracker.md`](context/progress-tracker.md) for the roadmap and current milestones.
 
 ## License
 

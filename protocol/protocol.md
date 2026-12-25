@@ -66,3 +66,11 @@ All `/api/*` endpoints require `Authorization: Bearer <token>`.
 - `POST /api/flatpak/install` (`{"app_id":"dev.vencord.Vesktop"}`) -> `202 Accepted` with `{"task_id","action","target","status":"started"}`; streams `task_progress` over WebSocket.
 - `POST /api/flatpak/update` (`{"app_id":null}`) -> `202 Accepted`; updates a specific app or all apps and streams `task_progress`.
 - `POST /api/flatpak/uninstall` (`{"app_id":"..."}`) -> `202 Accepted`; uninstalls app and streams `task_progress`.
+
+### File Transfer & AppImage Installer (`/api/files`, `/api/appimage`)
+
+- `POST /api/files/upload` (multipart: optional `dir`, required `file`) -> streams chunks directly to disk inside `/home/deck` or `/run/media`; returns `{"path","size_bytes"}`.
+- `GET /api/files/download?path=<abs_path>` -> streams file bytes from an allowed path.
+- `GET /api/appimage/list` -> `{"apps":[{"filename","path","size_bytes","executable","in_steam"}],"applications_dir":"..."}`
+- `POST /api/appimage/install` (multipart: `file`, optional `app_name`, `launch_options`, `add_to_steam`) -> streams `.AppImage` to `/home/deck/Applications/`, applies `chmod 0755`, backs up `shortcuts.vdf`, and registers Non-Steam shortcut.
+- `DELETE /api/appimage/{filename}` -> removes `.AppImage` from `/home/deck/Applications/`.

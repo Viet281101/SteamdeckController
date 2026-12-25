@@ -4,11 +4,11 @@ Update this file after every meaningful implementation change.
 
 ## Current Phase
 
-- **Phase 2: Apps, VPN & File Transfer** (In Progress)
+- **Phase 2: Apps, VPN & File Transfer** (Complete — Ready for Phase 3)
 
 ## Current Goal
 
-- Unit 2.2 (Flatpak Manager) complete. Next: Unit 2.3 (Streaming File Transfer & AppImage -> `shortcuts.vdf` installer).
+- Phase 2 complete (Units 2.1, 2.2, 2.3). Next: Phase 3 (Games, Mods & Maintenance).
 
 ## Completed
 
@@ -24,7 +24,8 @@ Update this file after every meaningful implementation change.
 - Verified `cargo check` passes cleanly on both `agent/` and `app/src-tauri/`.
 - Implemented **Unit 2.1 (OpenVPN & VPN Gate Switcher):** added Bearer auth ([`http_auth.rs`](agent/src/http_auth.rs)), `nmcli` OpenVPN profile manager ([`vpn.rs`](agent/src/vpn.rs)), `/api/vpn/*` routes in [`main.rs`](agent/src/main.rs), HTTP client ([`api.ts`](app/src/lib/api.ts)), and [`AppsVpnView.tsx`](app/src/components/AppsVpnView.tsx) with `.ovpn` drag-and-drop import, 1-click connect/disconnect, and delete. Verified `make check` passes cleanly.
 - Hardened **Phase 1** before continuing Phase 2: expanded browser keycode parsing (`KeyA–Z`, `Digit0–9`, `F1–F12`, modifiers, navigation/punctuation), added `release_all` on blur/disconnect (authenticated only), fixed `QAM` button release ordering, fixed WebSocket reconnect race condition in `useDeckSocket`, made `discover_decks` async with IPv4 preference + deduplication and wired mDNS **Scan** button into `App.tsx`, extracted `DeckButton` component, set `0600` permissions on `config.toml`, added unit tests (`make test`), and added `.gitignore`.
-- Implemented **Unit 2.2 (Flatpak Manager):** added WebSocket `task_progress` broadcast channel in [`protocol.rs`](agent/src/protocol.rs) & [`ws.rs`](agent/src/ws.rs), async `flatpak` manager in [`flatpak.rs`](agent/src/flatpak.rs) (`/api/flatpak/installed`, `/search`, `/install`, `/update`, `/uninstall` with live progress streaming and unit tests), Flatpak client in [`api.ts`](app/src/lib/api.ts), and [`FlatpakPanel.tsx`](app/src/components/FlatpakPanel.tsx) (1-click presets, Flathub search, installed list, update/uninstall, live task banner).
+- Implemented **Unit 2.2 (Flatpak Manager):** added WebSocket `task_progress` broadcast channel in [`protocol.rs`](agent/src/protocol.rs) & [`ws.rs`](agent/src/ws.rs), async `flatpak` manager in [`flatpak.rs`](agent/src/flatpak.rs) (`/api/flatpak/installed`, `/search`, `/install`, `/update`, `/uninstall` with live progress streaming, parallel `has_update` detection, and unit tests), Flatpak client in [`api.ts`](app/src/lib/api.ts), and [`FlatpakPanel.tsx`](app/src/components/FlatpakPanel.tsx) (1-click presets, Flathub search, installed list with `Up to date` / `Update` states, `Update All`, live task banner).
+- Implemented **Unit 2.3 (Streaming File Transfer & AppImage -> `shortcuts.vdf`):** added lossless binary VDF parser/writer with timestamped backups & atomic writes in [`shortcuts.rs`](agent/src/shortcuts.rs), streaming multipart upload/download + AppImage installer with path canonicalization/root checks in [`files.rs`](agent/src/files.rs), XHR upload-progress client in [`api.ts`](app/src/lib/api.ts), and [`AppImagePanel.tsx`](app/src/components/AppImagePanel.tsx) in [`AppsVpnView.tsx`](app/src/components/AppsVpnView.tsx).
 
 ## In Progress
 
@@ -32,10 +33,7 @@ Update this file after every meaningful implementation change.
 
 ## Next Up
 
-1. **Phase 2 (Apps, VPN & File Transfer — Remaining):**
-   - Unit 2.2: Flatpak manager (`list` / `install` / `update` / `uninstall`) & `.AppImage` -> `shortcuts.vdf` registration with automatic backups.
-   - Unit 2.3: Streaming HTTP multipart file upload/download.
-2. **Phase 3 (Games, Mods & Maintenance):**
+1. **Phase 3 (Games, Mods & Maintenance):**
    - Implement Steam library parser (`libraryfolders.vdf` / `appmanifest_*.acf`), safe mod/localization deployment with backups, orphaned `compatdata`/`shadercache` cleaner, telemetry bar, and mini PTY terminal.
 
 ## Open Questions

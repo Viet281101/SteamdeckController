@@ -173,3 +173,108 @@ export function uninstallFlatpak(
     body: JSON.stringify({ app_id: appId }),
   });
 }
+
+export interface AppImageEntry {
+  filename: string;
+  path: string;
+  size_bytes: number;
+  executable: boolean;
+  in_steam: boolean;
+}
+
+export interface AppImageListResponse {
+  apps: AppImageEntry[];
+  applications_dir: string;
+}
+
+export interface AppImageInstallResponse {
+  app_name: string;
+  filename: string;
+  path: string;
+  size_bytes: number;
+  steam_users_updated: number;
+  backup_paths: string[];
+}
+
+export function listAppImages(host: string): Promise<AppImageListResponse> {
+  return apiRequest<AppImageListResponse>(host, "/api/appimage/list");
+}
+
+export function deleteAppImage(
+  host: string,
+  filename: string,
+): Promise<AppImageListResponse> {
+  return apiRequest<AppImageListResponse>(
+    host,
+    `/api/appimage/${encodeURIComponent(filename)}`,
+    { method: "DELETE" },
+  );
+}
+
+export function installAppImage(
+  host: string,
+  file: File,
+  options: {
+    appName?: string;
+    launchOptions?: string;
+    addToSteam: boolean;
+    onProgress?: (percent: number) => void;
+  },
+): Promise<AppImageInstallResponse> {
+  const token = getSavedToken();
+  if (!token) {
+    return Promise.reject(new Error("Pair or connect to the Steam Deck first."));
+  }
+
+  return new Promise((resolve, reject) => {
+    const form = new FormData();
+    if (options.appName?.trim()) {
+      form.append("app_name", options.appName.trim());
+    }
+    if (options.launchOptions?.trim()) {
+      form.append("launch_options", options.launchOptions.trim());
+    }
+    form.append("add_to_steam", options.addToSteam ? "true" : "false");
+    form.append("file", file, file.name);
+
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `http://${host}/api/appimage/install`);
+    xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+
+    xhr.upload.onprogress = (evt) => {
+      if (evt.lengthComputable && options.onProgress) {
+        options.onProgress(Math.round((evt.loaded / evt.total) * 100));
+      }
+    };
+
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          resolve(JSON.parse(xhr.responseText) as AppImageInstallResponse);
+        } catch {
+          reject(new Error("Invalid JSON response from deck-agent"));
+        }
+        return;
+      }
+
+      let msg = `HTTP ${xhr.status}`;
+      try {
+        const errBody = JSON.parse(xhr.responseText) as HttpErrorPayload;
+        if (errBody.message) {
+          msg = errBody.code
+            ? `${errBody.code}: ${errBody.message}`
+            : errBody.message;
+        }
+      } catch {
+        // ignore non-JSON body
+      }
+      reject(new Error(msg));
+    };
+
+    xhr.onerror = () => {
+      reject(new Error("Network error while uploading AppImage"));
+    };
+
+    xhr.send(form);
+  });
+}

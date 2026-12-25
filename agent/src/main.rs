@@ -1,14 +1,17 @@
 mod config;
+mod files;
 mod flatpak;
 mod http_auth;
 mod mdns;
 mod protocol;
+mod shortcuts;
 mod uinput;
 mod vpn;
 mod ws;
 
 use anyhow::Result;
 use axum::{
+    extract::DefaultBodyLimit,
     routing::{delete, get, post},
     Router,
 };
@@ -64,6 +67,17 @@ async fn main() -> Result<()> {
         .route("/api/flatpak/install", post(flatpak::install_app))
         .route("/api/flatpak/update", post(flatpak::update_app))
         .route("/api/flatpak/uninstall", post(flatpak::uninstall_app))
+        .route(
+            "/api/files/upload",
+            post(files::upload_file).layer(DefaultBodyLimit::disable()),
+        )
+        .route("/api/files/download", get(files::download_file))
+        .route("/api/appimage/list", get(files::list_appimages))
+        .route(
+            "/api/appimage/install",
+            post(files::install_appimage).layer(DefaultBodyLimit::disable()),
+        )
+        .route("/api/appimage/{filename}", delete(files::delete_appimage))
         .layer(CorsLayer::permissive())
         .with_state(state);
 
