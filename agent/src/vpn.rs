@@ -260,20 +260,31 @@ fn make_vpngate_profile_name(country_short: &str, hostname: &str) -> String {
 
 async fn fetch_and_probe_vpngate() -> Result<(Vec<VpnGateServer>, usize), HttpApiError> {
     let output = Command::new("curl")
-        .args(["-fsSL", "--max-time", "15", VPNGATE_API_URL])
+        .args([
+            "-fsSL",
+            "--compressed",
+            "--connect-timeout",
+            "10",
+            "--max-time",
+            "30",
+            VPNGATE_API_URL,
+        ])
         .output()
         .await
         .map_err(|e| HttpApiError::internal(format!("failed to execute curl for VPN Gate: {e}")))?;
 
-    if !output.status.success() {
+    // If curl timed out (exit 28) after already receiving partial CSV rows, still parse
+    // the complete lines received so far rather than failing completely on slow links.
+    let stdout_str = String::from_utf8_lossy(&output.stdout);
+    let has_partial_csv = output.status.code() == Some(28) && stdout_str.contains('\n');
+    if !output.status.success() && !has_partial_csv {
         let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
         return Err(HttpApiError::internal(format!(
             "failed to fetch VPN Gate server list: {stderr}"
         )));
     }
 
-    let csv = String::from_utf8_lossy(&output.stdout);
-    let candidates: Vec<RawVpnGateCandidate> = parse_vpngate_csv(&csv)
+    let candidates: Vec<RawVpnGateCandidate> = parse_vpngate_csv(&stdout_str)
         .into_iter()
         .filter(|c| c.is_tcp)
         .take(MAX_PROBE_CANDIDATES)
