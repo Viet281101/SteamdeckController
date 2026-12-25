@@ -183,17 +183,35 @@ impl UinputWorker {
                 self.mouse.emit(&events)?;
             }
             InputCommand::GamepadButton { button, pressed } => match button {
-                // In SteamOS gamescope, holding Guide (BTN_MODE) briefly before tapping A (BTN_SOUTH)
-                // lets Steam Input latch Guide-Chord mode so A is not leaked as a normal Select press.
+                // In SteamOS gamescope (wlserver_open_steam_menu), Ctrl+2 directly toggles
+                // the Quick Access Menu (...) without touching BTN_SOUTH (A / Select).
                 GamepadButton::Qam => {
                     if pressed {
-                        emit_key(&mut self.gamepad, &mut self.pressed_gamepad, Key::BTN_MODE, true)?;
-                        std::thread::sleep(std::time::Duration::from_millis(60));
-                        emit_key(&mut self.gamepad, &mut self.pressed_gamepad, Key::BTN_SOUTH, true)?;
-                        std::thread::sleep(std::time::Duration::from_millis(60));
-                        emit_key(&mut self.gamepad, &mut self.pressed_gamepad, Key::BTN_SOUTH, false)?;
-                        std::thread::sleep(std::time::Duration::from_millis(40));
-                        emit_key(&mut self.gamepad, &mut self.pressed_gamepad, Key::BTN_MODE, false)?;
+                        emit_key(
+                            &mut self.keyboard,
+                            &mut self.pressed_keys,
+                            Key::KEY_LEFTCTRL,
+                            true,
+                        )?;
+                        emit_key(
+                            &mut self.keyboard,
+                            &mut self.pressed_keys,
+                            Key::KEY_2,
+                            true,
+                        )?;
+                        std::thread::sleep(std::time::Duration::from_millis(20));
+                        emit_key(
+                            &mut self.keyboard,
+                            &mut self.pressed_keys,
+                            Key::KEY_2,
+                            false,
+                        )?;
+                        emit_key(
+                            &mut self.keyboard,
+                            &mut self.pressed_keys,
+                            Key::KEY_LEFTCTRL,
+                            false,
+                        )?;
                     }
                 }
                 _ => {
