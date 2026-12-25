@@ -361,12 +361,14 @@ pub async fn list_installed(
 
     let (list_res, updates_res) = tokio::join!(list_fut, updates_fut);
 
-    let output = list_res
-        .map_err(|e| HttpApiError::internal(format!("failed to execute flatpak: {e}")))?;
+    let output =
+        list_res.map_err(|e| HttpApiError::internal(format!("failed to execute flatpak: {e}")))?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-        return Err(HttpApiError::internal(format!("flatpak list error: {stderr}")));
+        return Err(HttpApiError::internal(format!(
+            "flatpak list error: {stderr}"
+        )));
     }
 
     let updates = match updates_res {

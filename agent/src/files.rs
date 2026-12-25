@@ -78,8 +78,7 @@ fn allowed_roots() -> Vec<PathBuf> {
 }
 
 fn has_parent_traversal(path: &Path) -> bool {
-    path.components()
-        .any(|c| matches!(c, Component::ParentDir))
+    path.components().any(|c| matches!(c, Component::ParentDir))
 }
 
 fn is_within_roots(canonical: &Path, roots: &[PathBuf]) -> bool {
@@ -205,19 +204,31 @@ pub async fn upload_file(
                 .map_err(|e| HttpApiError::internal(format!("failed to create file: {e}")))?;
 
             let mut total: u64 = 0;
-            while let Some(chunk) = field
-                .chunk()
-                .await
-                .map_err(|e| HttpApiError::bad_request(format!("upload stream error: {e}")))?
-            {
-                file.write_all(&chunk)
-                    .await
-                    .map_err(|e| HttpApiError::internal(format!("disk write error: {e}")))?;
-                total += chunk.len() as u64;
+            loop {
+                match field.chunk().await {
+                    Ok(Some(chunk)) => {
+                        if let Err(e) = file.write_all(&chunk).await {
+                            drop(file);
+                            let _ = fs::remove_file(&tmp_path).await;
+                            return Err(HttpApiError::internal(format!("disk write error: {e}")));
+                        }
+                        total += chunk.len() as u64;
+                    }
+                    Ok(None) => break,
+                    Err(e) => {
+                        drop(file);
+                        let _ = fs::remove_file(&tmp_path).await;
+                        return Err(HttpApiError::bad_request(format!(
+                            "upload stream error: {e}"
+                        )));
+                    }
+                }
             }
-            file.flush()
-                .await
-                .map_err(|e| HttpApiError::internal(format!("disk flush error: {e}")))?;
+            if let Err(e) = file.flush().await {
+                drop(file);
+                let _ = fs::remove_file(&tmp_path).await;
+                return Err(HttpApiError::internal(format!("disk flush error: {e}")));
+            }
             drop(file);
 
             fs::rename(&tmp_path, &dest_path)
@@ -324,7 +335,7 @@ pub async fn list_appimages(
         }
     }
 
-    apps.sort_by(|a, b| a.filename.to_lowercase().cmp(&b.filename.to_lowercase()));
+    apps.sort_by_key(|a| a.filename.to_lowercase());
     Ok(Json(AppImageListResponse {
         apps,
         applications_dir: dir.display().to_string(),
@@ -388,19 +399,33 @@ pub async fn install_appimage(
                 })?;
 
                 let mut total: u64 = 0;
-                while let Some(chunk) = field
-                    .chunk()
-                    .await
-                    .map_err(|e| HttpApiError::bad_request(format!("upload stream error: {e}")))?
-                {
-                    file.write_all(&chunk)
-                        .await
-                        .map_err(|e| HttpApiError::internal(format!("disk write error: {e}")))?;
-                    total += chunk.len() as u64;
+                loop {
+                    match field.chunk().await {
+                        Ok(Some(chunk)) => {
+                            if let Err(e) = file.write_all(&chunk).await {
+                                drop(file);
+                                let _ = fs::remove_file(&tmp_path).await;
+                                return Err(HttpApiError::internal(format!(
+                                    "disk write error: {e}"
+                                )));
+                            }
+                            total += chunk.len() as u64;
+                        }
+                        Ok(None) => break,
+                        Err(e) => {
+                            drop(file);
+                            let _ = fs::remove_file(&tmp_path).await;
+                            return Err(HttpApiError::bad_request(format!(
+                                "upload stream error: {e}"
+                            )));
+                        }
+                    }
                 }
-                file.flush()
-                    .await
-                    .map_err(|e| HttpApiError::internal(format!("disk flush error: {e}")))?;
+                if let Err(e) = file.flush().await {
+                    drop(file);
+                    let _ = fs::remove_file(&tmp_path).await;
+                    return Err(HttpApiError::internal(format!("disk flush error: {e}")));
+                }
                 drop(file);
 
                 #[cfg(unix)]

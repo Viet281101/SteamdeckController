@@ -116,8 +116,8 @@ pub fn upsert_shortcut_file(
     spec: &ShortcutSpec,
 ) -> Result<Option<PathBuf>> {
     let mut root = if vdf_path.exists() {
-        let existing = fs::read(vdf_path)
-            .with_context(|| format!("failed to read {}", vdf_path.display()))?;
+        let existing =
+            fs::read(vdf_path).with_context(|| format!("failed to read {}", vdf_path.display()))?;
         if existing.is_empty() {
             empty_shortcuts_root()
         } else {
@@ -182,10 +182,10 @@ pub fn upsert_shortcut_in_vdf(root: &mut VdfValue, spec: &ShortcutSpec) {
         }
         None => {
             root_entries.push(("shortcuts".to_string(), VdfValue::Map(Vec::new())));
-            match &mut root_entries.last_mut().expect("just pushed").1 {
-                VdfValue::Map(m) => m,
-                _ => unreachable!(),
-            }
+            let Some((_, VdfValue::Map(m))) = root_entries.last_mut() else {
+                return;
+            };
+            m
         }
     };
 
@@ -351,7 +351,9 @@ fn read_cstr(data: &[u8], cursor: &mut usize) -> Result<String> {
         *cursor += 1;
     }
     if *cursor >= data.len() {
-        return Err(anyhow!("unterminated string in binary VDF at offset {start}"));
+        return Err(anyhow!(
+            "unterminated string in binary VDF at offset {start}"
+        ));
     }
     let s = String::from_utf8_lossy(&data[start..*cursor]).into_owned();
     *cursor += 1; // skip null terminator
@@ -442,10 +444,7 @@ mod tests {
 
     #[test]
     fn creates_backup_before_overwriting_shortcuts_file() {
-        let tmp = std::env::temp_dir().join(format!(
-            "deck_agent_vdf_test_{}",
-            std::process::id()
-        ));
+        let tmp = std::env::temp_dir().join(format!("deck_agent_vdf_test_{}", std::process::id()));
         let _ = fs::remove_dir_all(&tmp);
         fs::create_dir_all(&tmp).unwrap();
 

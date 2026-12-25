@@ -11,12 +11,28 @@ use tracing::{error, warn};
 
 #[derive(Debug)]
 pub enum InputCommand {
-    KeyEvent { key: String, pressed: bool },
-    TextPaste { text: String },
-    MouseMove { dx: i32, dy: i32 },
-    MouseButton { button: MouseButton, pressed: bool },
-    MouseScroll { dy: i32 },
-    GamepadButton { button: GamepadButton, pressed: bool },
+    KeyEvent {
+        key: String,
+        pressed: bool,
+    },
+    TextPaste {
+        text: String,
+    },
+    MouseMove {
+        dx: i32,
+        dy: i32,
+    },
+    MouseButton {
+        button: MouseButton,
+        pressed: bool,
+    },
+    MouseScroll {
+        dy: i32,
+    },
+    GamepadButton {
+        button: GamepadButton,
+        pressed: bool,
+    },
     ReleaseAll,
 }
 
@@ -151,12 +167,22 @@ impl UinputWorker {
                 for ch in text.chars() {
                     if let Some((k, shift)) = char_to_key(ch) {
                         if shift {
-                            emit_key(&mut self.keyboard, &mut self.pressed_keys, Key::KEY_LEFTSHIFT, true)?;
+                            emit_key(
+                                &mut self.keyboard,
+                                &mut self.pressed_keys,
+                                Key::KEY_LEFTSHIFT,
+                                true,
+                            )?;
                         }
                         emit_key(&mut self.keyboard, &mut self.pressed_keys, k, true)?;
                         emit_key(&mut self.keyboard, &mut self.pressed_keys, k, false)?;
                         if shift {
-                            emit_key(&mut self.keyboard, &mut self.pressed_keys, Key::KEY_LEFTSHIFT, false)?;
+                            emit_key(
+                                &mut self.keyboard,
+                                &mut self.pressed_keys,
+                                Key::KEY_LEFTSHIFT,
+                                false,
+                            )?;
                         }
                     }
                 }
@@ -195,12 +221,7 @@ impl UinputWorker {
                             Key::KEY_LEFTCTRL,
                             true,
                         )?;
-                        emit_key(
-                            &mut self.keyboard,
-                            &mut self.pressed_keys,
-                            Key::KEY_2,
-                            true,
-                        )?;
+                        emit_key(&mut self.keyboard, &mut self.pressed_keys, Key::KEY_2, true)?;
                         std::thread::sleep(std::time::Duration::from_millis(20));
                         emit_key(
                             &mut self.keyboard,

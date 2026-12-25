@@ -159,7 +159,9 @@ export function RemoteInputView({ connected, send }: RemoteInputViewProps) {
         setClipboardNotice("Clipboard is empty.");
       }
     } catch {
-      setClipboardNotice("Clipboard access blocked — paste into the box instead.");
+      setClipboardNotice(
+        "Clipboard access blocked — paste into the box instead.",
+      );
     }
   };
 

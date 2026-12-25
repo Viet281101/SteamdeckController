@@ -6,10 +6,7 @@ import {
 } from "@/lib/protocol";
 
 export type ConnectionState =
-  | "disconnected"
-  | "connecting"
-  | "pairing_required"
-  | "connected";
+  "disconnected" | "connecting" | "pairing_required" | "connected";
 
 const STORAGE_HOST_KEY = "deckcontrol.host";
 const STORAGE_TOKEN_KEY = "deckcontrol.token";

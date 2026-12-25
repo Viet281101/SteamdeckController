@@ -275,7 +275,9 @@ export function installAppImage(
 ): Promise<AppImageInstallResponse> {
   const token = getSavedToken();
   if (!token) {
-    return Promise.reject(new Error("Pair or connect to the Steam Deck first."));
+    return Promise.reject(
+      new Error("Pair or connect to the Steam Deck first."),
+    );
   }
 
   return new Promise((resolve, reject) => {

@@ -61,15 +61,38 @@ pub enum GamepadButton {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ClientMessage {
-    Ping { ts: u64 },
-    Pair { pin: String, client_name: String },
-    Auth { token: String },
-    KeyEvent { key: String, pressed: bool },
-    TextPaste { text: String },
-    MouseMove { dx: i32, dy: i32 },
-    MouseButton { button: MouseButton, pressed: bool },
-    MouseScroll { dy: i32 },
-    GamepadButton { button: GamepadButton, pressed: bool },
+    Ping {
+        ts: u64,
+    },
+    Pair {
+        pin: String,
+        client_name: String,
+    },
+    Auth {
+        token: String,
+    },
+    KeyEvent {
+        key: String,
+        pressed: bool,
+    },
+    TextPaste {
+        text: String,
+    },
+    MouseMove {
+        dx: i32,
+        dy: i32,
+    },
+    MouseButton {
+        button: MouseButton,
+        pressed: bool,
+    },
+    MouseScroll {
+        dy: i32,
+    },
+    GamepadButton {
+        button: GamepadButton,
+        pressed: bool,
+    },
     ReleaseAll,
 }
 

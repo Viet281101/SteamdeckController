@@ -53,6 +53,8 @@ export function AppImagePanel({ host, connected }: AppImagePanelProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const uploadingRef = useRef(false);
+  uploadingRef.current = uploading;
 
   const refresh = useCallback(async () => {
     if (!connected) return;
@@ -82,39 +84,42 @@ export function AppImagePanel({ host, connected }: AppImagePanelProps) {
 
     const bindNativeDrop = async () => {
       try {
-        const stop = await getCurrentWebview().onDragDropEvent(async (event) => {
-          if (event.payload.type === "enter") {
-            const hasAppImage = event.payload.paths.some((p) =>
-              p.toLowerCase().endsWith(".appimage"),
-            );
-            if (hasAppImage) setDragOver(true);
-          } else if (event.payload.type === "leave") {
-            setDragOver(false);
-          } else if (event.payload.type === "drop") {
-            setDragOver(false);
-            const match = event.payload.paths.find((p) =>
-              p.toLowerCase().endsWith(".appimage"),
-            );
-            if (!match) return;
-            try {
-              const bytes = await invoke<ArrayBuffer>("read_local_file", {
-                path: match,
-              });
-              const filename = match.split(/[/\\]/).pop() ?? "app.AppImage";
-              const file = new File([bytes], filename);
-              setError(null);
-              setNotice(null);
-              setSelectedFile(file);
-              setAppName(defaultAppName(filename));
-            } catch (err) {
-              setError(
-                err instanceof Error
-                  ? err.message
-                  : "Failed to read dropped AppImage",
+        const stop = await getCurrentWebview().onDragDropEvent(
+          async (event) => {
+            if (uploadingRef.current) return;
+            if (event.payload.type === "enter") {
+              const hasAppImage = event.payload.paths.some((p) =>
+                p.toLowerCase().endsWith(".appimage"),
               );
+              if (hasAppImage) setDragOver(true);
+            } else if (event.payload.type === "leave") {
+              setDragOver(false);
+            } else if (event.payload.type === "drop") {
+              setDragOver(false);
+              const match = event.payload.paths.find((p) =>
+                p.toLowerCase().endsWith(".appimage"),
+              );
+              if (!match) return;
+              try {
+                const bytes = await invoke<ArrayBuffer>("read_local_file", {
+                  path: match,
+                });
+                const filename = match.split(/[/\\]/).pop() ?? "app.AppImage";
+                const file = new File([bytes], filename);
+                setError(null);
+                setNotice(null);
+                setSelectedFile(file);
+                setAppName(defaultAppName(filename));
+              } catch (err) {
+                setError(
+                  err instanceof Error
+                    ? err.message
+                    : "Failed to read dropped AppImage",
+                );
+              }
             }
-          }
-        });
+          },
+        );
         if (cancelled) {
           stop();
         } else {
@@ -306,7 +311,8 @@ export function AppImagePanel({ host, connected }: AppImagePanelProps) {
                   disabled={uploading}
                   className="accent-[var(--accent-primary)]"
                 />
-                Add as Non-Steam Game (<span className="font-mono">shortcuts.vdf</span>)
+                Add as Non-Steam Game (
+                <span className="font-mono">shortcuts.vdf</span>)
               </label>
 
               <div className="flex items-center gap-2">

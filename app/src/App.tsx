@@ -113,11 +113,42 @@ export function App() {
               aria-hidden="true"
             >
               <rect x="2" y="6.5" width="20" height="11" rx="3.5" />
-              <rect x="7" y="9" width="10" height="6" rx="1" strokeWidth="1.5" />
-              <circle cx="4.6" cy="10.2" r="0.6" fill="currentColor" stroke="none" />
-              <circle cx="19.4" cy="10.2" r="0.6" fill="currentColor" stroke="none" />
-              <circle cx="4.6" cy="13.4" r="0.5" fill="currentColor" stroke="none" />
-              <circle cx="19.4" cy="13.4" r="0.5" fill="currentColor" stroke="none" />
+              <rect
+                x="7"
+                y="9"
+                width="10"
+                height="6"
+                rx="1"
+                strokeWidth="1.5"
+              />
+              <circle
+                cx="4.6"
+                cy="10.2"
+                r="0.6"
+                fill="currentColor"
+                stroke="none"
+              />
+              <circle
+                cx="19.4"
+                cy="10.2"
+                r="0.6"
+                fill="currentColor"
+                stroke="none"
+              />
+              <circle
+                cx="4.6"
+                cy="13.4"
+                r="0.5"
+                fill="currentColor"
+                stroke="none"
+              />
+              <circle
+                cx="19.4"
+                cy="13.4"
+                r="0.5"
+                fill="currentColor"
+                stroke="none"
+              />
             </svg>
           </div>
           <span className="text-sm font-semibold tracking-tight">
@@ -173,7 +204,9 @@ export function App() {
               disabled={scanning || deck.status === "connected"}
               title="Scan LAN for Steam Deck (mDNS)"
             >
-              <Radar className={`h-3.5 w-3.5 ${scanning ? "animate-spin" : ""}`} />
+              <Radar
+                className={`h-3.5 w-3.5 ${scanning ? "animate-spin" : ""}`}
+              />
               {scanning ? "Scanning..." : "Scan"}
             </Button>
             <Input

@@ -18,10 +18,7 @@ pub struct AppState {
     pub events: broadcast::Sender<ServerMessage>,
 }
 
-pub async fn ws_handler(
-    ws: WebSocketUpgrade,
-    State(state): State<AppState>,
-) -> impl IntoResponse {
+pub async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> impl IntoResponse {
     ws.on_upgrade(move |socket| handle_socket(socket, state))
 }
 
@@ -119,9 +116,7 @@ async fn process_message(
                     device_name: cfg.device_name.clone(),
                 })
             } else {
-                Some(
-                    AgentError::Unauthorized("invalid bearer token".into()).to_server_message(),
-                )
+                Some(AgentError::Unauthorized("invalid bearer token".into()).to_server_message())
             }
         }
         input_msg => {
@@ -158,5 +153,8 @@ async fn send_json(
     msg: &ServerMessage,
 ) -> Result<(), ()> {
     let json = serde_json::to_string(msg).map_err(|_| ())?;
-    sender.send(Message::Text(json.into())).await.map_err(|_| ())
+    sender
+        .send(Message::Text(json.into()))
+        .await
+        .map_err(|_| ())
 }

@@ -116,46 +116,48 @@ export function AppsVpnView({
 
     const bindNativeOvpnDrop = async () => {
       try {
-        const stop = await getCurrentWebview().onDragDropEvent(async (event) => {
-          if (event.payload.type === "enter") {
-            const hasOvpn = event.payload.paths.some((p) =>
-              p.toLowerCase().endsWith(".ovpn"),
-            );
-            if (hasOvpn) setDragOver(true);
-          } else if (event.payload.type === "leave") {
-            setDragOver(false);
-          } else if (event.payload.type === "drop") {
-            setDragOver(false);
-            const ovpnPaths = event.payload.paths.filter((p) =>
-              p.toLowerCase().endsWith(".ovpn"),
-            );
-            if (ovpnPaths.length === 0) return;
-            setError(null);
-            setNotice(null);
-            setLoadingProfiles(true);
-            try {
-              for (const p of ovpnPaths) {
-                const bytes = await invoke<ArrayBuffer>("read_local_file", {
-                  path: p,
-                });
-                const content = new TextDecoder().decode(bytes);
-                const filename = p.split(/[/\\]/).pop() ?? "profile.ovpn";
-                const data = await importVpnProfile(host, filename, content);
-                setProfiles(data.profiles);
-                setActiveVpn(data.active);
-              }
-              setShowSetupCard(false);
-            } catch (err) {
-              setError(
-                err instanceof Error
-                  ? err.message
-                  : "Failed to import dropped .ovpn",
+        const stop = await getCurrentWebview().onDragDropEvent(
+          async (event) => {
+            if (event.payload.type === "enter") {
+              const hasOvpn = event.payload.paths.some((p) =>
+                p.toLowerCase().endsWith(".ovpn"),
               );
-            } finally {
-              setLoadingProfiles(false);
+              if (hasOvpn) setDragOver(true);
+            } else if (event.payload.type === "leave") {
+              setDragOver(false);
+            } else if (event.payload.type === "drop") {
+              setDragOver(false);
+              const ovpnPaths = event.payload.paths.filter((p) =>
+                p.toLowerCase().endsWith(".ovpn"),
+              );
+              if (ovpnPaths.length === 0) return;
+              setError(null);
+              setNotice(null);
+              setLoadingProfiles(true);
+              try {
+                for (const p of ovpnPaths) {
+                  const bytes = await invoke<ArrayBuffer>("read_local_file", {
+                    path: p,
+                  });
+                  const content = new TextDecoder().decode(bytes);
+                  const filename = p.split(/[/\\]/).pop() ?? "profile.ovpn";
+                  const data = await importVpnProfile(host, filename, content);
+                  setProfiles(data.profiles);
+                  setActiveVpn(data.active);
+                }
+                setShowSetupCard(false);
+              } catch (err) {
+                setError(
+                  err instanceof Error
+                    ? err.message
+                    : "Failed to import dropped .ovpn",
+                );
+              } finally {
+                setLoadingProfiles(false);
+              }
             }
-          }
-        });
+          },
+        );
         if (cancelled) {
           stop();
         } else {
@@ -190,7 +192,9 @@ export function AppsVpnView({
       setActiveVpn(data.active);
       setShowSetupCard(false);
       if (data.active) {
-        setNotice(`Connected to ${data.active} (OpenVPN 2.6 compatibility applied).`);
+        setNotice(
+          `Connected to ${data.active} (OpenVPN 2.6 compatibility applied).`,
+        );
       }
       const statusData = await getVpnStatus(host);
       setVpnStatus(statusData);
@@ -277,7 +281,9 @@ export function AppsVpnView({
         <CardHeader className="flex flex-row items-center justify-between space-y-0 gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Shield className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
-            <CardTitle className="truncate">OpenVPN & VPN Gate Switcher</CardTitle>
+            <CardTitle className="truncate">
+              OpenVPN & VPN Gate Switcher
+            </CardTitle>
             {activeVpn ? (
               <Badge variant="success">Active: {activeVpn}</Badge>
             ) : (
@@ -410,7 +416,9 @@ export function AppsVpnView({
                 </li>
                 <li>
                   Imports the strongest reachable server under{" "}
-                  <span className="font-mono">~/.local/share/deck-agent/vpn/</span>{" "}
+                  <span className="font-mono">
+                    ~/.local/share/deck-agent/vpn/
+                  </span>{" "}
                   and activates it immediately so you can open Steam Store
                   without leaving Gaming Mode.
                 </li>
@@ -540,7 +548,8 @@ export function AppsVpnView({
           {/* Saved Profiles & Manual .ovpn Import */}
           <div className="space-y-3 border-t border-[var(--border-default)] pt-3">
             <p className="text-xs font-medium text-[var(--text-muted)]">
-              Saved OpenVPN Profiles & Custom <span className="font-mono">.ovpn</span> Import
+              Saved OpenVPN Profiles & Custom{" "}
+              <span className="font-mono">.ovpn</span> Import
             </p>
 
             <div

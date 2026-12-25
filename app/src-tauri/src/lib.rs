@@ -89,10 +89,16 @@ async fn read_local_file(path: String) -> Result<tauri::ipc::Response, String> {
         return Err("Only .AppImage and .ovpn files can be dropped here".to_string());
     }
 
-    let bytes = tauri::async_runtime::spawn_blocking(move || std::fs::read(&file_path))
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| format!("Failed to read dropped file: {e}"))?;
+    let bytes = tauri::async_runtime::spawn_blocking(move || {
+        let meta = std::fs::metadata(&file_path)
+            .map_err(|e| format!("Failed to inspect dropped file: {e}"))?;
+        if !meta.is_file() {
+            return Err("Dropped item is not a regular file".to_string());
+        }
+        std::fs::read(&file_path).map_err(|e| format!("Failed to read dropped file: {e}"))
+    })
+    .await
+    .map_err(|e| e.to_string())??;
 
     Ok(tauri::ipc::Response::new(bytes))
 }

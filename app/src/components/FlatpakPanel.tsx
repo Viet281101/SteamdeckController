@@ -66,10 +66,12 @@ export function FlatpakPanel({
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
-  const [searchResults, setSearchResults] = useState<FlatpakSearchResult[] | null>(
+  const [searchResults, setSearchResults] = useState<
+    FlatpakSearchResult[] | null
+  >(null);
+  const [activeTask, setActiveTask] = useState<TaskProgressMessage | null>(
     null,
   );
-  const [activeTask, setActiveTask] = useState<TaskProgressMessage | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const installedIds = useMemo(

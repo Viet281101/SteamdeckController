@@ -246,10 +246,8 @@ fn parse_vpngate_csv_line(line: &str) -> Option<RawVpnGateCandidate> {
 
 #[cfg(test)]
 fn parse_vpngate_csv(raw: &str) -> Vec<RawVpnGateCandidate> {
-    let mut candidates: Vec<RawVpnGateCandidate> = raw
-        .lines()
-        .filter_map(parse_vpngate_csv_line)
-        .collect();
+    let mut candidates: Vec<RawVpnGateCandidate> =
+        raw.lines().filter_map(parse_vpngate_csv_line).collect();
 
     candidates.sort_by(|a, b| {
         b.is_tcp
@@ -261,7 +259,11 @@ fn parse_vpngate_csv(raw: &str) -> Vec<RawVpnGateCandidate> {
 }
 
 fn make_vpngate_profile_name(country_short: &str, hostname: &str) -> String {
-    let raw = format!("vpngate-{}-{}", country_short.to_ascii_uppercase(), hostname);
+    let raw = format!(
+        "vpngate-{}-{}",
+        country_short.to_ascii_uppercase(),
+        hostname
+    );
     let cleaned: String = raw
         .chars()
         .map(|c| {
@@ -276,9 +278,7 @@ fn make_vpngate_profile_name(country_short: &str, hostname: &str) -> String {
     cleaned
 }
 
-async fn fetch_and_probe_vpngate(
-    force: bool,
-) -> Result<(Vec<VpnGateServer>, usize), HttpApiError> {
+async fn fetch_and_probe_vpngate(force: bool) -> Result<(Vec<VpnGateServer>, usize), HttpApiError> {
     if !force {
         let guard = vpngate_list_cache().read().await;
         if let Some(cached) = guard.as_ref() {
@@ -445,7 +445,9 @@ async fn query_nmcli_vpns() -> Result<Vec<VpnProfile>, HttpApiError> {
     for line in out.lines() {
         let mut parts = line.splitn(3, ':');
         let Some(name) = parts.next() else { continue };
-        let Some(conn_type) = parts.next() else { continue };
+        let Some(conn_type) = parts.next() else {
+            continue;
+        };
         let state = parts.next().unwrap_or("");
         if conn_type == "vpn" {
             profiles.push(VpnProfile {
@@ -542,7 +544,12 @@ pub async fn connect_vpngate(
 ) -> Result<Json<VpnListResponse>, HttpApiError> {
     require_bearer(&headers, &state).await?;
 
-    let target = match req.hostname.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    let target = match req
+        .hostname
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         Some(host) => {
             let cached = {
                 let guard = vpngate_cache().read().await;
@@ -553,14 +560,19 @@ pub async fn connect_vpngate(
                 None => {
                     let (servers, _) = fetch_and_probe_vpngate(false).await?;
                     let guard = vpngate_cache().read().await;
-                    guard.get(host).cloned().or_else(|| {
-                        servers.first().and_then(|s| guard.get(&s.hostname).cloned())
-                    })
-                    .ok_or_else(|| {
-                        HttpApiError::bad_request(
+                    guard
+                        .get(host)
+                        .cloned()
+                        .or_else(|| {
+                            servers
+                                .first()
+                                .and_then(|s| guard.get(&s.hostname).cloned())
+                        })
+                        .ok_or_else(|| {
+                            HttpApiError::bad_request(
                             "requested VPN Gate server is no longer reachable; refresh the list",
                         )
-                    })?
+                        })?
                 }
             }
         }
@@ -573,9 +585,10 @@ pub async fn connect_vpngate(
                 )
             })?;
             let guard = vpngate_cache().read().await;
-            guard.get(&best.hostname).cloned().ok_or_else(|| {
-                HttpApiError::internal("failed to load cached VPN Gate config")
-            })?
+            guard
+                .get(&best.hostname)
+                .cloned()
+                .ok_or_else(|| HttpApiError::internal("failed to load cached VPN Gate config"))?
         }
     };
 
@@ -695,7 +708,10 @@ mod tests {
 
     #[test]
     fn sanitizes_vpn_profile_names() {
-        assert_eq!(sanitize_profile_name("vpngate-jp.ovpn").unwrap(), "vpngate-jp");
+        assert_eq!(
+            sanitize_profile_name("vpngate-jp.ovpn").unwrap(),
+            "vpngate-jp"
+        );
         assert_eq!(sanitize_profile_name("  my_vpn.1  ").unwrap(), "my_vpn.1");
         assert!(sanitize_profile_name("").is_err());
         assert!(sanitize_profile_name("../evil").is_err());

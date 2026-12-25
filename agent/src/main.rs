@@ -61,7 +61,10 @@ async fn main() -> Result<()> {
         .route("/api/vpn/status", get(vpn::vpn_status))
         .route("/api/vpn/vpngate", get(vpn::list_vpngate_servers))
         .route("/api/vpn/vpngate/connect", post(vpn::connect_vpngate))
-        .route("/api/vpn/profiles", get(vpn::list_profiles).post(vpn::import_profile))
+        .route(
+            "/api/vpn/profiles",
+            get(vpn::list_profiles).post(vpn::import_profile),
+        )
         .route("/api/vpn/connect", post(vpn::connect_profile))
         .route("/api/vpn/disconnect", post(vpn::disconnect_vpn))
         .route("/api/vpn/profiles/{name}", delete(vpn::delete_profile))

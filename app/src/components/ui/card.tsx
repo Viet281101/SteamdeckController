@@ -21,10 +21,7 @@ export function CardHeader({
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div
-      className={cn("flex flex-col gap-1 p-4 pb-2", className)}
-      {...props}
-    />
+    <div className={cn("flex flex-col gap-1 p-4 pb-2", className)} {...props} />
   );
 }
 
