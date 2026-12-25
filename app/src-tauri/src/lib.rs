@@ -2,6 +2,7 @@ use mdns_sd::{ServiceDaemon, ServiceEvent};
 use serde::Serialize;
 use std::collections::HashSet;
 use std::net::IpAddr;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 #[derive(Debug, Serialize)]
@@ -75,10 +76,37 @@ async fn discover_decks(timeout_ms: Option<u64>) -> Result<Vec<DiscoveredDeck>, 
     .map_err(|e| e.to_string())?
 }
 
+#[tauri::command]
+async fn read_local_file(path: String) -> Result<tauri::ipc::Response, String> {
+    let file_path = PathBuf::from(&path);
+    let ext = file_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+
+    if ext != "appimage" && ext != "ovpn" {
+        return Err("Only .AppImage and .ovpn files can be dropped here".to_string());
+    }
+
+    let bytes = tauri::async_runtime::spawn_blocking(move || {
+        let meta = std::fs::metadata(&file_path)
+            .map_err(|e| format!("Failed to inspect dropped file: {e}"))?;
+        if !meta.is_file() {
+            return Err("Dropped item is not a regular file".to_string());
+        }
+        std::fs::read(&file_path).map_err(|e| format!("Failed to read dropped file: {e}"))
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![discover_decks])
+        .invoke_handler(tauri::generate_handler![discover_decks, read_local_file])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

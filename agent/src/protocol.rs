@@ -52,6 +52,8 @@ pub enum GamepadButton {
     Y,
     Lb,
     Rb,
+    Lt,
+    Rt,
     Start,
     Select,
 }
@@ -59,19 +61,42 @@ pub enum GamepadButton {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ClientMessage {
-    Ping { ts: u64 },
-    Pair { pin: String, client_name: String },
-    Auth { token: String },
-    KeyEvent { key: String, pressed: bool },
-    TextPaste { text: String },
-    MouseMove { dx: i32, dy: i32 },
-    MouseButton { button: MouseButton, pressed: bool },
-    MouseScroll { dy: i32 },
-    GamepadButton { button: GamepadButton, pressed: bool },
+    Ping {
+        ts: u64,
+    },
+    Pair {
+        pin: String,
+        client_name: String,
+    },
+    Auth {
+        token: String,
+    },
+    KeyEvent {
+        key: String,
+        pressed: bool,
+    },
+    TextPaste {
+        text: String,
+    },
+    MouseMove {
+        dx: i32,
+        dy: i32,
+    },
+    MouseButton {
+        button: MouseButton,
+        pressed: bool,
+    },
+    MouseScroll {
+        dy: i32,
+    },
+    GamepadButton {
+        button: GamepadButton,
+        pressed: bool,
+    },
     ReleaseAll,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ServerMessage {
     Pong {
@@ -83,6 +108,14 @@ pub enum ServerMessage {
     },
     AuthOk {
         device_name: String,
+    },
+    TaskProgress {
+        task_id: String,
+        kind: String,
+        action: String,
+        target: String,
+        status: String,
+        message: String,
     },
     Error {
         code: String,

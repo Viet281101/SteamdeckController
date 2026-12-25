@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ClientMessage, parseServerMessage } from "@/lib/protocol";
+import {
+  ClientMessage,
+  parseServerMessage,
+  TaskProgressMessage,
+} from "@/lib/protocol";
 
 export type ConnectionState =
-  | "disconnected"
-  | "connecting"
-  | "pairing_required"
-  | "connected";
+  "disconnected" | "connecting" | "pairing_required" | "connected";
 
 const STORAGE_HOST_KEY = "deckcontrol.host";
 const STORAGE_TOKEN_KEY = "deckcontrol.token";
@@ -18,6 +19,8 @@ export function useDeckSocket() {
   const [deviceName, setDeviceName] = useState<string | null>(null);
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [lastTaskEvent, setLastTaskEvent] =
+    useState<TaskProgressMessage | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
   const pingIntervalRef = useRef<number | null>(null);
@@ -92,6 +95,9 @@ export function useDeckSocket() {
             setStatus("connected");
             setError(null);
             break;
+          case "task_progress":
+            setLastTaskEvent(msg);
+            break;
           case "error":
             setError(`${msg.code}: ${msg.message}`);
             if (msg.code === "UNAUTHORIZED") {
@@ -145,6 +151,7 @@ export function useDeckSocket() {
     deviceName,
     latencyMs,
     error,
+    lastTaskEvent,
     connect,
     disconnect,
     pair,

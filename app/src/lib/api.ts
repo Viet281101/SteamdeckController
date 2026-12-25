@@ -8,6 +8,32 @@ export interface VpnListResponse {
   active: string | null;
 }
 
+export interface VpnStatusResponse {
+  nmcli_available: boolean;
+  openvpn_plugin_available: boolean;
+  ready: boolean;
+  has_profiles: boolean;
+  active: string | null;
+}
+
+export interface VpnGateServer {
+  hostname: string;
+  profile_name: string;
+  ip: string;
+  port: number;
+  country_short: string;
+  country_long: string;
+  speed_mbps: number;
+  ping_ms: number;
+  score: number;
+  sessions: number;
+}
+
+export interface VpnGateListResponse {
+  servers: VpnGateServer[];
+  checked_count: number;
+}
+
 interface HttpErrorPayload {
   code?: string;
   message?: string;
@@ -56,6 +82,32 @@ async function apiRequest<T>(
   return (await res.json()) as T;
 }
 
+export function getVpnStatus(host: string): Promise<VpnStatusResponse> {
+  return apiRequest<VpnStatusResponse>(host, "/api/vpn/status");
+}
+
+export function listVpnGateServers(
+  host: string,
+  force = false,
+): Promise<VpnGateListResponse> {
+  const qs = force ? "?force=true" : "";
+  return apiRequest<VpnGateListResponse>(host, `/api/vpn/vpngate${qs}`);
+}
+
+export function connectVpnGate(
+  host: string,
+  hostname?: string,
+  cleanupStale = true,
+): Promise<VpnListResponse> {
+  return apiRequest<VpnListResponse>(host, "/api/vpn/vpngate/connect", {
+    method: "POST",
+    body: JSON.stringify({
+      hostname: hostname ?? null,
+      cleanup_stale: cleanupStale,
+    }),
+  });
+}
+
 export function listVpnProfiles(host: string): Promise<VpnListResponse> {
   return apiRequest<VpnListResponse>(host, "/api/vpn/profiles");
 }
@@ -96,4 +148,187 @@ export function deleteVpnProfile(
     `/api/vpn/profiles/${encodeURIComponent(name)}`,
     { method: "DELETE" },
   );
+}
+
+export interface FlatpakApp {
+  app_id: string;
+  name: string;
+  version: string;
+  branch: string;
+  installation: string;
+  has_update: boolean;
+}
+
+export interface FlatpakSearchResult {
+  app_id: string;
+  name: string;
+  description: string;
+  version: string;
+  branch: string;
+}
+
+export interface FlatpakInstalledResponse {
+  apps: FlatpakApp[];
+}
+
+export interface FlatpakSearchResponse {
+  results: FlatpakSearchResult[];
+}
+
+export interface FlatpakTaskStarted {
+  task_id: string;
+  action: string;
+  target: string;
+  status: string;
+}
+
+export function listFlatpaks(host: string): Promise<FlatpakInstalledResponse> {
+  return apiRequest<FlatpakInstalledResponse>(host, "/api/flatpak/installed");
+}
+
+export function searchFlatpaks(
+  host: string,
+  query: string,
+): Promise<FlatpakSearchResponse> {
+  return apiRequest<FlatpakSearchResponse>(
+    host,
+    `/api/flatpak/search?q=${encodeURIComponent(query)}`,
+  );
+}
+
+export function installFlatpak(
+  host: string,
+  appId: string,
+): Promise<FlatpakTaskStarted> {
+  return apiRequest<FlatpakTaskStarted>(host, "/api/flatpak/install", {
+    method: "POST",
+    body: JSON.stringify({ app_id: appId }),
+  });
+}
+
+export function updateFlatpak(
+  host: string,
+  appId?: string,
+): Promise<FlatpakTaskStarted> {
+  return apiRequest<FlatpakTaskStarted>(host, "/api/flatpak/update", {
+    method: "POST",
+    body: JSON.stringify({ app_id: appId ?? null }),
+  });
+}
+
+export function uninstallFlatpak(
+  host: string,
+  appId: string,
+): Promise<FlatpakTaskStarted> {
+  return apiRequest<FlatpakTaskStarted>(host, "/api/flatpak/uninstall", {
+    method: "POST",
+    body: JSON.stringify({ app_id: appId }),
+  });
+}
+
+export interface AppImageEntry {
+  filename: string;
+  path: string;
+  size_bytes: number;
+  executable: boolean;
+  in_steam: boolean;
+}
+
+export interface AppImageListResponse {
+  apps: AppImageEntry[];
+  applications_dir: string;
+}
+
+export interface AppImageInstallResponse {
+  app_name: string;
+  filename: string;
+  path: string;
+  size_bytes: number;
+  steam_users_updated: number;
+  backup_paths: string[];
+}
+
+export function listAppImages(host: string): Promise<AppImageListResponse> {
+  return apiRequest<AppImageListResponse>(host, "/api/appimage/list");
+}
+
+export function deleteAppImage(
+  host: string,
+  filename: string,
+): Promise<AppImageListResponse> {
+  return apiRequest<AppImageListResponse>(
+    host,
+    `/api/appimage/${encodeURIComponent(filename)}`,
+    { method: "DELETE" },
+  );
+}
+
+export function installAppImage(
+  host: string,
+  file: File,
+  options: {
+    appName?: string;
+    launchOptions?: string;
+    addToSteam: boolean;
+    onProgress?: (percent: number) => void;
+  },
+): Promise<AppImageInstallResponse> {
+  const token = getSavedToken();
+  if (!token) {
+    return Promise.reject(
+      new Error("Pair or connect to the Steam Deck first."),
+    );
+  }
+
+  return new Promise((resolve, reject) => {
+    const form = new FormData();
+    if (options.appName?.trim()) {
+      form.append("app_name", options.appName.trim());
+    }
+    if (options.launchOptions?.trim()) {
+      form.append("launch_options", options.launchOptions.trim());
+    }
+    form.append("add_to_steam", options.addToSteam ? "true" : "false");
+    form.append("file", file, file.name);
+
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `http://${host}/api/appimage/install`);
+    xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+
+    xhr.upload.onprogress = (evt) => {
+      if (evt.lengthComputable && options.onProgress) {
+        options.onProgress(Math.round((evt.loaded / evt.total) * 100));
+      }
+    };
+
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          resolve(JSON.parse(xhr.responseText) as AppImageInstallResponse);
+        } catch {
+          reject(new Error("Invalid JSON response from deck-agent"));
+        }
+        return;
+      }
+
+      let msg = `HTTP ${xhr.status}`;
+      try {
+        const errBody = JSON.parse(xhr.responseText) as HttpErrorPayload;
+        if (errBody.message) {
+          msg = errBody.code
+            ? `${errBody.code}: ${errBody.message}`
+            : errBody.message;
+        }
+      } catch {
+        // ignore non-JSON body
+      }
+      reject(new Error(msg));
+    };
+
+    xhr.onerror = () => {
+      reject(new Error("Network error while uploading AppImage"));
+    };
+
+    xhr.send(form);
+  });
 }

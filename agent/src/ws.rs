@@ -7,7 +7,7 @@ use axum::response::IntoResponse;
 use futures_util::{SinkExt, StreamExt};
 use std::path::PathBuf;
 use std::sync::Arc;
-use tokio::sync::RwLock;
+use tokio::sync::{broadcast, RwLock};
 use tracing::{info, warn};
 
 #[derive(Clone)]
@@ -15,39 +15,57 @@ pub struct AppState {
     pub config: Arc<RwLock<AgentConfig>>,
     pub config_path: PathBuf,
     pub input: InputHandle,
+    pub events: broadcast::Sender<ServerMessage>,
 }
 
-pub async fn ws_handler(
-    ws: WebSocketUpgrade,
-    State(state): State<AppState>,
-) -> impl IntoResponse {
+pub async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> impl IntoResponse {
     ws.on_upgrade(move |socket| handle_socket(socket, state))
 }
 
 async fn handle_socket(socket: WebSocket, state: AppState) {
     let (mut sender, mut receiver) = socket.split();
+    let mut events_rx = state.events.subscribe();
     let mut authenticated = false;
 
-    while let Some(Ok(msg)) = receiver.next().await {
-        let text = match msg {
-            Message::Text(t) => t,
-            Message::Close(_) => break,
-            _ => continue,
-        };
+    loop {
+        tokio::select! {
+            incoming = receiver.next() => {
+                let Some(Ok(msg)) = incoming else {
+                    break;
+                };
+                let text = match msg {
+                    Message::Text(t) => t,
+                    Message::Close(_) => break,
+                    _ => continue,
+                };
 
-        let parsed: ClientMessage = match serde_json::from_str(&text) {
-            Ok(m) => m,
-            Err(err) => {
-                let err_msg = AgentError::InvalidPayload(err.to_string()).to_server_message();
-                let _ = send_json(&mut sender, &err_msg).await;
-                continue;
+                let parsed: ClientMessage = match serde_json::from_str(&text) {
+                    Ok(m) => m,
+                    Err(err) => {
+                        let err_msg = AgentError::InvalidPayload(err.to_string()).to_server_message();
+                        let _ = send_json(&mut sender, &err_msg).await;
+                        continue;
+                    }
+                };
+
+                let reply = process_message(parsed, &state, &mut authenticated).await;
+                if let Some(resp) = reply {
+                    if send_json(&mut sender, &resp).await.is_err() {
+                        break;
+                    }
+                }
             }
-        };
-
-        let reply = process_message(parsed, &state, &mut authenticated).await;
-        if let Some(resp) = reply {
-            if send_json(&mut sender, &resp).await.is_err() {
-                break;
+            event = events_rx.recv() => {
+                match event {
+                    Ok(server_msg) if authenticated => {
+                        if send_json(&mut sender, &server_msg).await.is_err() {
+                            break;
+                        }
+                    }
+                    Ok(_) => {}
+                    Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(broadcast::error::RecvError::Closed) => break,
+                }
             }
         }
     }
@@ -98,9 +116,7 @@ async fn process_message(
                     device_name: cfg.device_name.clone(),
                 })
             } else {
-                Some(
-                    AgentError::Unauthorized("invalid bearer token".into()).to_server_message(),
-                )
+                Some(AgentError::Unauthorized("invalid bearer token".into()).to_server_message())
             }
         }
         input_msg => {
@@ -137,5 +153,8 @@ async fn send_json(
     msg: &ServerMessage,
 ) -> Result<(), ()> {
     let json = serde_json::to_string(msg).map_err(|_| ())?;
-    sender.send(Message::Text(json.into())).await.map_err(|_| ())
+    sender
+        .send(Message::Text(json.into()))
+        .await
+        .map_err(|_| ())
 }

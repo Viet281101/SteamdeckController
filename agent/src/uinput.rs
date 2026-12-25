@@ -11,12 +11,28 @@ use tracing::{error, warn};
 
 #[derive(Debug)]
 pub enum InputCommand {
-    KeyEvent { key: String, pressed: bool },
-    TextPaste { text: String },
-    MouseMove { dx: i32, dy: i32 },
-    MouseButton { button: MouseButton, pressed: bool },
-    MouseScroll { dy: i32 },
-    GamepadButton { button: GamepadButton, pressed: bool },
+    KeyEvent {
+        key: String,
+        pressed: bool,
+    },
+    TextPaste {
+        text: String,
+    },
+    MouseMove {
+        dx: i32,
+        dy: i32,
+    },
+    MouseButton {
+        button: MouseButton,
+        pressed: bool,
+    },
+    MouseScroll {
+        dy: i32,
+    },
+    GamepadButton {
+        button: GamepadButton,
+        pressed: bool,
+    },
     ReleaseAll,
 }
 
@@ -50,6 +66,7 @@ struct UinputWorker {
     pressed_keys: HashSet<u16>,
     pressed_mouse: HashSet<u16>,
     pressed_gamepad: HashSet<u16>,
+    pressed_triggers: HashSet<u16>,
 }
 
 impl UinputWorker {
@@ -124,6 +141,7 @@ impl UinputWorker {
             pressed_keys: HashSet::new(),
             pressed_mouse: HashSet::new(),
             pressed_gamepad: HashSet::new(),
+            pressed_triggers: HashSet::new(),
         })
     }
 
@@ -149,12 +167,22 @@ impl UinputWorker {
                 for ch in text.chars() {
                     if let Some((k, shift)) = char_to_key(ch) {
                         if shift {
-                            emit_key(&mut self.keyboard, &mut self.pressed_keys, Key::KEY_LEFTSHIFT, true)?;
+                            emit_key(
+                                &mut self.keyboard,
+                                &mut self.pressed_keys,
+                                Key::KEY_LEFTSHIFT,
+                                true,
+                            )?;
                         }
                         emit_key(&mut self.keyboard, &mut self.pressed_keys, k, true)?;
                         emit_key(&mut self.keyboard, &mut self.pressed_keys, k, false)?;
                         if shift {
-                            emit_key(&mut self.keyboard, &mut self.pressed_keys, Key::KEY_LEFTSHIFT, false)?;
+                            emit_key(
+                                &mut self.keyboard,
+                                &mut self.pressed_keys,
+                                Key::KEY_LEFTSHIFT,
+                                false,
+                            )?;
                         }
                     }
                 }
@@ -183,16 +211,47 @@ impl UinputWorker {
                 self.mouse.emit(&events)?;
             }
             InputCommand::GamepadButton { button, pressed } => match button {
-                // In SteamOS gamescope, Steam + A opens Quick Access Menu (...).
-                // Press BTN_MODE first, and release BTN_SOUTH first so releasing doesn't trigger a stray A press.
+                // In SteamOS gamescope (wlserver_open_steam_menu), Ctrl+2 directly toggles
+                // the Quick Access Menu (...) without touching BTN_SOUTH (A / Select).
                 GamepadButton::Qam => {
                     if pressed {
-                        emit_key(&mut self.gamepad, &mut self.pressed_gamepad, Key::BTN_MODE, true)?;
-                        emit_key(&mut self.gamepad, &mut self.pressed_gamepad, Key::BTN_SOUTH, true)?;
-                    } else {
-                        emit_key(&mut self.gamepad, &mut self.pressed_gamepad, Key::BTN_SOUTH, false)?;
-                        emit_key(&mut self.gamepad, &mut self.pressed_gamepad, Key::BTN_MODE, false)?;
+                        emit_key(
+                            &mut self.keyboard,
+                            &mut self.pressed_keys,
+                            Key::KEY_LEFTCTRL,
+                            true,
+                        )?;
+                        emit_key(&mut self.keyboard, &mut self.pressed_keys, Key::KEY_2, true)?;
+                        std::thread::sleep(std::time::Duration::from_millis(20));
+                        emit_key(
+                            &mut self.keyboard,
+                            &mut self.pressed_keys,
+                            Key::KEY_2,
+                            false,
+                        )?;
+                        emit_key(
+                            &mut self.keyboard,
+                            &mut self.pressed_keys,
+                            Key::KEY_LEFTCTRL,
+                            false,
+                        )?;
                     }
+                }
+                GamepadButton::Lt => {
+                    emit_trigger(
+                        &mut self.gamepad,
+                        &mut self.pressed_triggers,
+                        AbsoluteAxisType::ABS_Z,
+                        pressed,
+                    )?;
+                }
+                GamepadButton::Rt => {
+                    emit_trigger(
+                        &mut self.gamepad,
+                        &mut self.pressed_triggers,
+                        AbsoluteAxisType::ABS_RZ,
+                        pressed,
+                    )?;
                 }
                 _ => {
                     let k = map_gamepad_button(button);
@@ -219,8 +278,28 @@ impl UinputWorker {
             self.gamepad
                 .emit(&[InputEvent::new(EventType::KEY, code, 0)])?;
         }
+        for code in self.pressed_triggers.drain().collect::<Vec<_>>() {
+            self.gamepad
+                .emit(&[InputEvent::new(EventType::ABSOLUTE, code, 0)])?;
+        }
         Ok(())
     }
+}
+
+fn emit_trigger(
+    dev: &mut VirtualDevice,
+    pressed_set: &mut HashSet<u16>,
+    axis: AbsoluteAxisType,
+    pressed: bool,
+) -> Result<()> {
+    let val = if pressed { 255 } else { 0 };
+    if pressed {
+        pressed_set.insert(axis.0);
+    } else {
+        pressed_set.remove(&axis.0);
+    }
+    dev.emit(&[InputEvent::new(EventType::ABSOLUTE, axis.0, val)])?;
+    Ok(())
 }
 
 fn emit_key(
@@ -252,6 +331,8 @@ fn map_gamepad_button(btn: GamepadButton) -> Key {
         GamepadButton::Y => Key::BTN_NORTH,
         GamepadButton::Lb => Key::BTN_TL,
         GamepadButton::Rb => Key::BTN_TR,
+        GamepadButton::Lt => Key::BTN_TL2,
+        GamepadButton::Rt => Key::BTN_TR2,
         GamepadButton::Start => Key::BTN_START,
         GamepadButton::Select => Key::BTN_SELECT,
     }

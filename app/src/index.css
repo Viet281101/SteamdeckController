@@ -12,10 +12,12 @@
   --state-success: #22c55e;
   --state-warning: #f59e0b;
 
-  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+  --font-sans:
+    "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
     sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco,
-    Consolas, monospace;
+  --font-mono:
+    "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    monospace;
 }
 
 * {
@@ -48,7 +50,8 @@ pre,
   background: linear-gradient(
     to right,
     color-mix(in srgb, var(--accent-primary) 70%, transparent) 0%,
-    color-mix(in srgb, var(--accent-primary) 70%, transparent) var(--slider-pct, 50%),
+    color-mix(in srgb, var(--accent-primary) 70%, transparent)
+      var(--slider-pct, 50%),
     var(--bg-elevated) var(--slider-pct, 50%),
     var(--bg-elevated) 100%
   );
@@ -65,17 +68,22 @@ pre,
   background: var(--bg-surface);
   border: 2px solid var(--accent-primary);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--bg-base) 80%, transparent);
-  transition: transform 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+  transition:
+    transform 0.12s ease,
+    background-color 0.12s ease,
+    box-shadow 0.12s ease;
 }
 
 .deck-slider:hover::-webkit-slider-thumb {
   transform: scale(1.08);
   background: var(--bg-elevated);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-primary) 18%, transparent);
+  box-shadow: 0 0 0 4px
+    color-mix(in srgb, var(--accent-primary) 18%, transparent);
 }
 
 .deck-slider:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-primary) 28%, transparent);
+  box-shadow: 0 0 0 4px
+    color-mix(in srgb, var(--accent-primary) 28%, transparent);
 }
 
 .deck-slider::-moz-range-thumb {
@@ -85,11 +93,15 @@ pre,
   background: var(--bg-surface);
   border: 2px solid var(--accent-primary);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--bg-base) 80%, transparent);
-  transition: transform 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+  transition:
+    transform 0.12s ease,
+    background-color 0.12s ease,
+    box-shadow 0.12s ease;
 }
 
 .deck-slider:hover::-moz-range-thumb {
   transform: scale(1.08);
   background: var(--bg-elevated);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-primary) 18%, transparent);
+  box-shadow: 0 0 0 4px
+    color-mix(in srgb, var(--accent-primary) 18%, transparent);
 }

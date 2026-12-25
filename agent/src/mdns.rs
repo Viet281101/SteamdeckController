@@ -18,16 +18,10 @@ impl MdnsAdvertiser {
         properties.insert("version".to_string(), "1".to_string());
         properties.insert("hostname".to_string(), device_name.to_string());
 
-        let service_info = ServiceInfo::new(
-            SERVICE_TYPE,
-            device_name,
-            &host,
-            "",
-            port,
-            Some(properties),
-        )
-        .context("failed to create mDNS ServiceInfo")?
-        .enable_addr_auto();
+        let service_info =
+            ServiceInfo::new(SERVICE_TYPE, device_name, &host, "", port, Some(properties))
+                .context("failed to create mDNS ServiceInfo")?
+                .enable_addr_auto();
 
         let fullname = service_info.get_fullname().to_string();
         daemon

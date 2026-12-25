@@ -13,6 +13,8 @@ export type GamepadButton =
   | "Y"
   | "LB"
   | "RB"
+  | "LT"
+  | "RT"
   | "START"
   | "SELECT";
 
@@ -28,10 +30,21 @@ export type ClientMessage =
   | { type: "gamepad_button"; button: GamepadButton; pressed: boolean }
   | { type: "release_all" };
 
+export interface TaskProgressMessage {
+  type: "task_progress";
+  task_id: string;
+  kind: string;
+  action: string;
+  target: string;
+  status: "running" | "done" | "error";
+  message: string;
+}
+
 export type ServerMessage =
   | { type: "pong"; ts: number }
   | { type: "pair_ok"; token: string; device_name: string }
   | { type: "auth_ok"; device_name: string }
+  | TaskProgressMessage
   | { type: "error"; code: string; message: string; details?: unknown };
 
 export function parseServerMessage(raw: string): ServerMessage | null {
@@ -62,6 +75,28 @@ export function parseServerMessage(raw: string): ServerMessage | null {
       case "auth_ok":
         if (typeof record.device_name === "string") {
           return { type: "auth_ok", device_name: record.device_name };
+        }
+        return null;
+      case "task_progress":
+        if (
+          typeof record.task_id === "string" &&
+          typeof record.kind === "string" &&
+          typeof record.action === "string" &&
+          typeof record.target === "string" &&
+          (record.status === "running" ||
+            record.status === "done" ||
+            record.status === "error") &&
+          typeof record.message === "string"
+        ) {
+          return {
+            type: "task_progress",
+            task_id: record.task_id,
+            kind: record.kind,
+            action: record.action,
+            target: record.target,
+            status: record.status,
+            message: record.message,
+          };
         }
         return null;
       case "error":

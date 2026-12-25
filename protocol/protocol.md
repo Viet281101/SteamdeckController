@@ -36,7 +36,7 @@ All structured errors returned over HTTP or WebSocket follow:
 - `{"type":"mouse_button","button":"left","pressed":true}`
 - `{"type":"mouse_scroll","dy":-1}`
 - `{"type":"gamepad_button","button":"STEAM","pressed":true}`
-  - Supported `button` values: `STEAM`, `QAM`, `DPAD_UP`, `DPAD_DOWN`, `DPAD_LEFT`, `DPAD_RIGHT`, `A`, `B`, `X`, `Y`, `LB`, `RB`, `START`, `SELECT`.
+  - Supported `button` values: `STEAM`, `QAM`, `DPAD_UP`, `DPAD_DOWN`, `DPAD_LEFT`, `DPAD_RIGHT`, `A`, `B`, `X`, `Y`, `LB`, `RB`, `LT`, `RT`, `START`, `SELECT`.
 - `{"type":"release_all"}` (releases all currently held virtual keys, mouse buttons, and gamepad buttons).
 
 ## WebSocket Messages (Agent -> Client)
@@ -44,6 +44,7 @@ All structured errors returned over HTTP or WebSocket follow:
 - `{"type":"pong","ts":1700000000}`
 - `{"type":"pair_ok","token":"...","device_name":"..."}`
 - `{"type":"auth_ok","device_name":"..."}`
+- `{"type":"task_progress","task_id":"flatpak-1","kind":"flatpak","action":"install","target":"dev.vencord.Vesktop","status":"running|done|error","message":"..."}`
 - `{"type":"error","code":"...","message":"...","details":null}`
 
 ## HTTP API (Phase 2+)
@@ -52,8 +53,27 @@ All `/api/*` endpoints require `Authorization: Bearer <token>`.
 
 ### OpenVPN / VPN Gate (`/api/vpn`)
 
+- `GET /api/vpn/status` -> `{"nmcli_available":true,"openvpn_plugin_available":true,"ready":true,"has_profiles":false,"active":null}`
+- `GET /api/vpn/vpngate` -> fetches live VPN Gate servers, probes TCP reachability from the Deck, and returns reachable servers sorted strongest-first: `{"servers":[{"hostname","profile_name","ip","port","country_short","country_long","speed_mbps","ping_ms","score","sessions"}],"checked_count":24}`
+- `POST /api/vpn/vpngate/connect` (`{"hostname":"vpn123"|null,"cleanup_stale":true}`) -> patches OpenVPN 2.6 cipher compatibility, imports & activates the chosen (or #1 fastest) VPN Gate server, and cleans up stale `vpngate-*` profiles.
 - `GET /api/vpn/profiles` -> `{"profiles":[{"name":"vpngate-jp","active":false}],"active":null}`
 - `POST /api/vpn/profiles` (JSON `{"name":"vpngate-jp","content":"..."}` or multipart `.ovpn` file) -> imports `.ovpn` into NetworkManager (`nmcli`).
 - `POST /api/vpn/connect` (`{"name":"vpngate-jp"}`) -> disconnects any active VPN and activates the selected profile.
 - `POST /api/vpn/disconnect` -> disconnects the active VPN profile.
 - `DELETE /api/vpn/profiles/{name}` -> deletes the saved `.ovpn` profile and NetworkManager connection.
+
+### Flatpak Manager (`/api/flatpak`)
+
+- `GET /api/flatpak/installed` -> `{"apps":[{"app_id":"...","name":"...","version":"...","branch":"...","installation":"user","has_update":false}]}`
+- `GET /api/flatpak/search?q=<query>` -> `{"results":[{"app_id":"...","name":"...","description":"...","version":"...","branch":"..."}]}`
+- `POST /api/flatpak/install` (`{"app_id":"dev.vencord.Vesktop"}`) -> `202 Accepted` with `{"task_id","action","target","status":"started"}`; streams `task_progress` over WebSocket.
+- `POST /api/flatpak/update` (`{"app_id":null}`) -> `202 Accepted`; updates a specific app or all apps and streams `task_progress`.
+- `POST /api/flatpak/uninstall` (`{"app_id":"..."}`) -> `202 Accepted`; uninstalls app and streams `task_progress`.
+
+### File Transfer & AppImage Installer (`/api/files`, `/api/appimage`)
+
+- `POST /api/files/upload` (multipart: optional `dir`, required `file`) -> streams chunks directly to disk inside `/home/deck` or `/run/media`; returns `{"path","size_bytes"}`.
+- `GET /api/files/download?path=<abs_path>` -> streams file bytes from an allowed path.
+- `GET /api/appimage/list` -> `{"apps":[{"filename","path","size_bytes","executable","in_steam"}],"applications_dir":"..."}`
+- `POST /api/appimage/install` (multipart: `file`, optional `app_name`, `launch_options`, `add_to_steam`) -> streams `.AppImage` to `/home/deck/Applications/`, applies `chmod 0755`, backs up `shortcuts.vdf`, and registers Non-Steam shortcut.
+- `DELETE /api/appimage/{filename}` -> removes `.AppImage` from `/home/deck/Applications/`.
