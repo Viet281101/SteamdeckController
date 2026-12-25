@@ -44,6 +44,7 @@ All structured errors returned over HTTP or WebSocket follow:
 - `{"type":"pong","ts":1700000000}`
 - `{"type":"pair_ok","token":"...","device_name":"..."}`
 - `{"type":"auth_ok","device_name":"..."}`
+- `{"type":"task_progress","task_id":"flatpak-1","kind":"flatpak","action":"install","target":"dev.vencord.Vesktop","status":"running|done|error","message":"..."}`
 - `{"type":"error","code":"...","message":"...","details":null}`
 
 ## HTTP API (Phase 2+)
@@ -57,3 +58,11 @@ All `/api/*` endpoints require `Authorization: Bearer <token>`.
 - `POST /api/vpn/connect` (`{"name":"vpngate-jp"}`) -> disconnects any active VPN and activates the selected profile.
 - `POST /api/vpn/disconnect` -> disconnects the active VPN profile.
 - `DELETE /api/vpn/profiles/{name}` -> deletes the saved `.ovpn` profile and NetworkManager connection.
+
+### Flatpak Manager (`/api/flatpak`)
+
+- `GET /api/flatpak/installed` -> `{"apps":[{"app_id":"...","name":"...","version":"...","branch":"...","installation":"user","has_update":false}]}`
+- `GET /api/flatpak/search?q=<query>` -> `{"results":[{"app_id":"...","name":"...","description":"...","version":"...","branch":"..."}]}`
+- `POST /api/flatpak/install` (`{"app_id":"dev.vencord.Vesktop"}`) -> `202 Accepted` with `{"task_id","action","target","status":"started"}`; streams `task_progress` over WebSocket.
+- `POST /api/flatpak/update` (`{"app_id":null}`) -> `202 Accepted`; updates a specific app or all apps and streams `task_progress`.
+- `POST /api/flatpak/uninstall` (`{"app_id":"..."}`) -> `202 Accepted`; uninstalls app and streams `task_progress`.

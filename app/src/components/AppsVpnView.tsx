@@ -10,6 +10,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FlatpakPanel } from "@/components/FlatpakPanel";
 import {
   connectVpnProfile,
   deleteVpnProfile,
@@ -18,13 +19,19 @@ import {
   listVpnProfiles,
   VpnProfile,
 } from "@/lib/api";
+import { TaskProgressMessage } from "@/lib/protocol";
 
 interface AppsVpnViewProps {
   host: string;
   connected: boolean;
+  lastTaskEvent: TaskProgressMessage | null;
 }
 
-export function AppsVpnView({ host, connected }: AppsVpnViewProps) {
+export function AppsVpnView({
+  host,
+  connected,
+  lastTaskEvent,
+}: AppsVpnViewProps) {
   const [profiles, setProfiles] = useState<VpnProfile[]>([]);
   const [activeVpn, setActiveVpn] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -260,12 +267,18 @@ export function AppsVpnView({ host, connected }: AppsVpnViewProps) {
         </CardContent>
       </Card>
 
+      <FlatpakPanel
+        host={host}
+        connected={connected}
+        lastTaskEvent={lastTaskEvent}
+      />
+
       <Card>
         <CardHeader>
-          <CardTitle>Flatpak Apps & AppImage Launchers</CardTitle>
+          <CardTitle>AppImage & Non-Steam Shortcuts</CardTitle>
         </CardHeader>
         <CardContent className="text-sm text-[var(--text-muted)]">
-          Coming next in Phase 2 (Unit 2.2: Flatpak Manager & AppImage{" "}
+          Coming next in Phase 2 (Unit 2.3: Streaming File Transfer & AppImage{" "}
           <span className="font-mono">shortcuts.vdf</span> installer).
         </CardContent>
       </Card>

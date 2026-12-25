@@ -1,4 +1,5 @@
 mod config;
+mod flatpak;
 mod http_auth;
 mod mdns;
 mod protocol;
@@ -15,7 +16,7 @@ use config::AgentConfig;
 use mdns::MdnsAdvertiser;
 use std::net::SocketAddr;
 use std::sync::Arc;
-use tokio::sync::RwLock;
+use tokio::sync::{broadcast, RwLock};
 use tower_http::cors::CorsLayer;
 use tracing::info;
 use uinput::InputHandle;
@@ -43,10 +44,12 @@ async fn main() -> Result<()> {
     let input = InputHandle::spawn()?;
     let _mdns = MdnsAdvertiser::start(&device_name, port)?;
 
+    let (events, _) = broadcast::channel(128);
     let state = AppState {
         config: Arc::new(RwLock::new(cfg)),
         config_path,
         input,
+        events,
     };
 
     let app = Router::new()
@@ -56,6 +59,11 @@ async fn main() -> Result<()> {
         .route("/api/vpn/connect", post(vpn::connect_profile))
         .route("/api/vpn/disconnect", post(vpn::disconnect_vpn))
         .route("/api/vpn/profiles/{name}", delete(vpn::delete_profile))
+        .route("/api/flatpak/installed", get(flatpak::list_installed))
+        .route("/api/flatpak/search", get(flatpak::search_flathub))
+        .route("/api/flatpak/install", post(flatpak::install_app))
+        .route("/api/flatpak/update", post(flatpak::update_app))
+        .route("/api/flatpak/uninstall", post(flatpak::uninstall_app))
         .layer(CorsLayer::permissive())
         .with_state(state);
 

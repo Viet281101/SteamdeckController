@@ -8,7 +8,7 @@ Update this file after every meaningful implementation change.
 
 ## Current Goal
 
-- Unit 2.1 (OpenVPN / VPN Gate Switcher) complete. Next: Unit 2.2 (Flatpak Manager & AppImage -> `shortcuts.vdf` installer).
+- Unit 2.2 (Flatpak Manager) complete. Next: Unit 2.3 (Streaming File Transfer & AppImage -> `shortcuts.vdf` installer).
 
 ## Completed
 
@@ -24,6 +24,7 @@ Update this file after every meaningful implementation change.
 - Verified `cargo check` passes cleanly on both `agent/` and `app/src-tauri/`.
 - Implemented **Unit 2.1 (OpenVPN & VPN Gate Switcher):** added Bearer auth ([`http_auth.rs`](agent/src/http_auth.rs)), `nmcli` OpenVPN profile manager ([`vpn.rs`](agent/src/vpn.rs)), `/api/vpn/*` routes in [`main.rs`](agent/src/main.rs), HTTP client ([`api.ts`](app/src/lib/api.ts)), and [`AppsVpnView.tsx`](app/src/components/AppsVpnView.tsx) with `.ovpn` drag-and-drop import, 1-click connect/disconnect, and delete. Verified `make check` passes cleanly.
 - Hardened **Phase 1** before continuing Phase 2: expanded browser keycode parsing (`KeyA–Z`, `Digit0–9`, `F1–F12`, modifiers, navigation/punctuation), added `release_all` on blur/disconnect (authenticated only), fixed `QAM` button release ordering, fixed WebSocket reconnect race condition in `useDeckSocket`, made `discover_decks` async with IPv4 preference + deduplication and wired mDNS **Scan** button into `App.tsx`, extracted `DeckButton` component, set `0600` permissions on `config.toml`, added unit tests (`make test`), and added `.gitignore`.
+- Implemented **Unit 2.2 (Flatpak Manager):** added WebSocket `task_progress` broadcast channel in [`protocol.rs`](agent/src/protocol.rs) & [`ws.rs`](agent/src/ws.rs), async `flatpak` manager in [`flatpak.rs`](agent/src/flatpak.rs) (`/api/flatpak/installed`, `/search`, `/install`, `/update`, `/uninstall` with live progress streaming and unit tests), Flatpak client in [`api.ts`](app/src/lib/api.ts), and [`FlatpakPanel.tsx`](app/src/components/FlatpakPanel.tsx) (1-click presets, Flathub search, installed list, update/uninstall, live task banner).
 
 ## In Progress
 

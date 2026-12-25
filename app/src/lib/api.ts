@@ -97,3 +97,79 @@ export function deleteVpnProfile(
     { method: "DELETE" },
   );
 }
+
+export interface FlatpakApp {
+  app_id: string;
+  name: string;
+  version: string;
+  branch: string;
+  installation: string;
+  has_update: boolean;
+}
+
+export interface FlatpakSearchResult {
+  app_id: string;
+  name: string;
+  description: string;
+  version: string;
+  branch: string;
+}
+
+export interface FlatpakInstalledResponse {
+  apps: FlatpakApp[];
+}
+
+export interface FlatpakSearchResponse {
+  results: FlatpakSearchResult[];
+}
+
+export interface FlatpakTaskStarted {
+  task_id: string;
+  action: string;
+  target: string;
+  status: string;
+}
+
+export function listFlatpaks(host: string): Promise<FlatpakInstalledResponse> {
+  return apiRequest<FlatpakInstalledResponse>(host, "/api/flatpak/installed");
+}
+
+export function searchFlatpaks(
+  host: string,
+  query: string,
+): Promise<FlatpakSearchResponse> {
+  return apiRequest<FlatpakSearchResponse>(
+    host,
+    `/api/flatpak/search?q=${encodeURIComponent(query)}`,
+  );
+}
+
+export function installFlatpak(
+  host: string,
+  appId: string,
+): Promise<FlatpakTaskStarted> {
+  return apiRequest<FlatpakTaskStarted>(host, "/api/flatpak/install", {
+    method: "POST",
+    body: JSON.stringify({ app_id: appId }),
+  });
+}
+
+export function updateFlatpak(
+  host: string,
+  appId?: string,
+): Promise<FlatpakTaskStarted> {
+  return apiRequest<FlatpakTaskStarted>(host, "/api/flatpak/update", {
+    method: "POST",
+    body: JSON.stringify({ app_id: appId ?? null }),
+  });
+}
+
+export function uninstallFlatpak(
+  host: string,
+  appId: string,
+): Promise<FlatpakTaskStarted> {
+  return apiRequest<FlatpakTaskStarted>(host, "/api/flatpak/uninstall", {
+    method: "POST",
+    body: JSON.stringify({ app_id: appId }),
+  });
+}

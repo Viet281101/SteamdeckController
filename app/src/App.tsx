@@ -268,6 +268,7 @@ export function App() {
             <AppsVpnView
               host={deck.host}
               connected={deck.status === "connected"}
+              lastTaskEvent={deck.lastTaskEvent}
             />
           )}
 
