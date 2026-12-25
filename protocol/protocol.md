@@ -53,6 +53,9 @@ All `/api/*` endpoints require `Authorization: Bearer <token>`.
 
 ### OpenVPN / VPN Gate (`/api/vpn`)
 
+- `GET /api/vpn/status` -> `{"nmcli_available":true,"openvpn_plugin_available":true,"ready":true,"has_profiles":false,"active":null}`
+- `GET /api/vpn/vpngate` -> fetches live VPN Gate servers, probes TCP reachability from the Deck, and returns reachable servers sorted strongest-first: `{"servers":[{"hostname","profile_name","ip","port","country_short","country_long","speed_mbps","ping_ms","score","sessions"}],"checked_count":24}`
+- `POST /api/vpn/vpngate/connect` (`{"hostname":"vpn123"|null,"cleanup_stale":true}`) -> patches OpenVPN 2.6 cipher compatibility, imports & activates the chosen (or #1 fastest) VPN Gate server, and cleans up stale `vpngate-*` profiles.
 - `GET /api/vpn/profiles` -> `{"profiles":[{"name":"vpngate-jp","active":false}],"active":null}`
 - `POST /api/vpn/profiles` (JSON `{"name":"vpngate-jp","content":"..."}` or multipart `.ovpn` file) -> imports `.ovpn` into NetworkManager (`nmcli`).
 - `POST /api/vpn/connect` (`{"name":"vpngate-jp"}`) -> disconnects any active VPN and activates the selected profile.

@@ -8,6 +8,32 @@ export interface VpnListResponse {
   active: string | null;
 }
 
+export interface VpnStatusResponse {
+  nmcli_available: boolean;
+  openvpn_plugin_available: boolean;
+  ready: boolean;
+  has_profiles: boolean;
+  active: string | null;
+}
+
+export interface VpnGateServer {
+  hostname: string;
+  profile_name: string;
+  ip: string;
+  port: number;
+  country_short: string;
+  country_long: string;
+  speed_mbps: number;
+  ping_ms: number;
+  score: number;
+  sessions: number;
+}
+
+export interface VpnGateListResponse {
+  servers: VpnGateServer[];
+  checked_count: number;
+}
+
 interface HttpErrorPayload {
   code?: string;
   message?: string;
@@ -54,6 +80,28 @@ async function apiRequest<T>(
   }
 
   return (await res.json()) as T;
+}
+
+export function getVpnStatus(host: string): Promise<VpnStatusResponse> {
+  return apiRequest<VpnStatusResponse>(host, "/api/vpn/status");
+}
+
+export function listVpnGateServers(host: string): Promise<VpnGateListResponse> {
+  return apiRequest<VpnGateListResponse>(host, "/api/vpn/vpngate");
+}
+
+export function connectVpnGate(
+  host: string,
+  hostname?: string,
+  cleanupStale = true,
+): Promise<VpnListResponse> {
+  return apiRequest<VpnListResponse>(host, "/api/vpn/vpngate/connect", {
+    method: "POST",
+    body: JSON.stringify({
+      hostname: hostname ?? null,
+      cleanup_stale: cleanupStale,
+    }),
+  });
 }
 
 export function listVpnProfiles(host: string): Promise<VpnListResponse> {

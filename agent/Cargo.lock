@@ -183,6 +183,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "axum",
+ "base64",
  "evdev",
  "futures-util",
  "mdns-sd",
