@@ -183,14 +183,16 @@ impl UinputWorker {
                 self.mouse.emit(&events)?;
             }
             InputCommand::GamepadButton { button, pressed } => match button {
-                // In SteamOS gamescope, Steam + A opens Quick Access Menu (...).
-                // Press BTN_MODE first, and release BTN_SOUTH first so releasing doesn't trigger a stray A press.
+                // In SteamOS gamescope, holding Guide (BTN_MODE) briefly before tapping A (BTN_SOUTH)
+                // lets Steam Input latch Guide-Chord mode so A is not leaked as a normal Select press.
                 GamepadButton::Qam => {
                     if pressed {
                         emit_key(&mut self.gamepad, &mut self.pressed_gamepad, Key::BTN_MODE, true)?;
+                        std::thread::sleep(std::time::Duration::from_millis(60));
                         emit_key(&mut self.gamepad, &mut self.pressed_gamepad, Key::BTN_SOUTH, true)?;
-                    } else {
+                        std::thread::sleep(std::time::Duration::from_millis(60));
                         emit_key(&mut self.gamepad, &mut self.pressed_gamepad, Key::BTN_SOUTH, false)?;
+                        std::thread::sleep(std::time::Duration::from_millis(40));
                         emit_key(&mut self.gamepad, &mut self.pressed_gamepad, Key::BTN_MODE, false)?;
                     }
                 }
