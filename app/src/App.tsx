@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
+  Battery,
+  BatteryCharging,
+  Cpu,
   Gamepad2,
   HardDrive,
   Package,
   Plug,
   Radar,
   Terminal,
+  Thermometer,
   Wifi,
   Wrench,
 } from "lucide-react";
@@ -18,7 +22,9 @@ import { RemoteInputView } from "@/components/RemoteInputView";
 import { AppsVpnView } from "@/components/AppsVpnView";
 import { GamesModsView } from "@/components/GamesModsView";
 import { MaintenanceView } from "@/components/MaintenanceView";
+import { TerminalView } from "@/components/TerminalView";
 import { useDeckSocket } from "@/hooks/useDeckSocket";
+import { getSystemTelemetry, type TelemetryResponse } from "@/lib/api";
 
 type NavTab = "remote" | "apps" | "games" | "maintenance" | "terminal";
 
@@ -42,6 +48,7 @@ export function App() {
   const [scanning, setScanning] = useState(false);
   const [discovered, setDiscovered] = useState<DiscoveredDeck[]>([]);
   const [scanNote, setScanNote] = useState<string | null>(null);
+  const [telemetry, setTelemetry] = useState<TelemetryResponse | null>(null);
   const deck = useDeckSocket();
 
   useEffect(() => {
@@ -51,6 +58,33 @@ export function App() {
       setScanNote(null);
     }
   }, [deck.status]);
+
+  useEffect(() => {
+    if (deck.status !== "connected") {
+      setTelemetry(null);
+      return;
+    }
+
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const data = await getSystemTelemetry(deck.host);
+        if (!cancelled) setTelemetry(data);
+      } catch {
+        // Non-fatal: keep last telemetry sample
+      }
+    };
+
+    void poll();
+    const timer = window.setInterval(() => {
+      void poll();
+    }, 5000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [deck.status, deck.host]);
 
   const handleScanDecks = async () => {
     setScanning(true);
@@ -186,6 +220,70 @@ export function App() {
         <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b border-[var(--border-default)] bg-[var(--bg-surface)] px-4">
           <div className="flex items-center gap-2 min-w-0">
             {statusBadge}
+            {telemetry && (
+              <div className="hidden items-center gap-1.5 xl:flex">
+                {telemetry.battery_percent !== null && (
+                  <Badge
+                    variant={
+                      telemetry.battery_percent <= 15 ? "error" : "default"
+                    }
+                    className="font-mono text-[11px]"
+                    title={telemetry.battery_status ?? "Battery"}
+                  >
+                    {telemetry.battery_status
+                      ?.toLowerCase()
+                      .includes("charging") &&
+                    !telemetry.battery_status
+                      ?.toLowerCase()
+                      .includes("discharging") ? (
+                      <BatteryCharging className="h-3 w-3 text-[var(--state-success)]" />
+                    ) : (
+                      <Battery className="h-3 w-3" />
+                    )}
+                    {telemetry.battery_percent}%
+                  </Badge>
+                )}
+                {(telemetry.cpu_temp_c !== null ||
+                  telemetry.gpu_temp_c !== null) && (
+                  <Badge
+                    variant={
+                      Math.max(
+                        telemetry.cpu_temp_c ?? 0,
+                        telemetry.gpu_temp_c ?? 0,
+                      ) >= 90
+                        ? "error"
+                        : Math.max(
+                              telemetry.cpu_temp_c ?? 0,
+                              telemetry.gpu_temp_c ?? 0,
+                            ) >= 80
+                          ? "warning"
+                          : "default"
+                    }
+                    className="font-mono text-[11px]"
+                    title="CPU / GPU Temperature"
+                  >
+                    <Thermometer className="h-3 w-3" />
+                    {telemetry.cpu_temp_c !== null
+                      ? `${Math.round(telemetry.cpu_temp_c)}°C`
+                      : "--"}
+                    {telemetry.gpu_temp_c !== null
+                      ? ` / ${Math.round(telemetry.gpu_temp_c)}°C`
+                      : ""}
+                  </Badge>
+                )}
+                {telemetry.ram_total_mb > 0 && (
+                  <Badge
+                    variant="default"
+                    className="font-mono text-[11px]"
+                    title="RAM Usage"
+                  >
+                    <Cpu className="h-3 w-3" />
+                    {(telemetry.ram_used_mb / 1024).toFixed(1)}/
+                    {(telemetry.ram_total_mb / 1024).toFixed(0)}G
+                  </Badge>
+                )}
+              </div>
+            )}
             {deck.error && (
               <span className="truncate text-xs text-[var(--state-error)]">
                 {deck.error}
@@ -322,14 +420,10 @@ export function App() {
           )}
 
           {activeTab === "terminal" && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Terminal</CardTitle>
-              </CardHeader>
-              <CardContent className="text-sm text-[var(--text-muted)]">
-                Scheduled for Unit 3.4 (System Telemetry & Mini PTY Terminal).
-              </CardContent>
-            </Card>
+            <TerminalView
+              host={deck.host}
+              connected={deck.status === "connected"}
+            />
           )}
         </main>
       </div>

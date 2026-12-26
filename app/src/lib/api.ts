@@ -597,3 +597,20 @@ export function cleanOrphanedData(
     },
   );
 }
+
+// --- System Telemetry (Phase 3 Unit 3.4) ---
+
+export interface TelemetryResponse {
+  battery_percent: number | null;
+  battery_status: string | null;
+  cpu_temp_c: number | null;
+  gpu_temp_c: number | null;
+  ram_used_mb: number;
+  ram_total_mb: number;
+  load_1m: number;
+  uptime_secs: number;
+}
+
+export function getSystemTelemetry(host: string): Promise<TelemetryResponse> {
+  return apiRequest<TelemetryResponse>(host, "/api/telemetry");
+}

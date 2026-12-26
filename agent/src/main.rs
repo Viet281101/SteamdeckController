@@ -9,6 +9,8 @@ mod mods;
 mod protocol;
 mod shortcuts;
 mod steam_vdf;
+mod telemetry;
+mod terminal;
 mod uinput;
 mod vpn;
 mod ws;
@@ -61,7 +63,9 @@ async fn main() -> Result<()> {
 
     let app = Router::new()
         .route("/ws", get(ws_handler))
+        .route("/ws/terminal", get(terminal::terminal_ws_handler))
         .route("/health", get(|| async { "ok" }))
+        .route("/api/telemetry", get(telemetry::get_telemetry))
         .route("/api/vpn/status", get(vpn::vpn_status))
         .route("/api/vpn/vpngate", get(vpn::list_vpngate_servers))
         .route("/api/vpn/vpngate/connect", post(vpn::connect_vpngate))
