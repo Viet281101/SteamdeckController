@@ -4,8 +4,10 @@ use crate::steam_vdf::{
     get_launch_options, parse_text_vdf, update_localconfig_launch_options, TextVdfNode,
 };
 use crate::ws::AppState;
+use axum::body::Body;
 use axum::extract::{Path as AxumPath, State};
-use axum::http::HeaderMap;
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
+use axum::response::Response;
 use axum::Json;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -321,6 +323,137 @@ pub async fn set_launch_options(
     }))
 }
 
+/// Locates a cached game artwork image inside `~/.local/share/Steam/appcache/librarycache/`,
+/// supporting both classic flat filenames (`<appid>_header.jpg`) and modern nested/hashed layouts
+/// (`<appid>/header.jpg`, `<appid>/<hash>/header.jpg`).
+pub fn find_cached_artwork_path(steam_root: &Path, app_id: &str) -> Option<PathBuf> {
+    let cache_root = steam_root.join("appcache/librarycache");
+    if !cache_root.is_dir() {
+        return None;
+    }
+
+    // 1. Classic flat cache files (horizontal header preferred)
+    let flat_candidates = [
+        format!("{app_id}_header.jpg"),
+        format!("{app_id}_header.png"),
+        format!("{app_id}_library_hero.jpg"),
+        format!("{app_id}_library_600x900.jpg"),
+        format!("{app_id}_icon.jpg"),
+    ];
+    for name in &flat_candidates {
+        let p = cache_root.join(name);
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+
+    // 2. Modern Steam per-AppID directory (`librarycache/<app_id>/...`)
+    let app_dir = cache_root.join(app_id);
+    if !app_dir.is_dir() {
+        return None;
+    }
+
+    let preferred_names = [
+        "header.jpg",
+        "header.png",
+        "library_hero.jpg",
+        "library_capsule.jpg",
+        "library_600x900.jpg",
+    ];
+
+    for name in &preferred_names {
+        let p = app_dir.join(name);
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+
+    // Check one level of hashed subdirectories (`librarycache/<app_id>/<hash>/header.jpg`)
+    let mut subdirs = Vec::new();
+    if let Ok(entries) = fs::read_dir(&app_dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                subdirs.push(path);
+            }
+        }
+    }
+
+    for name in &preferred_names {
+        for dir in &subdirs {
+            let p = dir.join(name);
+            if p.is_file() {
+                return Some(p);
+            }
+        }
+    }
+
+    // Fallback: any jpg/png directly inside `app_dir`
+    if let Ok(entries) = fs::read_dir(&app_dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_file() {
+                if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
+                    if ext.eq_ignore_ascii_case("jpg")
+                        || ext.eq_ignore_ascii_case("jpeg")
+                        || ext.eq_ignore_ascii_case("png")
+                    {
+                        return Some(path);
+                    }
+                }
+            }
+        }
+    }
+
+    None
+}
+
+pub async fn get_game_artwork(
+    headers: HeaderMap,
+    State(state): State<AppState>,
+    AxumPath(app_id): AxumPath<String>,
+) -> Result<Response, HttpApiError> {
+    require_bearer(&headers, &state).await?;
+
+    if app_id.is_empty() || !app_id.chars().all(|c| c.is_ascii_digit()) {
+        return Err(HttpApiError::bad_request(
+            "app_id must be a numeric Steam AppID",
+        ));
+    }
+
+    let found = tokio::task::spawn_blocking(move || {
+        let path = find_cached_artwork_path(&steam_root_dir(), &app_id)?;
+        let bytes = fs::read(&path).ok()?;
+        let is_png = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("png"))
+            .unwrap_or(false);
+        Some((bytes, is_png))
+    })
+    .await
+    .map_err(|e| HttpApiError::internal(format!("artwork lookup failed: {e}")))?;
+
+    let Some((bytes, is_png)) = found else {
+        return Err(HttpApiError {
+            status: StatusCode::NOT_FOUND,
+            code: "NOT_FOUND",
+            message: "cached artwork not found".to_string(),
+        });
+    };
+
+    let content_type = if is_png { "image/png" } else { "image/jpeg" };
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, HeaderValue::from_static(content_type))
+        .header(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("public, max-age=86400"),
+        )
+        .body(Body::from(bytes))
+        .map_err(|e| HttpApiError::internal(format!("failed to build artwork response: {e}")))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -413,6 +546,33 @@ mod tests {
 
         let proton = resp.games.iter().find(|g| g.app_id == "1493710").unwrap();
         assert!(proton.is_tool);
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn finds_flat_and_nested_librarycache_artwork() {
+        let base = std::env::temp_dir().join(format!(
+            "deck-agent-art-test-{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let cache = base.join("appcache/librarycache");
+        fs::create_dir_all(cache.join("1245620/abcdef1234")).unwrap();
+        fs::write(cache.join("774361_header.jpg"), b"flat-jpg").unwrap();
+        fs::write(cache.join("1245620/abcdef1234/header.jpg"), b"nested-jpg").unwrap();
+
+        assert_eq!(
+            find_cached_artwork_path(&base, "774361"),
+            Some(cache.join("774361_header.jpg"))
+        );
+        assert_eq!(
+            find_cached_artwork_path(&base, "1245620"),
+            Some(cache.join("1245620/abcdef1234/header.jpg"))
+        );
+        assert_eq!(find_cached_artwork_path(&base, "9999999"), None);
 
         let _ = fs::remove_dir_all(&base);
     }

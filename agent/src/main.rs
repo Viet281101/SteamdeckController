@@ -93,6 +93,7 @@ async fn main() -> Result<()> {
         )
         .route("/api/appimage/{filename}", delete(files::delete_appimage))
         .route("/api/games", get(games::list_games))
+        .route("/api/games/{app_id}/artwork", get(games::get_game_artwork))
         .route(
             "/api/games/{app_id}/launch-options",
             put(games::set_launch_options),

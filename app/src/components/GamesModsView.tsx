@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { GameThumbnail } from "@/components/GameThumbnail";
 import { ModDeployPanel } from "@/components/ModDeployPanel";
 import {
   listSteamGames,
@@ -313,47 +314,56 @@ export function GamesModsView({ host, connected }: GamesModsViewProps) {
                     key={game.app_id}
                     type="button"
                     onClick={() => setSelectedAppId(game.app_id)}
-                    className={`flex w-full flex-col gap-1 rounded-md border px-3 py-2 text-left transition-colors ${
+                    className={`flex w-full items-center gap-2.5 rounded-md border px-2.5 py-2 text-left transition-colors ${
                       isSelected
                         ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/10"
                         : "border-[var(--border-default)] bg-[var(--bg-base)] hover:bg-[var(--bg-elevated)]"
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="truncate text-sm font-medium text-[var(--text-primary)]">
-                        {game.name}
-                      </span>
-                      <span className="shrink-0 font-mono text-[11px] text-[var(--text-muted)]">
-                        {formatBytes(game.size_on_disk)}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-mono text-[11px] text-[var(--text-muted)]">
-                        AppID {game.app_id}
-                      </span>
-                      <Badge
-                        variant="default"
-                        className="px-1.5 py-0 text-[10px]"
-                      >
-                        <HardDrive className="mr-1 h-2.5 w-2.5" />
-                        {game.is_sd_card ? "microSD" : "SSD"}
-                      </Badge>
-                      {game.has_compatdata && (
+                    <GameThumbnail
+                      host={host}
+                      appId={game.app_id}
+                      name={game.name}
+                      isTool={game.is_tool}
+                      size="sm"
+                    />
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="truncate text-sm font-medium text-[var(--text-primary)]">
+                          {game.name}
+                        </span>
+                        <span className="shrink-0 font-mono text-[11px] text-[var(--text-muted)]">
+                          {formatBytes(game.size_on_disk)}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                          AppID {game.app_id}
+                        </span>
                         <Badge
                           variant="default"
                           className="px-1.5 py-0 text-[10px]"
                         >
-                          Proton pfx
+                          <HardDrive className="mr-1 h-2.5 w-2.5" />
+                          {game.is_sd_card ? "microSD" : "SSD"}
                         </Badge>
-                      )}
-                      {game.launch_options && (
-                        <Badge
-                          variant="success"
-                          className="px-1.5 py-0 text-[10px]"
-                        >
-                          Launch Opts
-                        </Badge>
-                      )}
+                        {game.has_compatdata && (
+                          <Badge
+                            variant="default"
+                            className="px-1.5 py-0 text-[10px]"
+                          >
+                            Proton pfx
+                          </Badge>
+                        )}
+                        {game.launch_options && (
+                          <Badge
+                            variant="success"
+                            className="px-1.5 py-0 text-[10px]"
+                          >
+                            Launch Opts
+                          </Badge>
+                        )}
+                      </div>
                     </div>
                   </button>
                 );
@@ -368,16 +378,25 @@ export function GamesModsView({ host, connected }: GamesModsViewProps) {
             <>
               <Card>
                 <CardHeader className="pb-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <CardTitle className="text-base">
-                        {selectedGame.name}
-                      </CardTitle>
-                      <p className="mt-0.5 font-mono text-xs text-[var(--text-muted)]">
-                        AppID: {selectedGame.app_id} ·{" "}
-                        {formatBytes(selectedGame.size_on_disk)} ·{" "}
-                        {selectedGame.is_sd_card ? "microSD" : "Internal SSD"}
-                      </p>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <GameThumbnail
+                        host={host}
+                        appId={selectedGame.app_id}
+                        name={selectedGame.name}
+                        isTool={selectedGame.is_tool}
+                        size="md"
+                      />
+                      <div className="min-w-0">
+                        <CardTitle className="truncate text-base">
+                          {selectedGame.name}
+                        </CardTitle>
+                        <p className="mt-0.5 font-mono text-xs text-[var(--text-muted)]">
+                          AppID: {selectedGame.app_id} ·{" "}
+                          {formatBytes(selectedGame.size_on_disk)} ·{" "}
+                          {selectedGame.is_sd_card ? "microSD" : "Internal SSD"}
+                        </p>
+                      </div>
                     </div>
                     {selectedGame.is_tool && (
                       <Badge variant="warning">Runtime / Tool</Badge>
