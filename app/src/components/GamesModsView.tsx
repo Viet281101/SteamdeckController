@@ -223,9 +223,9 @@ export function GamesModsView({ host, connected }: GamesModsViewProps) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Top Toolbar */}
-      <Card>
+    <div className="flex flex-col gap-3 lg:h-[calc(100vh-84px)] lg:overflow-hidden">
+      {/* Top Toolbar (always pinned on desktop) */}
+      <Card className="shrink-0">
         <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3">
           <div className="flex min-w-[220px] flex-1 items-center gap-2">
             <div className="relative flex-1 max-w-sm">
@@ -295,28 +295,28 @@ export function GamesModsView({ host, connected }: GamesModsViewProps) {
       </Card>
 
       {error && (
-        <div className="rounded-md border border-[var(--state-error)]/40 bg-[var(--state-error)]/10 px-3 py-2 text-xs text-[var(--state-error)]">
+        <div className="shrink-0 rounded-md border border-[var(--state-error)]/40 bg-[var(--state-error)]/10 px-3 py-2 text-xs text-[var(--state-error)]">
           {error}
         </div>
       )}
 
       {notice && (
-        <div className="rounded-md border border-[var(--state-success)]/40 bg-[var(--state-success)]/10 px-3 py-2 text-xs text-[var(--state-success)]">
+        <div className="shrink-0 rounded-md border border-[var(--state-success)]/40 bg-[var(--state-success)]/10 px-3 py-2 text-xs text-[var(--state-success)]">
           {notice}
         </div>
       )}
 
-      {/* Master-Detail Workspace */}
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+      {/* Master-Detail Workspace (independent left/right scroll panes, no outer scroll conflict) */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12 lg:overflow-hidden">
         {/* Game List */}
-        <Card className="flex flex-col lg:sticky lg:top-0 lg:col-span-5 lg:h-[calc(100vh-156px)]">
+        <Card className="flex min-h-0 flex-col overflow-hidden lg:col-span-5">
           <CardHeader className="shrink-0 pb-2">
             <CardTitle className="flex items-center gap-2 text-sm">
               <Gamepad2 className="h-4 w-4 text-[var(--accent-primary)]" />
               Installed Steam Games
             </CardTitle>
           </CardHeader>
-          <CardContent className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-1">
+          <CardContent className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain pr-1">
             {loading && games.length === 0 ? (
               <div className="py-8 text-center text-xs text-[var(--text-muted)]">
                 Scanning Steam libraries...
@@ -404,7 +404,7 @@ export function GamesModsView({ host, connected }: GamesModsViewProps) {
         </Card>
 
         {/* Game Details & Launch Options */}
-        <div className="flex flex-col gap-4 lg:col-span-7">
+        <div className="flex min-h-0 flex-col gap-4 lg:col-span-7 lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
           {selectedGame ? (
             <>
               <Card>
