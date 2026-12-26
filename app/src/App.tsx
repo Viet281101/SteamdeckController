@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
   Battery,
@@ -47,6 +47,9 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: React.ElementType }[] = [
 
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>("remote");
+  const [visitedTabs, setVisitedTabs] = useState<Set<NavTab>>(
+    () => new Set<NavTab>(["remote"]),
+  );
   const [pinInput, setPinInput] = useState("");
   const [scanning, setScanning] = useState(false);
   const [discovered, setDiscovered] = useState<DiscoveredDeck[]>([]);
@@ -202,7 +205,17 @@ export function App() {
               <button
                 key={id}
                 type="button"
-                onClick={() => setActiveTab(id)}
+                onClick={() => {
+                  startTransition(() => {
+                    setActiveTab(id);
+                    setVisitedTabs((prev) => {
+                      if (prev.has(id)) return prev;
+                      const next = new Set(prev);
+                      next.add(id);
+                      return next;
+                    });
+                  });
+                }}
                 className={`flex items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors cursor-pointer ${
                   active
                     ? "bg-[var(--bg-elevated)] text-[var(--accent-primary)] font-medium"
@@ -393,44 +406,63 @@ export function App() {
             </Card>
           )}
 
-          {activeTab === "remote" && (
-            <RemoteInputView
-              connected={deck.status === "connected"}
-              send={deck.send}
-            />
+          {visitedTabs.has("remote") && (
+            <div className={activeTab === "remote" ? "block" : "hidden"}>
+              <RemoteInputView
+                connected={deck.status === "connected"}
+                send={deck.send}
+              />
+            </div>
           )}
 
-          {activeTab === "apps" && (
-            <AppsView
-              host={deck.host}
-              connected={deck.status === "connected"}
-              lastTaskEvent={deck.lastTaskEvent}
-            />
+          {visitedTabs.has("apps") && (
+            <div className={activeTab === "apps" ? "block" : "hidden"}>
+              <AppsView
+                host={deck.host}
+                connected={deck.status === "connected"}
+                active={activeTab === "apps"}
+                lastTaskEvent={deck.lastTaskEvent}
+              />
+            </div>
           )}
 
-          {activeTab === "vpn" && (
-            <VpnView host={deck.host} connected={deck.status === "connected"} />
+          {visitedTabs.has("vpn") && (
+            <div className={activeTab === "vpn" ? "block" : "hidden"}>
+              <VpnView
+                host={deck.host}
+                connected={deck.status === "connected"}
+                active={activeTab === "vpn"}
+              />
+            </div>
           )}
 
-          {activeTab === "games" && (
-            <GamesModsView
-              host={deck.host}
-              connected={deck.status === "connected"}
-            />
+          {visitedTabs.has("games") && (
+            <div className={activeTab === "games" ? "block" : "hidden"}>
+              <GamesModsView
+                host={deck.host}
+                connected={deck.status === "connected"}
+                active={activeTab === "games"}
+              />
+            </div>
           )}
 
-          {activeTab === "maintenance" && (
-            <MaintenanceView
-              host={deck.host}
-              connected={deck.status === "connected"}
-            />
+          {visitedTabs.has("maintenance") && (
+            <div className={activeTab === "maintenance" ? "block" : "hidden"}>
+              <MaintenanceView
+                host={deck.host}
+                connected={deck.status === "connected"}
+              />
+            </div>
           )}
 
-          {activeTab === "terminal" && (
-            <TerminalView
-              host={deck.host}
-              connected={deck.status === "connected"}
-            />
+          {visitedTabs.has("terminal") && (
+            <div className={activeTab === "terminal" ? "block" : "hidden"}>
+              <TerminalView
+                host={deck.host}
+                connected={deck.status === "connected"}
+                active={activeTab === "terminal"}
+              />
+            </div>
           )}
         </main>
       </div>

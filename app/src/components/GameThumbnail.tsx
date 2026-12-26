@@ -13,6 +13,28 @@ interface GameThumbnailProps {
 
 const artworkCache = new Map<string, string | null>();
 const inFlightRequests = new Map<string, Promise<string | null>>();
+const MAX_CONCURRENT_ARTWORK = 4;
+let activeArtworkFetches = 0;
+const pendingArtworkQueue: (() => void)[] = [];
+
+function acquireArtworkSlot(): Promise<void> {
+  if (activeArtworkFetches < MAX_CONCURRENT_ARTWORK) {
+    activeArtworkFetches += 1;
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    pendingArtworkQueue.push(() => {
+      activeArtworkFetches += 1;
+      resolve();
+    });
+  });
+}
+
+function releaseArtworkSlot(): void {
+  activeArtworkFetches = Math.max(0, activeArtworkFetches - 1);
+  const next = pendingArtworkQueue.shift();
+  if (next) next();
+}
 
 function steamCdnUrls(appId: string, size: "sm" | "md"): string[] {
   const base = `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${encodeURIComponent(appId)}`;
@@ -38,6 +60,7 @@ async function fetchDeckArtwork(
   const req = (async () => {
     const token = getSavedToken();
     if (!token) return null;
+    await acquireArtworkSlot();
     try {
       const res = await fetch(
         `http://${host}/api/games/${encodeURIComponent(appId)}/artwork`,
@@ -57,6 +80,7 @@ async function fetchDeckArtwork(
       artworkCache.set(key, null);
       return null;
     } finally {
+      releaseArtworkSlot();
       inFlightRequests.delete(key);
     }
   })();

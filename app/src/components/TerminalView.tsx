@@ -11,6 +11,7 @@ import { getSavedToken } from "@/lib/api";
 interface TerminalViewProps {
   host: string;
   connected: boolean;
+  active?: boolean;
 }
 
 type PtyStatus = "disconnected" | "connecting" | "ready" | "exited";
@@ -40,7 +41,11 @@ function readCssToken(name: string, fallback: string): string {
   return value || fallback;
 }
 
-export function TerminalView({ host, connected }: TerminalViewProps) {
+export function TerminalView({
+  host,
+  connected,
+  active = true,
+}: TerminalViewProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const termRef = useRef<XTerm | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
@@ -57,6 +62,19 @@ export function TerminalView({ host, connected }: TerminalViewProps) {
       ws.send(JSON.stringify({ type: "input", data }));
     }
   }, []);
+
+  useEffect(() => {
+    if (!active) return;
+    const raf = window.requestAnimationFrame(() => {
+      try {
+        fitRef.current?.fit();
+        termRef.current?.focus();
+      } catch {
+        // ignore fit errors
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [active]);
 
   useEffect(() => {
     if (!connected || !containerRef.current) {

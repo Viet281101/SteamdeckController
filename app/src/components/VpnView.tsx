@@ -33,9 +33,10 @@ import {
 interface VpnViewProps {
   host: string;
   connected: boolean;
+  active?: boolean;
 }
 
-export function VpnView({ host, connected }: VpnViewProps) {
+export function VpnView({ host, connected, active = true }: VpnViewProps) {
   const [vpnStatus, setVpnStatus] = useState<VpnStatusResponse | null>(null);
   const [profiles, setProfiles] = useState<VpnProfile[]>([]);
   const [activeVpn, setActiveVpn] = useState<string | null>(null);
@@ -102,7 +103,7 @@ export function VpnView({ host, connected }: VpnViewProps) {
   }, [connected, refreshProfiles, refreshVpnGate]);
 
   useEffect(() => {
-    if (!connected) return;
+    if (!connected || !active) return;
     let unlisten: (() => void) | null = null;
     let cancelled = false;
 
@@ -165,7 +166,7 @@ export function VpnView({ host, connected }: VpnViewProps) {
       cancelled = true;
       if (unlisten) unlisten();
     };
-  }, [connected, host]);
+  }, [connected, active, host]);
 
   const handleRefreshAll = () => {
     setNotice(null);

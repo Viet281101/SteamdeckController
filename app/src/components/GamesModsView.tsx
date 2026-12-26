@@ -29,6 +29,7 @@ import {
 interface GamesModsViewProps {
   host: string;
   connected: boolean;
+  active?: boolean;
 }
 
 type StorageFilter = "all" | "ssd" | "sd" | "non_steam";
@@ -64,7 +65,11 @@ function formatBytes(bytes: number): string {
   return `${value.toFixed(unitIndex >= 2 ? 1 : 0)} ${units[unitIndex]}`;
 }
 
-export function GamesModsView({ host, connected }: GamesModsViewProps) {
+export function GamesModsView({
+  host,
+  connected,
+  active = true,
+}: GamesModsViewProps) {
   const [games, setGames] = useState<SteamGame[]>([]);
   const [libraries, setLibraries] = useState<SteamLibrary[]>([]);
   const [loading, setLoading] = useState(false);
@@ -648,6 +653,7 @@ export function GamesModsView({ host, connected }: GamesModsViewProps) {
               <ModDeployPanel
                 host={host}
                 connected={connected}
+                active={active}
                 game={selectedGame}
               />
             </>

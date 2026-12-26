@@ -29,6 +29,7 @@ import {
 interface ModDeployPanelProps {
   host: string;
   connected: boolean;
+  active?: boolean;
   game: SteamGame;
 }
 
@@ -46,7 +47,12 @@ function formatTimestamp(unixSecs: number): string {
   return new Date(unixSecs * 1000).toLocaleString();
 }
 
-export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
+export function ModDeployPanel({
+  host,
+  connected,
+  active = true,
+  game,
+}: ModDeployPanelProps) {
   const [target, setTarget] = useState<ModTargetRoot>("game");
   const [subpath, setSubpath] = useState("");
   const [extractZip, setExtractZip] = useState(true);
@@ -111,7 +117,7 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
 
   // Tauri native drag-and-drop (reliable on Linux WebKit)
   useEffect(() => {
-    if (!connected) return;
+    if (!connected || !active) return;
     let unlisten: (() => void) | null = null;
     let cancelled = false;
 
@@ -162,7 +168,7 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
       cancelled = true;
       if (unlisten) unlisten();
     };
-  }, [connected]);
+  }, [connected, active]);
 
   const isZipSelected = Boolean(
     selectedFile?.name.toLowerCase().endsWith(".zip"),
