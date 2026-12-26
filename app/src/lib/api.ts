@@ -351,6 +351,9 @@ export interface SteamGame {
   has_compatdata: boolean;
   size_on_disk: number;
   last_updated: number;
+  playtime_forever_mins?: number;
+  playtime_2wks_mins?: number;
+  last_played?: number;
   launch_options: string;
   is_sd_card: boolean;
   is_tool: boolean;
@@ -656,8 +659,10 @@ export interface ModEngineConfigSummary {
 
 export interface DllModEntry {
   name: string;
+  display_name?: string;
   rel_path: string;
   enabled: boolean;
+  config_rel_path?: string | null;
 }
 
 export interface QuickSetting {
@@ -673,6 +678,17 @@ export interface ModConfigFileSummary {
   rel_path: string;
   size_bytes: number;
   settings_count: number;
+  config_kind?: "mod" | "loader" | "template" | string;
+}
+
+export interface WorkshopModEntry {
+  workshop_id: string;
+  name: string;
+  author: string | null;
+  version: string | null;
+  size_bytes: number;
+  updated_at: number;
+  path: string;
 }
 
 export interface ModManageOverviewResponse {
@@ -681,6 +697,7 @@ export interface ModManageOverviewResponse {
   modengine_configs: ModEngineConfigSummary[];
   dll_mods: DllModEntry[];
   config_files: ModConfigFileSummary[];
+  workshop_mods?: WorkshopModEntry[];
 }
 
 export type ToggleModPayload =
@@ -770,4 +787,105 @@ export function saveGameModConfig(
       body: JSON.stringify(payload),
     },
   );
+}
+
+// --- Extended Deck Diagnostics, Playtime & Notable Logs (Phase 4 Unit 4.2) ---
+
+export interface DeviceInfo {
+  device_name: string;
+  hostname: string;
+  model: string;
+  os_name: string;
+  steamos_version: string | null;
+  kernel_version: string;
+  agent_version: string;
+  uptime_secs: number;
+  wifi_ssid: string | null;
+  wifi_signal_pct: number | null;
+  active_vpn: string | null;
+}
+
+export interface BatteryDiagnostics {
+  percent: number | null;
+  status: string | null;
+  health_percent: number | null;
+  cycle_count: number | null;
+  power_watts: number | null;
+  voltage_volts: number | null;
+  temp_c: number | null;
+  energy_full_wh: number | null;
+  energy_design_wh: number | null;
+}
+
+export interface ThermalSensorReading {
+  name: string;
+  label: string;
+  temp_c: number;
+}
+
+export interface ThermalDiagnostics {
+  cpu_temp_c: number | null;
+  gpu_temp_c: number | null;
+  nvme_temp_c: number | null;
+  battery_temp_c: number | null;
+  fan_rpm: number | null;
+  sensors: ThermalSensorReading[];
+}
+
+export interface MemoryDiagnostics {
+  ram_used_mb: number;
+  ram_total_mb: number;
+  swap_used_mb: number;
+  swap_total_mb: number;
+  load_1m: number;
+  load_5m: number;
+  load_15m: number;
+}
+
+export interface GamePlaySummary {
+  app_id: string;
+  name: string;
+  playtime_forever_mins: number;
+  playtime_2wks_mins: number;
+  last_played: number;
+  size_on_disk: number;
+  is_sd_card: boolean;
+  is_non_steam: boolean;
+}
+
+export interface NotableLogEntry {
+  category: string;
+  severity: "error" | "warning" | "info" | string;
+  unit: string;
+  message: string;
+  count: number;
+  first_seen_ts: number;
+  last_seen_ts: number;
+}
+
+export interface NotableLogsResponse {
+  entries: NotableLogEntry[];
+  total_scanned: number;
+  source: string;
+}
+
+export interface DeckOverviewResponse {
+  collected_at_ts: number;
+  device: DeviceInfo;
+  battery: BatteryDiagnostics;
+  thermals: ThermalDiagnostics;
+  memory: MemoryDiagnostics;
+  storage_volumes: StorageVolume[];
+  installed_game_count: number;
+  top_games: GamePlaySummary[];
+  recent_games: GamePlaySummary[];
+  notable_logs: NotableLogsResponse;
+}
+
+export function getDeckOverview(host: string): Promise<DeckOverviewResponse> {
+  return apiRequest<DeckOverviewResponse>(host, "/api/overview");
+}
+
+export function getNotableLogs(host: string): Promise<NotableLogsResponse> {
+  return apiRequest<NotableLogsResponse>(host, "/api/logs/notable");
 }

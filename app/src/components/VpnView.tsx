@@ -16,6 +16,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getCurrentActiveTab } from "@/lib/activeTabStore";
 import {
   connectVpnGate,
   connectVpnProfile,
@@ -33,10 +34,9 @@ import {
 interface VpnViewProps {
   host: string;
   connected: boolean;
-  active?: boolean;
 }
 
-export function VpnView({ host, connected, active = true }: VpnViewProps) {
+export function VpnView({ host, connected }: VpnViewProps) {
   const [vpnStatus, setVpnStatus] = useState<VpnStatusResponse | null>(null);
   const [profiles, setProfiles] = useState<VpnProfile[]>([]);
   const [activeVpn, setActiveVpn] = useState<string | null>(null);
@@ -103,7 +103,7 @@ export function VpnView({ host, connected, active = true }: VpnViewProps) {
   }, [connected, refreshProfiles, refreshVpnGate]);
 
   useEffect(() => {
-    if (!connected || !active) return;
+    if (!connected) return;
     let unlisten: (() => void) | null = null;
     let cancelled = false;
 
@@ -111,6 +111,7 @@ export function VpnView({ host, connected, active = true }: VpnViewProps) {
       try {
         const stop = await getCurrentWebview().onDragDropEvent(
           async (event) => {
+            if (getCurrentActiveTab() !== "vpn") return;
             if (event.payload.type === "enter") {
               const hasOvpn = event.payload.paths.some((p) =>
                 p.toLowerCase().endsWith(".ovpn"),
@@ -166,7 +167,7 @@ export function VpnView({ host, connected, active = true }: VpnViewProps) {
       cancelled = true;
       if (unlisten) unlisten();
     };
-  }, [connected, active, host]);
+  }, [connected, host]);
 
   const handleRefreshAll = () => {
     setNotice(null);

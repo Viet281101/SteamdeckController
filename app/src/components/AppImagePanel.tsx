@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { getCurrentActiveTab } from "@/lib/activeTabStore";
 import {
   AppImageEntry,
   deleteAppImage,
@@ -23,7 +24,6 @@ import {
 interface AppImagePanelProps {
   host: string;
   connected: boolean;
-  active?: boolean;
 }
 
 function formatBytes(bytes: number): string {
@@ -39,11 +39,7 @@ function defaultAppName(filename: string): string {
   return filename.replace(/\.appimage$/i, "");
 }
 
-export function AppImagePanel({
-  host,
-  connected,
-  active = true,
-}: AppImagePanelProps) {
+export function AppImagePanel({ host, connected }: AppImagePanelProps) {
   const [apps, setApps] = useState<AppImageEntry[]>([]);
   const [appsDir, setAppsDir] = useState<string>("/home/deck/Applications");
   const [loading, setLoading] = useState(false);
@@ -83,7 +79,7 @@ export function AppImagePanel({
   }, [connected, refresh]);
 
   useEffect(() => {
-    if (!connected || !active) return;
+    if (!connected) return;
     let unlisten: (() => void) | null = null;
     let cancelled = false;
 
@@ -91,7 +87,8 @@ export function AppImagePanel({
       try {
         const stop = await getCurrentWebview().onDragDropEvent(
           async (event) => {
-            if (uploadingRef.current) return;
+            if (getCurrentActiveTab() !== "apps" || uploadingRef.current)
+              return;
             if (event.payload.type === "enter") {
               const hasAppImage = event.payload.paths.some((p) =>
                 p.toLowerCase().endsWith(".appimage"),
@@ -140,7 +137,7 @@ export function AppImagePanel({
       cancelled = true;
       if (unlisten) unlisten();
     };
-  }, [connected, active]);
+  }, [connected]);
 
   const handleSelectFile = (files: FileList | null) => {
     if (!files || files.length === 0) return;

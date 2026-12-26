@@ -107,26 +107,38 @@ pre,
 }
 
 /* Subtle dark scrollbars for split-pane desktop views */
-* {
+html,
+body,
+.overflow-y-auto,
+.overflow-x-auto,
+.overflow-auto {
   scrollbar-width: thin;
   scrollbar-color: var(--border-default) transparent;
 }
 
-*::-webkit-scrollbar {
+.overflow-y-auto::-webkit-scrollbar,
+.overflow-x-auto::-webkit-scrollbar,
+.overflow-auto::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
-*::-webkit-scrollbar-track {
+.overflow-y-auto::-webkit-scrollbar-track,
+.overflow-x-auto::-webkit-scrollbar-track,
+.overflow-auto::-webkit-scrollbar-track {
   background: transparent;
 }
 
-*::-webkit-scrollbar-thumb {
+.overflow-y-auto::-webkit-scrollbar-thumb,
+.overflow-x-auto::-webkit-scrollbar-thumb,
+.overflow-auto::-webkit-scrollbar-thumb {
   background-color: var(--border-default);
   border-radius: 9999px;
 }
 
-*::-webkit-scrollbar-thumb:hover {
+.overflow-y-auto::-webkit-scrollbar-thumb:hover,
+.overflow-x-auto::-webkit-scrollbar-thumb:hover,
+.overflow-auto::-webkit-scrollbar-thumb:hover {
   background-color: color-mix(
     in srgb,
     var(--accent-primary) 55%,

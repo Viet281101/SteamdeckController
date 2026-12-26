@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ChevronDown,
+  ChevronRight,
   Code2,
   FileSliders,
+  Package,
   Power,
   RefreshCw,
   Save,
+  Settings2,
   SlidersHorizontal,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -35,6 +39,12 @@ function prettifyKey(key: string): string {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+function formatModBytes(bytes: number): string {
+  if (bytes <= 0) return "";
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export function ModManagerPanel({
   host,
   connected,
@@ -56,6 +66,7 @@ export function ModManagerPanel({
   const [rawDraft, setRawDraft] = useState("");
   const [draftValues, setDraftValues] = useState<Record<number, string>>({});
   const [savingConfig, setSavingConfig] = useState(false);
+  const [showLoaderConfigs, setShowLoaderConfigs] = useState(false);
 
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -79,7 +90,14 @@ export function ModManagerPanel({
           return prev;
         }
         const preferred =
-          data.config_files.find((c) => c.settings_count > 0) ??
+          data.config_files.find(
+            (c) => (c.config_kind ?? "mod") === "mod" && c.settings_count > 0,
+          ) ??
+          data.config_files.find((c) => (c.config_kind ?? "mod") === "mod") ??
+          data.config_files.find(
+            (c) => c.config_kind !== "template" && c.settings_count > 0,
+          ) ??
+          data.config_files.find((c) => c.config_kind !== "template") ??
           data.config_files[0] ??
           null;
         return preferred ? preferred.rel_path : null;
@@ -272,10 +290,31 @@ export function ModManagerPanel({
   const totalSwitches =
     (overview?.modengine_configs.reduce((acc, c) => acc + c.mods.length, 0) ??
       0) + (overview?.dll_mods.length ?? 0);
-  const totalConfigs = overview?.config_files.length ?? 0;
+  const workshopMods = overview?.workshop_mods ?? [];
+  const modConfigs = useMemo(
+    () =>
+      (overview?.config_files ?? []).filter(
+        (c) => (c.config_kind ?? "mod") === "mod",
+      ),
+    [overview?.config_files],
+  );
+  const loaderConfigs = useMemo(
+    () =>
+      (overview?.config_files ?? []).filter(
+        (c) => c.config_kind === "loader" || c.config_kind === "template",
+      ),
+    [overview?.config_files],
+  );
+  const totalConfigs = modConfigs.length + loaderConfigs.length;
 
   // Hide panel completely if nothing manageable was found and not loading
-  if (!loading && overview && totalSwitches === 0 && totalConfigs === 0) {
+  if (
+    !loading &&
+    overview &&
+    totalSwitches === 0 &&
+    totalConfigs === 0 &&
+    workshopMods.length === 0
+  ) {
     return null;
   }
 
@@ -293,9 +332,15 @@ export function ModManagerPanel({
                 {totalSwitches} toggle{totalSwitches === 1 ? "" : "s"}
               </Badge>
             )}
-            {totalConfigs > 0 && (
+            {workshopMods.length > 0 && (
+              <Badge variant="success" className="text-[10px]">
+                {workshopMods.length} workshop
+              </Badge>
+            )}
+            {modConfigs.length > 0 && (
               <Badge variant="default" className="text-[10px]">
-                {totalConfigs} config{totalConfigs === 1 ? "" : "s"}
+                {modConfigs.length} mod config
+                {modConfigs.length === 1 ? "" : "s"}
               </Badge>
             )}
             <Button
@@ -304,7 +349,7 @@ export function ModManagerPanel({
               className="h-7 px-2"
               onClick={() => void loadOverview()}
               disabled={loading}
-              title="Rescan mod switches and configs"
+              title="Rescan mod switches, Workshop mods, and configs"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
@@ -389,7 +434,7 @@ export function ModManagerPanel({
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="truncate text-xs font-medium text-[var(--text-primary)]">
-                        {dll.name}
+                        {dll.display_name || dll.name}
                       </span>
                       <Badge
                         variant="default"
@@ -402,21 +447,81 @@ export function ModManagerPanel({
                       {dll.rel_path}
                     </p>
                   </div>
-                  <Button
-                    size="sm"
-                    variant={dll.enabled ? "default" : "secondary"}
-                    disabled={busyToggle !== null}
-                    onClick={() =>
-                      void handleToggleDll(dll.rel_path, !dll.enabled)
-                    }
-                    className="h-7 min-w-[76px] text-xs"
-                  >
-                    <Power className="h-3 w-3" />
-                    {dll.enabled ? "ON" : "OFF"}
-                  </Button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {dll.config_rel_path && (
+                      <Button
+                        size="sm"
+                        variant={
+                          selectedConfigPath === dll.config_rel_path
+                            ? "secondary"
+                            : "ghost"
+                        }
+                        className="h-7 px-2 text-xs"
+                        onClick={() =>
+                          setSelectedConfigPath(dll.config_rel_path!)
+                        }
+                        title={`Edit ${dll.config_rel_path}`}
+                      >
+                        <Settings2 className="h-3 w-3" />
+                        Config
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant={dll.enabled ? "default" : "secondary"}
+                      disabled={busyToggle !== null}
+                      onClick={() =>
+                        void handleToggleDll(dll.rel_path, !dll.enabled)
+                      }
+                      className="h-7 min-w-[76px] text-xs"
+                    >
+                      <Power className="h-3 w-3" />
+                      {dll.enabled ? "ON" : "OFF"}
+                    </Button>
+                  </div>
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {/* Steam Workshop Mods (DST, L4D2, Darkest Dungeon, etc.) */}
+        {workshopMods.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <span className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+              <Package className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+              Steam Workshop Mods ({workshopMods.length})
+            </span>
+            <div className="grid max-h-60 grid-cols-1 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2">
+              {workshopMods.map((wm) => (
+                <div
+                  key={wm.workshop_id}
+                  className="flex flex-col justify-between gap-1 rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] px-3 py-2"
+                  title={wm.path}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-xs font-medium text-[var(--text-primary)]">
+                      {wm.name}
+                    </span>
+                    {wm.version && (
+                      <Badge
+                        variant="default"
+                        className="shrink-0 font-mono text-[10px]"
+                      >
+                        v{wm.version}
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] text-[var(--text-muted)]">
+                    <span>ID {wm.workshop_id}</span>
+                    {wm.author && <span>· {wm.author}</span>}
+                    {wm.size_bytes > 0 && (
+                      <span>· {formatModBytes(wm.size_bytes)}</span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
@@ -458,28 +563,73 @@ export function ModManagerPanel({
               )}
             </div>
 
-            {/* Config file selector pills */}
-            <div className="flex flex-wrap gap-1.5">
-              {overview.config_files.map((cfg) => {
-                const active = cfg.rel_path === selectedConfigPath;
-                return (
-                  <button
-                    key={cfg.rel_path}
-                    type="button"
-                    onClick={() => setSelectedConfigPath(cfg.rel_path)}
-                    className={`rounded-md border px-2.5 py-1 font-mono text-[11px] transition-colors ${
-                      active
-                        ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]"
-                        : "border-[var(--border-default)] bg-[var(--bg-base)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                    }`}
-                    title={cfg.rel_path}
-                  >
-                    {cfg.name}
-                    {cfg.settings_count > 0 ? ` (${cfg.settings_count})` : ""}
-                  </button>
-                );
-              })}
-            </div>
+            {/* Mod Config file selector pills */}
+            {modConfigs.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {modConfigs.map((cfg) => {
+                  const active = cfg.rel_path === selectedConfigPath;
+                  return (
+                    <button
+                      key={cfg.rel_path}
+                      type="button"
+                      onClick={() => setSelectedConfigPath(cfg.rel_path)}
+                      className={`rounded-md border px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
+                        active
+                          ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]"
+                          : "border-[var(--border-default)] bg-[var(--bg-base)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                      }`}
+                      title={cfg.rel_path}
+                    >
+                      {cfg.name}
+                      {cfg.settings_count > 0 ? ` (${cfg.settings_count})` : ""}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Collapsible Loader & Advanced Configs (e.g. config_eldenring.toml, scylla_hide.ini) */}
+            {loaderConfigs.length > 0 && (
+              <div className="space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowLoaderConfigs((prev) => !prev)}
+                  className="flex items-center gap-1 text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                >
+                  {showLoaderConfigs ? (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  )}
+                  Loader & Advanced Configs ({loaderConfigs.length})
+                </button>
+                {showLoaderConfigs && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {loaderConfigs.map((cfg) => {
+                      const active = cfg.rel_path === selectedConfigPath;
+                      return (
+                        <button
+                          key={cfg.rel_path}
+                          type="button"
+                          onClick={() => setSelectedConfigPath(cfg.rel_path)}
+                          className={`rounded-md border px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
+                            active
+                              ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]"
+                              : "border-[var(--border-default)] bg-[var(--bg-base)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                          }`}
+                          title={cfg.rel_path}
+                        >
+                          {cfg.name}
+                          {cfg.settings_count > 0
+                            ? ` (${cfg.settings_count})`
+                            : ""}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
             {loadingConfig ? (
               <p className="py-4 text-center text-xs text-[var(--text-muted)]">

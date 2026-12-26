@@ -3,10 +3,12 @@ mod files;
 mod flatpak;
 mod games;
 mod http_auth;
+mod logs;
 mod maintenance;
 mod mdns;
 mod mod_config;
 mod mods;
+mod overview;
 mod protocol;
 mod shortcuts;
 mod steam_vdf;
@@ -67,6 +69,8 @@ async fn main() -> Result<()> {
         .route("/ws/terminal", get(terminal::terminal_ws_handler))
         .route("/health", get(|| async { "ok" }))
         .route("/api/telemetry", get(telemetry::get_telemetry))
+        .route("/api/overview", get(overview::get_overview))
+        .route("/api/logs/notable", get(logs::get_notable_logs))
         .route("/api/vpn/status", get(vpn::vpn_status))
         .route("/api/vpn/vpngate", get(vpn::list_vpngate_servers))
         .route("/api/vpn/vpngate/connect", post(vpn::connect_vpngate))

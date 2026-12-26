@@ -2,12 +2,15 @@ export PATH := $(HOME)/.cargo/bin:$(PATH)
 DECK_HOST ?= deck@steamdeck.local
 AGENT_TARGET ?= x86_64-unknown-linux-musl
 
-.PHONY: help dev dev-web build check test lint format format-check install-agent agent-status agent-logs agent-restart clean
+.PHONY: help dev dev-sw dev-web build check test lint format format-check install-agent agent-status agent-logs agent-restart clean
 
 help: ## Show available make commands
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
 
-dev: ## Run Tauri desktop app in dev mode (Linux WebKit safe)
+dev: ## Run Tauri desktop app in dev mode (Linux WebKit GPU-composited)
+	cd app && WEBKIT_DISABLE_DMABUF_RENDERER=1 npm run tauri dev
+
+dev-sw: ## Run Tauri desktop app in software-rendering fallback mode
 	cd app && WEBKIT_DISABLE_DMABUF_RENDERER=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 npm run tauri dev
 
 dev-web: ## Run React/Vite frontend only

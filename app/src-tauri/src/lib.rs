@@ -4,6 +4,7 @@ use std::collections::HashSet;
 use std::net::IpAddr;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
+use tauri::Manager;
 
 #[derive(Debug, Serialize)]
 pub struct DiscoveredDeck {
@@ -76,24 +77,23 @@ async fn discover_decks(timeout_ms: Option<u64>) -> Result<Vec<DiscoveredDeck>, 
     .map_err(|e| e.to_string())?
 }
 
+const MAX_LOCAL_DROP_BYTES: u64 = 512 * 1024 * 1024; // 512 MiB
+
 #[tauri::command]
 async fn read_local_file(path: String) -> Result<tauri::ipc::Response, String> {
     let file_path = PathBuf::from(&path);
-    let ext = file_path
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(|s| s.to_ascii_lowercase())
-        .unwrap_or_default();
-
-    if ext != "appimage" && ext != "ovpn" {
-        return Err("Only .AppImage and .ovpn files can be dropped here".to_string());
-    }
 
     let bytes = tauri::async_runtime::spawn_blocking(move || {
         let meta = std::fs::metadata(&file_path)
             .map_err(|e| format!("Failed to inspect dropped file: {e}"))?;
         if !meta.is_file() {
             return Err("Dropped item is not a regular file".to_string());
+        }
+        if meta.len() > MAX_LOCAL_DROP_BYTES {
+            return Err(format!(
+                "Dropped file exceeds the {} MB drag-and-drop limit; use the file picker instead",
+                MAX_LOCAL_DROP_BYTES / (1024 * 1024)
+            ));
         }
         std::fs::read(&file_path).map_err(|e| format!("Failed to read dropped file: {e}"))
     })
@@ -107,6 +107,18 @@ async fn read_local_file(path: String) -> Result<tauri::ipc::Response, String> {
 pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![discover_decks, read_local_file])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+                window.app_handle().exit(0);
+            }
+        })
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|_app_handle, event| {
+            if let tauri::RunEvent::Exit = event {
+                std::process::exit(0);
+            }
+        });
 }

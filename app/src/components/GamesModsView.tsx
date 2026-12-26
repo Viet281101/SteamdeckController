@@ -29,7 +29,7 @@ import {
 interface GamesModsViewProps {
   host: string;
   connected: boolean;
-  active?: boolean;
+  initialSelectedAppId?: string | null;
 }
 
 type StorageFilter = "all" | "ssd" | "sd" | "non_steam";
@@ -68,7 +68,7 @@ function formatBytes(bytes: number): string {
 export function GamesModsView({
   host,
   connected,
-  active = true,
+  initialSelectedAppId = null,
 }: GamesModsViewProps) {
   const [games, setGames] = useState<SteamGame[]>([]);
   const [libraries, setLibraries] = useState<SteamLibrary[]>([]);
@@ -117,6 +117,13 @@ export function GamesModsView({
       setSelectedAppId(null);
     }
   }, [connected, fetchGames]);
+
+  useEffect(() => {
+    if (!initialSelectedAppId) return;
+    if (games.some((g) => g.app_id === initialSelectedAppId)) {
+      setSelectedAppId(initialSelectedAppId);
+    }
+  }, [initialSelectedAppId, games]);
 
   const filteredGames = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -653,7 +660,6 @@ export function GamesModsView({
               <ModDeployPanel
                 host={host}
                 connected={connected}
-                active={active}
                 game={selectedGame}
               />
             </>

@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { getCurrentActiveTab } from "@/lib/activeTabStore";
 import {
   deployGameMod,
   detectInstalledMods,
@@ -29,7 +30,6 @@ import {
 interface ModDeployPanelProps {
   host: string;
   connected: boolean;
-  active?: boolean;
   game: SteamGame;
 }
 
@@ -47,12 +47,7 @@ function formatTimestamp(unixSecs: number): string {
   return new Date(unixSecs * 1000).toLocaleString();
 }
 
-export function ModDeployPanel({
-  host,
-  connected,
-  active = true,
-  game,
-}: ModDeployPanelProps) {
+export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
   const [target, setTarget] = useState<ModTargetRoot>("game");
   const [subpath, setSubpath] = useState("");
   const [extractZip, setExtractZip] = useState(true);
@@ -129,7 +124,7 @@ export function ModDeployPanel({
 
   // Tauri native drag-and-drop (reliable on Linux WebKit)
   useEffect(() => {
-    if (!connected || !active) return;
+    if (!connected) return;
     let unlisten: (() => void) | null = null;
     let cancelled = false;
 
@@ -137,7 +132,8 @@ export function ModDeployPanel({
       try {
         const stop = await getCurrentWebview().onDragDropEvent(
           async (event) => {
-            if (uploadingRef.current) return;
+            if (getCurrentActiveTab() !== "games" || uploadingRef.current)
+              return;
             if (event.payload.type === "enter") {
               if (event.payload.paths.length > 0) setDragOver(true);
             } else if (event.payload.type === "leave") {
@@ -157,9 +153,11 @@ export function ModDeployPanel({
                 setSelectedFile(file);
               } catch (err) {
                 setError(
-                  err instanceof Error
-                    ? err.message
-                    : "Failed to read dropped file.",
+                  typeof err === "string"
+                    ? err
+                    : err instanceof Error
+                      ? err.message
+                      : "Failed to read dropped file.",
                 );
               }
             }
@@ -180,7 +178,7 @@ export function ModDeployPanel({
       cancelled = true;
       if (unlisten) unlisten();
     };
-  }, [connected, active]);
+  }, [connected]);
 
   const isZipSelected = Boolean(
     selectedFile?.name.toLowerCase().endsWith(".zip"),

@@ -35,6 +35,9 @@ pub struct SteamGame {
     pub has_compatdata: bool,
     pub size_on_disk: u64,
     pub last_updated: u64,
+    pub playtime_forever_mins: u64,
+    pub playtime_2wks_mins: u64,
+    pub last_played: u64,
     pub launch_options: String,
     pub is_sd_card: bool,
     pub is_tool: bool,
@@ -132,7 +135,15 @@ pub fn discover_libraries(steam_root: &Path) -> Vec<SteamLibrary> {
     libraries
 }
 
-fn load_all_launch_options(steam_root: &Path) -> HashMap<String, String> {
+#[derive(Debug, Default, Clone)]
+struct LocalAppMeta {
+    launch_options: String,
+    playtime_forever_mins: u64,
+    playtime_2wks_mins: u64,
+    last_played: u64,
+}
+
+fn load_all_local_app_meta(steam_root: &Path) -> HashMap<String, LocalAppMeta> {
     let mut result = HashMap::new();
     for (_, user_dir) in find_steam_userdata_dirs(steam_root) {
         let vdf_path = user_dir.join("config/localconfig.vdf");
@@ -142,12 +153,12 @@ fn load_all_launch_options(steam_root: &Path) -> HashMap<String, String> {
         let Ok(parsed) = parse_text_vdf(&raw) else {
             continue;
         };
-        collect_launch_options_from_tree(&parsed, &mut result);
+        collect_local_app_meta_from_tree(&parsed, &mut result);
     }
     result
 }
 
-fn collect_launch_options_from_tree(root: &TextVdfNode, out: &mut HashMap<String, String>) {
+fn collect_local_app_meta_from_tree(root: &TextVdfNode, out: &mut HashMap<String, LocalAppMeta>) {
     let Some(apps) = root
         .get_ci("UserLocalConfigStore")
         .and_then(|n| n.get_ci("Software"))
@@ -159,20 +170,43 @@ fn collect_launch_options_from_tree(root: &TextVdfNode, out: &mut HashMap<String
         return;
     };
 
-    for (app_id, _) in apps {
-        if let Some(opts) = get_launch_options(root, app_id) {
-            if !opts.is_empty() {
-                out.entry(app_id.clone()).or_insert(opts);
+    for (app_id, node) in apps {
+        let entry = out.entry(app_id.clone()).or_default();
+
+        if entry.launch_options.is_empty() {
+            if let Some(opts) = get_launch_options(root, app_id) {
+                if !opts.is_empty() {
+                    entry.launch_options = opts;
+                }
             }
+        }
+
+        if let Some(pt) = node
+            .get_str_ci("Playtime")
+            .and_then(|s| s.parse::<u64>().ok())
+        {
+            entry.playtime_forever_mins = entry.playtime_forever_mins.max(pt);
+        }
+        if let Some(pt2w) = node
+            .get_str_ci("Playtime2wks")
+            .and_then(|s| s.parse::<u64>().ok())
+        {
+            entry.playtime_2wks_mins = entry.playtime_2wks_mins.max(pt2w);
+        }
+        if let Some(lp) = node
+            .get_str_ci("LastPlayed")
+            .and_then(|s| s.parse::<u64>().ok())
+        {
+            entry.last_played = entry.last_played.max(lp);
         }
     }
 }
 
 /// Scans all Steam libraries for installed `appmanifest_*.acf` entries and enriches them
-/// with compatdata paths and current `LaunchOptions`.
+/// with compatdata paths, playtime metadata, and current `LaunchOptions`.
 pub fn scan_steam_games(steam_root: &Path) -> GamesListResponse {
     let libraries = discover_libraries(steam_root);
-    let launch_opts_map = load_all_launch_options(steam_root);
+    let local_meta_map = load_all_local_app_meta(steam_root);
     let mut games = Vec::new();
     let mut seen_app_ids = HashSet::new();
 
@@ -236,7 +270,20 @@ pub fn scan_steam_games(steam_root: &Path) -> GamesListResponse {
                 .get_str_ci("LastUpdated")
                 .and_then(|s| s.parse::<u64>().ok())
                 .unwrap_or(0);
-            let launch_options = launch_opts_map.get(app_id).cloned().unwrap_or_default();
+            let manifest_last_played = app_state
+                .get_str_ci("LastPlayed")
+                .and_then(|s| s.parse::<u64>().ok())
+                .unwrap_or(0);
+            let local_meta = local_meta_map.get(app_id);
+            let launch_options = local_meta
+                .map(|m| m.launch_options.clone())
+                .unwrap_or_default();
+            let playtime_forever_mins = local_meta.map(|m| m.playtime_forever_mins).unwrap_or(0);
+            let playtime_2wks_mins = local_meta.map(|m| m.playtime_2wks_mins).unwrap_or(0);
+            let last_played = local_meta
+                .map(|m| m.last_played)
+                .unwrap_or(0)
+                .max(manifest_last_played);
             let is_tool = is_steam_runtime_or_tool(app_id, &name);
 
             games.push(SteamGame {
@@ -249,6 +296,9 @@ pub fn scan_steam_games(steam_root: &Path) -> GamesListResponse {
                 has_compatdata,
                 size_on_disk,
                 last_updated,
+                playtime_forever_mins,
+                playtime_2wks_mins,
+                last_played,
                 launch_options,
                 is_sd_card: lib.is_sd_card,
                 is_tool,
@@ -279,6 +329,9 @@ pub fn scan_steam_games(steam_root: &Path) -> GamesListResponse {
             has_compatdata,
             size_on_disk: 0,
             last_updated: 0,
+            playtime_forever_mins: 0,
+            playtime_2wks_mins: 0,
+            last_played: 0,
             launch_options: sc.launch_options,
             is_sd_card,
             is_tool: false,
@@ -590,6 +643,9 @@ mod tests {
 					"1245620"
 					{
 						"LaunchOptions"		"WINEDLLOVERRIDES=\"dinput8=n,b\" %command%"
+						"Playtime"		"4320"
+						"Playtime2wks"		"360"
+						"LastPlayed"		"1735200000"
 					}
 				}
 			}
@@ -612,6 +668,9 @@ mod tests {
         assert!(elden.has_compatdata);
         assert!(!elden.is_tool);
         assert_eq!(elden.size_on_disk, 68214312960);
+        assert_eq!(elden.playtime_forever_mins, 4320);
+        assert_eq!(elden.playtime_2wks_mins, 360);
+        assert_eq!(elden.last_played, 1735200000);
         assert_eq!(
             elden.launch_options,
             r#"WINEDLLOVERRIDES="dinput8=n,b" %command%"#
