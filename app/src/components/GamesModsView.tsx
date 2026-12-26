@@ -307,16 +307,16 @@ export function GamesModsView({ host, connected }: GamesModsViewProps) {
       )}
 
       {/* Master-Detail Workspace */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
         {/* Game List */}
-        <Card className="lg:col-span-5">
-          <CardHeader className="pb-2">
+        <Card className="flex flex-col lg:sticky lg:top-0 lg:col-span-5 lg:h-[calc(100vh-156px)]">
+          <CardHeader className="shrink-0 pb-2">
             <CardTitle className="flex items-center gap-2 text-sm">
               <Gamepad2 className="h-4 w-4 text-[var(--accent-primary)]" />
               Installed Steam Games
             </CardTitle>
           </CardHeader>
-          <CardContent className="flex max-h-[540px] flex-col gap-1.5 overflow-y-auto pr-1">
+          <CardContent className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-1">
             {loading && games.length === 0 ? (
               <div className="py-8 text-center text-xs text-[var(--text-muted)]">
                 Scanning Steam libraries...

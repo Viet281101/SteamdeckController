@@ -470,10 +470,20 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
                       {item.name}
                     </span>
                     <Badge
-                      variant={item.kind === "loader" ? "warning" : "default"}
+                      variant={
+                        item.kind === "loader"
+                          ? "warning"
+                          : item.kind === "localization"
+                            ? "success"
+                            : "default"
+                      }
                       className="px-1.5 py-0 text-[10px]"
                     >
-                      {item.kind === "loader" ? "Loader" : "Mod Folder"}
+                      {item.kind === "loader"
+                        ? "Loader"
+                        : item.kind === "localization"
+                          ? "Việt hóa / Patch"
+                          : "Mod Folder"}
                     </Badge>
                   </div>
                   {item.kind === "mod_folder" && (

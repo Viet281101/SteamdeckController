@@ -747,6 +747,19 @@ pub fn scan_detected_mods(base_dir: &Path) -> Vec<DetectedModItem> {
                         rel_path,
                         children: Vec::new(),
                     });
+                } else if (lower.contains("canhcut")
+                    || lower.contains("viethoa")
+                    || lower.contains("vietnamese")
+                    || lower.contains("tiengviet")
+                    || lower.contains("vn_patch"))
+                    && seen_paths.insert(rel_path.clone())
+                {
+                    items.push(DetectedModItem {
+                        name: format!("Vietnamese Patch ({fname})"),
+                        kind: "localization".to_string(),
+                        rel_path,
+                        children: Vec::new(),
+                    });
                 }
             } else if path.is_dir() {
                 if let Some((_, label)) = mod_folders.iter().find(|(pat, _)| *pat == lower) {
@@ -758,6 +771,46 @@ pub fn scan_detected_mods(base_dir: &Path) -> Vec<DetectedModItem> {
                             rel_path,
                             children,
                         });
+                    }
+                } else if (lower.contains("canhcut")
+                    || lower.contains("viethoa")
+                    || lower.contains("vietnamese")
+                    || lower.contains("tiengviet"))
+                    && seen_paths.insert(rel_path.clone())
+                {
+                    let children = list_dir_children_preview(&path, 30);
+                    items.push(DetectedModItem {
+                        name: format!("Vietnamese Patch ({fname})"),
+                        kind: "localization".to_string(),
+                        rel_path,
+                        children,
+                    });
+                } else if lower.ends_with("_data") {
+                    // Check Unity *_Data folder for patcher backups (.bak / .orig) or Vietnamese patch markers
+                    if let Ok(data_entries) = fs::read_dir(&path) {
+                        let mut markers = Vec::new();
+                        for de in data_entries.flatten() {
+                            let dname = de.file_name().to_string_lossy().to_string();
+                            let dlower = dname.to_ascii_lowercase();
+                            if dlower.ends_with(".bak")
+                                || dlower.ends_with(".orig")
+                                || dlower.contains("canhcut")
+                                || dlower.contains("viethoa")
+                                || dlower.contains("vietnamese")
+                            {
+                                markers.push(dname);
+                            }
+                        }
+                        if !markers.is_empty() && seen_paths.insert(rel_path.clone()) {
+                            markers.sort();
+                            markers.truncate(20);
+                            items.push(DetectedModItem {
+                                name: format!("Patched Unity Data ({fname})"),
+                                kind: "localization".to_string(),
+                                rel_path,
+                                children: markers,
+                            });
+                        }
                     }
                 }
             }

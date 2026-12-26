@@ -9,6 +9,7 @@ import {
   Package,
   Plug,
   Radar,
+  Shield,
   Terminal,
   Thermometer,
   Wifi,
@@ -19,14 +20,15 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { RemoteInputView } from "@/components/RemoteInputView";
-import { AppsVpnView } from "@/components/AppsVpnView";
+import { AppsView } from "@/components/AppsView";
+import { VpnView } from "@/components/VpnView";
 import { GamesModsView } from "@/components/GamesModsView";
 import { MaintenanceView } from "@/components/MaintenanceView";
 import { TerminalView } from "@/components/TerminalView";
 import { useDeckSocket } from "@/hooks/useDeckSocket";
 import { getSystemTelemetry, type TelemetryResponse } from "@/lib/api";
 
-type NavTab = "remote" | "apps" | "games" | "maintenance" | "terminal";
+type NavTab = "remote" | "apps" | "vpn" | "games" | "maintenance" | "terminal";
 
 interface DiscoveredDeck {
   name: string;
@@ -36,7 +38,8 @@ interface DiscoveredDeck {
 
 const NAV_ITEMS: { id: NavTab; label: string; icon: React.ElementType }[] = [
   { id: "remote", label: "Remote", icon: Gamepad2 },
-  { id: "apps", label: "Apps & VPN", icon: Package },
+  { id: "apps", label: "Apps", icon: Package },
+  { id: "vpn", label: "VPN", icon: Shield },
   { id: "games", label: "Games & Mods", icon: Wrench },
   { id: "maintenance", label: "Maintenance", icon: HardDrive },
   { id: "terminal", label: "Terminal", icon: Terminal },
@@ -398,11 +401,15 @@ export function App() {
           )}
 
           {activeTab === "apps" && (
-            <AppsVpnView
+            <AppsView
               host={deck.host}
               connected={deck.status === "connected"}
               lastTaskEvent={deck.lastTaskEvent}
             />
+          )}
+
+          {activeTab === "vpn" && (
+            <VpnView host={deck.host} connected={deck.status === "connected"} />
           )}
 
           {activeTab === "games" && (

@@ -541,7 +541,16 @@ fn scan_mod_manage_overview(base_dir: &Path, app_id: &str) -> ModManageOverviewR
             let lower = fname.to_ascii_lowercase();
 
             if meta.file_type().is_dir() {
-                if depth < 3 && !lower.starts_with('.') && !ignored_dirs.contains(lower.as_str()) {
+                let is_engine_dir = lower.ends_with("_data")
+                    || lower == "monobleedingedge"
+                    || lower == "engine"
+                    || lower == "_commonredist"
+                    || lower == "redist";
+                if depth < 3
+                    && !lower.starts_with('.')
+                    && !ignored_dirs.contains(lower.as_str())
+                    && !is_engine_dir
+                {
                     queue.push((path, depth + 1));
                 }
                 continue;
@@ -555,6 +564,7 @@ fn scan_mod_manage_overview(base_dir: &Path, app_id: &str) -> ModManageOverviewR
                 .strip_prefix(&canonical_base)
                 .map(|p| p.to_string_lossy().replace('\\', "/"))
                 .unwrap_or_else(|_| fname.to_string());
+            let rel_lower = rel.to_ascii_lowercase();
 
             // 1. ModEngine2 config_*.toml
             if lower.starts_with("config_")
@@ -573,10 +583,19 @@ fn scan_mod_manage_overview(base_dir: &Path, app_id: &str) -> ModManageOverviewR
             }
 
             // 2. Toggleable DLL mods inside mod-related folders (or known DLL injectors at root/Game)
-            let in_mod_folder = rel.to_ascii_lowercase().contains("mods/")
-                || rel.to_ascii_lowercase().contains("mod/")
-                || rel.to_ascii_lowercase().contains("plugins/")
-                || rel.to_ascii_lowercase().contains("seamlesscoop/");
+            let is_builtin_engine_dll = matches!(
+                lower.as_str(),
+                "steam_api64.dll"
+                    | "steam_api.dll"
+                    | "unityplayer.dll"
+                    | "xinputinterface64.dll"
+                    | "incontrolnative.dll"
+            );
+            let in_mod_folder = rel_lower.contains("mods/")
+                || rel_lower.contains("mod/")
+                || rel_lower.contains("bepinex/plugins/")
+                || rel_lower.starts_with("plugins/")
+                || rel_lower.contains("seamlesscoop/");
             let is_known_injector = matches!(
                 lower.as_str(),
                 "dinput8.dll"
@@ -589,7 +608,8 @@ fn scan_mod_manage_overview(base_dir: &Path, app_id: &str) -> ModManageOverviewR
                     | "dxgi.dll.disabled"
             );
 
-            if (in_mod_folder || is_known_injector)
+            if !is_builtin_engine_dll
+                && (in_mod_folder || is_known_injector)
                 && (lower.ends_with(".dll") || lower.ends_with(".dll.disabled"))
                 && seen_dlls.insert(rel.clone())
             {
@@ -612,6 +632,9 @@ fn scan_mod_manage_overview(base_dir: &Path, app_id: &str) -> ModManageOverviewR
             );
             let skip_noise = lower == "steam_appid.txt"
                 || lower == "manifest.json"
+                || lower == "runtimeinitializeonloads.json"
+                || lower == "scriptingassemblies.json"
+                || lower == "buildmetadata.json"
                 || lower.starts_with("cargo.");
             if is_mod_cfg
                 && !skip_noise
