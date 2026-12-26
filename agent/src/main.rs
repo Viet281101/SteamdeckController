@@ -5,6 +5,7 @@ mod games;
 mod http_auth;
 mod maintenance;
 mod mdns;
+mod mod_config;
 mod mods;
 mod protocol;
 mod shortcuts;
@@ -105,6 +106,18 @@ async fn main() -> Result<()> {
         .route(
             "/api/games/{app_id}/mods/detected",
             get(mods::detect_installed_mods),
+        )
+        .route(
+            "/api/games/{app_id}/mods/manage",
+            get(mod_config::get_mod_manage_overview),
+        )
+        .route(
+            "/api/games/{app_id}/mods/toggle",
+            post(mod_config::toggle_mod),
+        )
+        .route(
+            "/api/games/{app_id}/mods/config",
+            get(mod_config::read_mod_config).put(mod_config::save_mod_config),
         )
         .route("/api/games/{app_id}/backups", get(mods::list_mod_backups))
         .route(

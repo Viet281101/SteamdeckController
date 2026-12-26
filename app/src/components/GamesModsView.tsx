@@ -18,6 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { GameThumbnail } from "@/components/GameThumbnail";
 import { ModDeployPanel } from "@/components/ModDeployPanel";
+import { ModManagerPanel } from "@/components/ModManagerPanel";
 import {
   listSteamGames,
   setGameLaunchOptions,
@@ -635,6 +636,13 @@ export function GamesModsView({ host, connected }: GamesModsViewProps) {
                   </p>
                 </CardContent>
               </Card>
+
+              {/* Gamer-friendly 1-Click Mod Switches & Quick Config Editor */}
+              <ModManagerPanel
+                host={host}
+                connected={connected}
+                game={selectedGame}
+              />
 
               {/* Safe Mod & Localization Deployment + Rollback (Unit 3.2) */}
               <ModDeployPanel

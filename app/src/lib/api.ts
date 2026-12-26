@@ -639,3 +639,135 @@ export interface TelemetryResponse {
 export function getSystemTelemetry(host: string): Promise<TelemetryResponse> {
   return apiRequest<TelemetryResponse>(host, "/api/telemetry");
 }
+
+// --- Interactive Mod Manager & Config Editor (Phase 3) ---
+
+export interface ModEngineEntry {
+  index: number;
+  name: string;
+  path: string;
+  enabled: boolean;
+}
+
+export interface ModEngineConfigSummary {
+  rel_path: string;
+  mods: ModEngineEntry[];
+}
+
+export interface DllModEntry {
+  name: string;
+  rel_path: string;
+  enabled: boolean;
+}
+
+export interface QuickSetting {
+  line: number;
+  section: string;
+  key: string;
+  value: string;
+  kind: "bool" | "number" | "string" | string;
+}
+
+export interface ModConfigFileSummary {
+  name: string;
+  rel_path: string;
+  size_bytes: number;
+  settings_count: number;
+}
+
+export interface ModManageOverviewResponse {
+  app_id: string;
+  base_dir: string;
+  modengine_configs: ModEngineConfigSummary[];
+  dll_mods: DllModEntry[];
+  config_files: ModConfigFileSummary[];
+}
+
+export type ToggleModPayload =
+  | {
+      kind: "modengine_mod";
+      config_rel_path: string;
+      mod_index: number;
+      enabled: boolean;
+    }
+  | {
+      kind: "dll_file";
+      rel_path: string;
+      enabled: boolean;
+    };
+
+export interface ToggleModResponse {
+  ok: boolean;
+  new_rel_path: string | null;
+  backup_path: string | null;
+  message: string;
+}
+
+export interface ModConfigFileDetailResponse {
+  rel_path: string;
+  name: string;
+  content: string;
+  settings: QuickSetting[];
+}
+
+export interface SaveModConfigResponse {
+  rel_path: string;
+  backup_path: string;
+  content: string;
+  settings: QuickSetting[];
+}
+
+export function getModManageOverview(
+  host: string,
+  appId: string,
+): Promise<ModManageOverviewResponse> {
+  return apiRequest<ModManageOverviewResponse>(
+    host,
+    `/api/games/${encodeURIComponent(appId)}/mods/manage`,
+  );
+}
+
+export function toggleGameMod(
+  host: string,
+  appId: string,
+  payload: ToggleModPayload,
+): Promise<ToggleModResponse> {
+  return apiRequest<ToggleModResponse>(
+    host,
+    `/api/games/${encodeURIComponent(appId)}/mods/toggle`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function readGameModConfig(
+  host: string,
+  appId: string,
+  relPath: string,
+): Promise<ModConfigFileDetailResponse> {
+  return apiRequest<ModConfigFileDetailResponse>(
+    host,
+    `/api/games/${encodeURIComponent(appId)}/mods/config?rel_path=${encodeURIComponent(relPath)}`,
+  );
+}
+
+export function saveGameModConfig(
+  host: string,
+  appId: string,
+  payload: {
+    rel_path: string;
+    content?: string;
+    updates?: { line: number; value: string }[];
+  },
+): Promise<SaveModConfigResponse> {
+  return apiRequest<SaveModConfigResponse>(
+    host,
+    `/api/games/${encodeURIComponent(appId)}/mods/config`,
+    {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    },
+  );
+}
