@@ -4,7 +4,9 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   Archive,
   FileUp,
+  FolderSearch,
   History,
+  Layers,
   RotateCcw,
   ShieldCheck,
   Upload,
@@ -15,8 +17,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   deployGameMod,
+  detectInstalledMods,
   listGameModBackups,
   restoreGameModBackup,
+  type DetectedModItem,
   type ModBackupManifest,
   type ModTargetRoot,
   type SteamGame,
@@ -57,6 +61,9 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
   const [loadingBackups, setLoadingBackups] = useState(false);
   const [restoringId, setRestoringId] = useState<string | null>(null);
 
+  const [detectedMods, setDetectedMods] = useState<DetectedModItem[]>([]);
+  const [loadingDetected, setLoadingDetected] = useState(false);
+
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -77,6 +84,19 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
     }
   }, [connected, host, game.app_id]);
 
+  const refreshDetectedMods = useCallback(async () => {
+    if (!connected) return;
+    setLoadingDetected(true);
+    try {
+      const data = await detectInstalledMods(host, game.app_id);
+      setDetectedMods(data.items);
+    } catch {
+      setDetectedMods([]);
+    } finally {
+      setLoadingDetected(false);
+    }
+  }, [connected, host, game.app_id]);
+
   // Reset per-game state when switching games
   useEffect(() => {
     setTarget("game");
@@ -86,7 +106,8 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
     setNotice(null);
     setError(null);
     void refreshBackups();
-  }, [game.app_id, refreshBackups]);
+    void refreshDetectedMods();
+  }, [game.app_id, refreshBackups, refreshDetectedMods]);
 
   // Tauri native drag-and-drop (reliable on Linux WebKit)
   useEffect(() => {
@@ -166,7 +187,7 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
       );
       setSelectedFile(null);
       setProgress(0);
-      await refreshBackups();
+      await Promise.all([refreshBackups(), refreshDetectedMods()]);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to deploy mod/patch.",
@@ -190,6 +211,7 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
       setNotice(
         `Restored backup ${res.backup_id}: ${res.files_restored} original file${res.files_restored === 1 ? "" : "s"} restored, ${res.files_removed} added file${res.files_removed === 1 ? "" : "s"} removed.`,
       );
+      await refreshDetectedMods();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to restore backup.",
@@ -399,6 +421,92 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
                 style={{ width: `${progress}%` }}
               />
             </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Detected Mods & Loaders on Disk */}
+      <Card>
+        <CardHeader className="pb-2">
+          <div className="flex items-center justify-between gap-2">
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <FolderSearch className="h-4 w-4 text-[var(--accent-primary)]" />
+              Detected Mods & Loaders
+            </CardTitle>
+            <Badge
+              variant={detectedMods.length > 0 ? "success" : "default"}
+              className="text-[10px]"
+            >
+              {detectedMods.length} detected
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-2">
+          {loadingDetected && detectedMods.length === 0 ? (
+            <p className="text-xs text-[var(--text-muted)]">
+              Scanning game directory for ModEngine2, DLL loaders, and mod
+              folders...
+            </p>
+          ) : detectedMods.length === 0 ? (
+            <p className="text-xs text-[var(--text-muted)]">
+              No ModEngine2, DLL loaders, or mod folders detected inside this
+              directory. If you run mods via a separate Non-Steam launcher,
+              select it under the{" "}
+              <span className="font-medium text-[var(--text-primary)]">
+                Non-Steam
+              </span>{" "}
+              filter.
+            </p>
+          ) : (
+            detectedMods.map((item) => (
+              <div
+                key={item.rel_path}
+                className="flex flex-col gap-1.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] px-3 py-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Layers className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
+                    <span className="truncate text-xs font-medium text-[var(--text-primary)]">
+                      {item.name}
+                    </span>
+                    <Badge
+                      variant={item.kind === "loader" ? "warning" : "default"}
+                      className="px-1.5 py-0 text-[10px]"
+                    >
+                      {item.kind === "loader" ? "Loader" : "Mod Folder"}
+                    </Badge>
+                  </div>
+                  {item.kind === "mod_folder" && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 px-2 text-[11px]"
+                      onClick={() => {
+                        setTarget("game");
+                        setSubpath(item.rel_path);
+                      }}
+                    >
+                      Use as Subpath
+                    </Button>
+                  )}
+                </div>
+                <code className="truncate font-mono text-[11px] text-[var(--text-muted)]">
+                  {item.rel_path}
+                </code>
+                {item.children.length > 0 && (
+                  <div className="flex flex-wrap gap-1 pt-0.5">
+                    {item.children.map((child) => (
+                      <span
+                        key={child}
+                        className="rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]"
+                      >
+                        {child}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))
           )}
         </CardContent>
       </Card>

@@ -102,6 +102,10 @@ async fn main() -> Result<()> {
             "/api/games/{app_id}/mods/deploy",
             post(mods::deploy_mod).layer(DefaultBodyLimit::disable()),
         )
+        .route(
+            "/api/games/{app_id}/mods/detected",
+            get(mods::detect_installed_mods),
+        )
         .route("/api/games/{app_id}/backups", get(mods::list_mod_backups))
         .route(
             "/api/games/{app_id}/backups/{backup_id}/restore",

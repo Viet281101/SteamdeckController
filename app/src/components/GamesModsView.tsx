@@ -30,7 +30,7 @@ interface GamesModsViewProps {
   connected: boolean;
 }
 
-type StorageFilter = "all" | "ssd" | "sd";
+type StorageFilter = "all" | "ssd" | "sd" | "non_steam";
 
 const LAUNCH_OPTION_PRESETS: { label: string; value: string }[] = [
   {
@@ -116,8 +116,13 @@ export function GamesModsView({ host, connected }: GamesModsViewProps) {
     const q = search.trim().toLowerCase();
     return games.filter((g) => {
       if (!showTools && g.is_tool) return false;
-      if (storageFilter === "ssd" && g.is_sd_card) return false;
-      if (storageFilter === "sd" && !g.is_sd_card) return false;
+      if (storageFilter === "ssd" && (g.is_sd_card || g.is_non_steam)) {
+        return false;
+      }
+      if (storageFilter === "sd" && (!g.is_sd_card || g.is_non_steam)) {
+        return false;
+      }
+      if (storageFilter === "non_steam" && !g.is_non_steam) return false;
       if (q) {
         return (
           g.name.toLowerCase().includes(q) || g.app_id.toLowerCase().includes(q)
@@ -131,6 +136,18 @@ export function GamesModsView({ host, connected }: GamesModsViewProps) {
     () => games.find((g) => g.app_id === selectedAppId) ?? null,
     [games, selectedAppId],
   );
+
+  const relatedNonSteam = useMemo(() => {
+    if (!selectedGame || selectedGame.is_non_steam) return [];
+    const baseName = selectedGame.name.toLowerCase().trim();
+    if (baseName.length < 3) return [];
+    return games.filter(
+      (g) =>
+        g.is_non_steam &&
+        (g.name.toLowerCase().includes(baseName) ||
+          baseName.includes(g.name.toLowerCase())),
+    );
+  }, [games, selectedGame]);
 
   useEffect(() => {
     setLaunchDraft(selectedGame?.launch_options ?? "");
@@ -226,6 +243,7 @@ export function GamesModsView({ host, connected }: GamesModsViewProps) {
                   { id: "all", label: "All" },
                   { id: "ssd", label: "Internal SSD" },
                   { id: "sd", label: "microSD" },
+                  { id: "non_steam", label: "Non-Steam" },
                 ] as const
               ).map((tab) => (
                 <button
@@ -325,6 +343,7 @@ export function GamesModsView({ host, connected }: GamesModsViewProps) {
                       appId={game.app_id}
                       name={game.name}
                       isTool={game.is_tool}
+                      isNonSteam={game.is_non_steam}
                       size="sm"
                     />
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -332,21 +351,32 @@ export function GamesModsView({ host, connected }: GamesModsViewProps) {
                         <span className="truncate text-sm font-medium text-[var(--text-primary)]">
                           {game.name}
                         </span>
-                        <span className="shrink-0 font-mono text-[11px] text-[var(--text-muted)]">
-                          {formatBytes(game.size_on_disk)}
-                        </span>
+                        {!game.is_non_steam && (
+                          <span className="shrink-0 font-mono text-[11px] text-[var(--text-muted)]">
+                            {formatBytes(game.size_on_disk)}
+                          </span>
+                        )}
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-mono text-[11px] text-[var(--text-muted)]">
                           AppID {game.app_id}
                         </span>
-                        <Badge
-                          variant="default"
-                          className="px-1.5 py-0 text-[10px]"
-                        >
-                          <HardDrive className="mr-1 h-2.5 w-2.5" />
-                          {game.is_sd_card ? "microSD" : "SSD"}
-                        </Badge>
+                        {game.is_non_steam ? (
+                          <Badge
+                            variant="warning"
+                            className="px-1.5 py-0 text-[10px]"
+                          >
+                            Non-Steam
+                          </Badge>
+                        ) : (
+                          <Badge
+                            variant="default"
+                            className="px-1.5 py-0 text-[10px]"
+                          >
+                            <HardDrive className="mr-1 h-2.5 w-2.5" />
+                            {game.is_sd_card ? "microSD" : "SSD"}
+                          </Badge>
+                        )}
                         {game.has_compatdata && (
                           <Badge
                             variant="default"
@@ -385,6 +415,7 @@ export function GamesModsView({ host, connected }: GamesModsViewProps) {
                         appId={selectedGame.app_id}
                         name={selectedGame.name}
                         isTool={selectedGame.is_tool}
+                        isNonSteam={selectedGame.is_non_steam}
                         size="md"
                       />
                       <div className="min-w-0">
@@ -392,18 +423,73 @@ export function GamesModsView({ host, connected }: GamesModsViewProps) {
                           {selectedGame.name}
                         </CardTitle>
                         <p className="mt-0.5 font-mono text-xs text-[var(--text-muted)]">
-                          AppID: {selectedGame.app_id} ·{" "}
-                          {formatBytes(selectedGame.size_on_disk)} ·{" "}
-                          {selectedGame.is_sd_card ? "microSD" : "Internal SSD"}
+                          AppID: {selectedGame.app_id}
+                          {!selectedGame.is_non_steam
+                            ? ` · ${formatBytes(selectedGame.size_on_disk)}`
+                            : ""}
+                          {" · "}
+                          {selectedGame.is_non_steam
+                            ? "Non-Steam Shortcut"
+                            : selectedGame.is_sd_card
+                              ? "microSD"
+                              : "Internal SSD"}
                         </p>
                       </div>
                     </div>
+                    {selectedGame.is_non_steam && (
+                      <Badge variant="warning">Non-Steam</Badge>
+                    )}
                     {selectedGame.is_tool && (
                       <Badge variant="warning">Runtime / Tool</Badge>
                     )}
                   </div>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-3">
+                  {relatedNonSteam.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 rounded-md border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 px-3 py-2 text-xs">
+                      <span className="text-[var(--text-primary)]">
+                        Related Non-Steam shortcut:
+                      </span>
+                      {relatedNonSteam.map((sc) => (
+                        <button
+                          key={sc.app_id}
+                          type="button"
+                          onClick={() => setSelectedAppId(sc.app_id)}
+                          className="rounded border border-[var(--accent-primary)]/60 bg-[var(--bg-surface)] px-2 py-0.5 font-medium text-[var(--accent-primary)] hover:bg-[var(--accent-primary)]/20"
+                        >
+                          {sc.name} →
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {selectedGame.exe_path && (
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                        Shortcut Executable
+                      </span>
+                      <div className="flex items-center gap-2 rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] px-2.5 py-1.5">
+                        <code className="flex-1 truncate font-mono text-xs text-[var(--text-primary)]">
+                          {selectedGame.exe_path}
+                        </code>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-6 px-2"
+                          onClick={() =>
+                            void handleCopy("exe", selectedGame.exe_path ?? "")
+                          }
+                        >
+                          {copiedKey === "exe" ? (
+                            <Check className="h-3.5 w-3.5 text-[var(--state-success)]" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
                   {/* Install Dir */}
                   <div className="flex flex-col gap-1">
                     <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">

@@ -54,6 +54,21 @@ pub struct ModRestoreResponse {
     pub files_removed: usize,
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct DetectedModItem {
+    pub name: String,
+    pub kind: String,
+    pub rel_path: String,
+    pub children: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct DetectedModsResponse {
+    pub app_id: String,
+    pub scanned_dir: String,
+    pub items: Vec<DetectedModItem>,
+}
+
 fn mods_backups_root(backup_root: &Path, app_id: &str) -> PathBuf {
     backup_root.join("mods").join(app_id)
 }
@@ -622,6 +637,171 @@ pub async fn restore_backup(
     .map_err(|e| HttpApiError::bad_request(format!("restore failed: {e}")))?;
 
     Ok(Json(result))
+}
+
+fn list_dir_children_preview(dir: &Path, limit: usize) -> Vec<String> {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut names: Vec<String> = entries
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().to_string();
+            if name.starts_with('.') {
+                return None;
+            }
+            let is_dir = e.file_type().map(|t| t.is_dir()).unwrap_or(false);
+            Some(if is_dir { format!("{name}/") } else { name })
+        })
+        .collect();
+    names.sort_by_key(|n| n.to_lowercase());
+    names.truncate(limit);
+    names
+}
+
+/// Inspects a game or Non-Steam shortcut directory (plus common subdirs like `Game/`, `bin/`, `Content/Paks/`)
+/// for existing mod loaders, DLL injectors, ModEngine2 configs, and mod folders.
+pub fn scan_detected_mods(base_dir: &Path) -> Vec<DetectedModItem> {
+    if !base_dir.is_dir() {
+        return Vec::new();
+    }
+
+    let subdirs_to_check = [
+        "",
+        "Game",
+        "bin",
+        "x64",
+        "Content/Paks",
+        "Binaries/Win64",
+        "ModEngine2",
+    ];
+
+    let loader_files: &[(&str, &str)] = &[
+        ("modengine2_launcher.exe", "ModEngine2 Launcher"),
+        ("config_eldenring.toml", "ModEngine2 Config (Elden Ring)"),
+        ("ersc_launcher.exe", "Seamless Co-op Launcher"),
+        ("dinput8.dll", "DLL Injector (dinput8.dll)"),
+        ("version.dll", "DLL Injector (version.dll)"),
+        ("winhttp.dll", "DLL Injector (winhttp.dll)"),
+        ("dxgi.dll", "ReShade / DXGI Hook"),
+        ("xinput1_3.dll", "DLL Injector (xinput1_3.dll)"),
+        ("scripthookv.dll", "ScriptHookV"),
+        ("launchmod_eldenring.bat", "ModEngine2 Launch Script"),
+    ];
+
+    let mod_folders: &[(&str, &str)] = &[
+        ("mod", "ModEngine2 / Mod Folder"),
+        ("mods", "Mods Folder"),
+        ("~mods", "Unreal ~mods Folder"),
+        ("seamlesscoop", "Seamless Co-op"),
+        ("bepinex", "BepInEx Framework"),
+        ("melonloader", "MelonLoader Framework"),
+        ("reframework", "REFramework"),
+        ("modengine2", "ModEngine2 Folder"),
+        ("plugins", "Plugins Folder"),
+        ("localization", "Localization Folder"),
+    ];
+
+    let mut items = Vec::new();
+    let mut seen_paths = HashSet::new();
+
+    for sub in subdirs_to_check {
+        let dir = if sub.is_empty() {
+            base_dir.to_path_buf()
+        } else {
+            base_dir.join(sub)
+        };
+        let Ok(entries) = fs::read_dir(&dir) else {
+            continue;
+        };
+
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Some(fname) = path.file_name().and_then(|n| n.to_str()) else {
+                continue;
+            };
+            let lower = fname.to_ascii_lowercase();
+            let rel_path = if sub.is_empty() {
+                fname.to_string()
+            } else {
+                format!("{sub}/{fname}")
+            };
+
+            if path.is_file() {
+                if let Some((_, label)) = loader_files.iter().find(|(pat, _)| *pat == lower) {
+                    if seen_paths.insert(rel_path.clone()) {
+                        items.push(DetectedModItem {
+                            name: (*label).to_string(),
+                            kind: "loader".to_string(),
+                            rel_path,
+                            children: Vec::new(),
+                        });
+                    }
+                } else if lower.starts_with("config_")
+                    && lower.ends_with(".toml")
+                    && seen_paths.insert(rel_path.clone())
+                {
+                    items.push(DetectedModItem {
+                        name: format!("ModEngine2 Config ({fname})"),
+                        kind: "loader".to_string(),
+                        rel_path,
+                        children: Vec::new(),
+                    });
+                }
+            } else if path.is_dir() {
+                if let Some((_, label)) = mod_folders.iter().find(|(pat, _)| *pat == lower) {
+                    if seen_paths.insert(rel_path.clone()) {
+                        let children = list_dir_children_preview(&path, 30);
+                        items.push(DetectedModItem {
+                            name: (*label).to_string(),
+                            kind: "mod_folder".to_string(),
+                            rel_path,
+                            children,
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    items.sort_by(|a, b| {
+        a.kind
+            .cmp(&b.kind)
+            .then_with(|| a.rel_path.cmp(&b.rel_path))
+    });
+    items
+}
+
+pub async fn detect_installed_mods(
+    headers: HeaderMap,
+    State(state): State<AppState>,
+    AxumPath(app_id): AxumPath<String>,
+) -> Result<Json<DetectedModsResponse>, HttpApiError> {
+    require_bearer(&headers, &state).await?;
+
+    if !is_valid_app_id(&app_id) {
+        return Err(HttpApiError::bad_request(
+            "app_id must be a numeric Steam AppID",
+        ));
+    }
+
+    let app_id_lookup = app_id.clone();
+    let (scanned_dir, items) = tokio::task::spawn_blocking(move || {
+        let resp = scan_steam_games(&steam_root_dir());
+        let game = resp.games.into_iter().find(|g| g.app_id == app_id_lookup)?;
+        let dir = PathBuf::from(&game.install_dir);
+        let detected = scan_detected_mods(&dir);
+        Some((game.install_dir, detected))
+    })
+    .await
+    .map_err(|e| HttpApiError::internal(format!("mod detection failed: {e}")))?
+    .ok_or_else(|| HttpApiError::bad_request(format!("Game AppID {app_id} not found")))?;
+
+    Ok(Json(DetectedModsResponse {
+        app_id,
+        scanned_dir,
+        items,
+    }))
 }
 
 #[cfg(test)]

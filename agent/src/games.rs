@@ -1,5 +1,8 @@
 use crate::http_auth::{require_bearer, HttpApiError};
-use crate::shortcuts::{backups_dir, find_steam_userdata_dirs, steam_root_dir};
+use crate::shortcuts::{
+    backups_dir, find_steam_userdata_dirs, list_non_steam_shortcuts, steam_root_dir,
+    update_shortcut_launch_options_for_all_users,
+};
 use crate::steam_vdf::{
     get_launch_options, parse_text_vdf, update_localconfig_launch_options, TextVdfNode,
 };
@@ -35,6 +38,8 @@ pub struct SteamGame {
     pub launch_options: String,
     pub is_sd_card: bool,
     pub is_tool: bool,
+    pub is_non_steam: bool,
+    pub exe_path: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -247,8 +252,39 @@ pub fn scan_steam_games(steam_root: &Path) -> GamesListResponse {
                 launch_options,
                 is_sd_card: lib.is_sd_card,
                 is_tool,
+                is_non_steam: false,
+                exe_path: None,
             });
         }
+    }
+
+    // Also include Non-Steam shortcuts from `userdata/*/config/shortcuts.vdf`
+    for sc in list_non_steam_shortcuts(steam_root) {
+        if !seen_app_ids.insert(sc.app_id.clone()) {
+            continue;
+        }
+        let install_path = PathBuf::from(&sc.start_dir);
+        let compatdata_dir = steam_root.join("steamapps/compatdata").join(&sc.app_id);
+        let compatdata_pfx_dir = compatdata_dir.join("pfx");
+        let has_compatdata = compatdata_pfx_dir.is_dir();
+        let is_sd_card = is_sd_card_path(&install_path) || is_sd_card_path(Path::new(&sc.exe));
+
+        games.push(SteamGame {
+            app_id: sc.app_id,
+            name: sc.app_name,
+            library_path: steam_root.display().to_string(),
+            install_dir: sc.start_dir,
+            compatdata_dir: compatdata_dir.display().to_string(),
+            compatdata_pfx_dir: compatdata_pfx_dir.display().to_string(),
+            has_compatdata,
+            size_on_disk: 0,
+            last_updated: 0,
+            launch_options: sc.launch_options,
+            is_sd_card,
+            is_tool: false,
+            is_non_steam: true,
+            exe_path: Some(sc.exe),
+        });
     }
 
     games.sort_by_key(|a| a.name.to_lowercase());
@@ -292,6 +328,22 @@ pub async fn set_launch_options(
     let (users_updated, backup_paths) = tokio::task::spawn_blocking(move || {
         let steam_root = steam_root_dir();
         let backup_root = backups_dir();
+
+        // Check if this AppID belongs to a Non-Steam shortcut in shortcuts.vdf
+        let is_shortcut = list_non_steam_shortcuts(&steam_root)
+            .iter()
+            .any(|s| s.app_id == app_id_clone);
+
+        if is_shortcut {
+            let res = update_shortcut_launch_options_for_all_users(
+                &steam_root,
+                &backup_root,
+                &app_id_clone,
+                &launch_clone,
+            )?;
+            return Ok::<_, anyhow::Error>((res.users_updated, res.backup_paths));
+        }
+
         let users = find_steam_userdata_dirs(&steam_root);
         let mut updated = 0usize;
         let mut backups = Vec::new();
@@ -327,6 +379,27 @@ pub async fn set_launch_options(
 /// supporting both classic flat filenames (`<appid>_header.jpg`) and modern nested/hashed layouts
 /// (`<appid>/header.jpg`, `<appid>/<hash>/header.jpg`).
 pub fn find_cached_artwork_path(steam_root: &Path, app_id: &str) -> Option<PathBuf> {
+    // 0. Check Steam user custom grid artwork first (especially useful for Non-Steam shortcuts)
+    let grid_candidates = [
+        format!("{app_id}.jpg"),
+        format!("{app_id}.png"),
+        format!("{app_id}_hero.jpg"),
+        format!("{app_id}_hero.png"),
+        format!("{app_id}p.jpg"),
+        format!("{app_id}p.png"),
+    ];
+    for (_, user_dir) in find_steam_userdata_dirs(steam_root) {
+        let grid_dir = user_dir.join("config/grid");
+        if grid_dir.is_dir() {
+            for name in &grid_candidates {
+                let p = grid_dir.join(name);
+                if p.is_file() {
+                    return Some(p);
+                }
+            }
+        }
+    }
+
     let cache_root = steam_root.join("appcache/librarycache");
     if !cache_root.is_dir() {
         return None;

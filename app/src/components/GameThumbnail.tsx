@@ -7,6 +7,7 @@ interface GameThumbnailProps {
   appId: string;
   name: string;
   isTool?: boolean;
+  isNonSteam?: boolean;
   size?: "sm" | "md";
 }
 
@@ -69,6 +70,7 @@ export function GameThumbnail({
   appId,
   name,
   isTool = false,
+  isNonSteam = false,
   size = "sm",
 }: GameThumbnailProps) {
   const cacheKey = `${host}:${appId}`;
@@ -98,6 +100,9 @@ export function GameThumbnail({
       if (localUrl) {
         setSrc(localUrl);
         setCdnIndex(-1);
+      } else if (isNonSteam) {
+        setSrc(null);
+        setFailedAll(true);
       } else {
         const urls = steamCdnUrls(appId, size);
         setCdnIndex(0);
@@ -109,7 +114,7 @@ export function GameThumbnail({
     return () => {
       cancelled = true;
     };
-  }, [host, appId, isTool, size]);
+  }, [host, appId, isTool, isNonSteam, size]);
 
   const dimensions =
     size === "md" ? "h-14 w-[120px] rounded-md" : "h-10 w-[72px] rounded-md";

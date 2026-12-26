@@ -24,6 +24,15 @@ pub struct ShortcutsUpdateResult {
     pub backup_paths: Vec<String>,
 }
 
+#[derive(Debug, Clone)]
+pub struct NonSteamShortcut {
+    pub app_id: String,
+    pub app_name: String,
+    pub exe: String,
+    pub start_dir: String,
+    pub launch_options: String,
+}
+
 pub fn steam_root_dir() -> PathBuf {
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
@@ -107,6 +116,182 @@ pub fn list_registered_shortcut_appids(steam_root: &Path) -> std::collections::H
         }
     }
     ids
+}
+
+/// Lists all Non-Steam shortcuts registered in any Steam user's `shortcuts.vdf`.
+pub fn list_non_steam_shortcuts(steam_root: &Path) -> Vec<NonSteamShortcut> {
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+
+    for (_, user_dir) in find_steam_userdata_dirs(steam_root) {
+        let vdf_path = user_dir.join("config/shortcuts.vdf");
+        let Ok(bytes) = fs::read(&vdf_path) else {
+            continue;
+        };
+        let Ok(root) = parse_binary_vdf(&bytes) else {
+            continue;
+        };
+
+        for entry in shortcut_entries(&root) {
+            let exe_raw = get_str_field_ci(entry, "Exe").unwrap_or("");
+            let app_name = get_str_field_ci(entry, "AppName")
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            if app_name.is_empty() && exe_raw.is_empty() {
+                continue;
+            }
+
+            let stored_id = entry.iter().find_map(|(k, v)| {
+                if k.eq_ignore_ascii_case("appid") {
+                    if let VdfValue::Int(id) = v {
+                        return Some(*id);
+                    }
+                }
+                None
+            });
+            let app_id = stored_id
+                .unwrap_or_else(|| compute_shortcut_appid(exe_raw, &app_name))
+                .to_string();
+
+            if !seen.insert(app_id.clone()) {
+                continue;
+            }
+
+            let exe = exe_raw.trim().trim_matches('"').to_string();
+            let raw_start = get_str_field_ci(entry, "StartDir")
+                .unwrap_or("")
+                .trim()
+                .trim_matches('"')
+                .to_string();
+            let start_dir = if !raw_start.is_empty() {
+                raw_start
+            } else {
+                Path::new(&exe)
+                    .parent()
+                    .map(|p| p.display().to_string())
+                    .unwrap_or_default()
+            };
+            let launch_options = get_str_field_ci(entry, "LaunchOptions")
+                .unwrap_or("")
+                .to_string();
+
+            out.push(NonSteamShortcut {
+                app_id,
+                app_name: if app_name.is_empty() {
+                    Path::new(&exe)
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or("Non-Steam App")
+                        .to_string()
+                } else {
+                    app_name
+                },
+                exe,
+                start_dir,
+                launch_options,
+            });
+        }
+    }
+
+    out
+}
+
+/// Updates `LaunchOptions` for a Non-Steam shortcut matching `app_id` across Steam users' `shortcuts.vdf`.
+pub fn update_shortcut_launch_options_for_all_users(
+    steam_root: &Path,
+    backup_root: &Path,
+    app_id: &str,
+    launch_options: &str,
+) -> Result<ShortcutsUpdateResult> {
+    let target_id: u32 = app_id
+        .parse()
+        .map_err(|_| anyhow!("invalid Non-Steam AppID '{app_id}'"))?;
+    let users = find_steam_userdata_dirs(steam_root);
+    let mut backup_paths = Vec::new();
+    let mut users_updated = 0usize;
+
+    for (steam_id, user_dir) in users {
+        let vdf_path = user_dir.join("config/shortcuts.vdf");
+        if !vdf_path.is_file() {
+            continue;
+        }
+        let existing = fs::read(&vdf_path)
+            .with_context(|| format!("failed to read {}", vdf_path.display()))?;
+        if existing.is_empty() {
+            continue;
+        }
+        let mut root = parse_binary_vdf(&existing)
+            .with_context(|| format!("failed to parse {}", vdf_path.display()))?;
+
+        let mut modified = false;
+        if let VdfValue::Map(root_entries) = &mut root {
+            if let Some((_, VdfValue::Map(shortcuts))) = root_entries
+                .iter_mut()
+                .find(|(k, _)| k.eq_ignore_ascii_case("shortcuts"))
+            {
+                for (_, val) in shortcuts.iter_mut() {
+                    if let VdfValue::Map(fields) = val {
+                        let stored = fields.iter().find_map(|(k, v)| {
+                            if k.eq_ignore_ascii_case("appid") {
+                                if let VdfValue::Int(id) = v {
+                                    return Some(*id);
+                                }
+                            }
+                            None
+                        });
+                        let computed = match (
+                            get_str_field_ci(fields, "Exe"),
+                            get_str_field_ci(fields, "AppName"),
+                        ) {
+                            (Some(e), Some(n)) => Some(compute_shortcut_appid(e, n)),
+                            _ => None,
+                        };
+                        if stored == Some(target_id) || computed == Some(target_id) {
+                            set_field_ci(
+                                fields,
+                                "LaunchOptions",
+                                VdfValue::Str(launch_options.trim().to_string()),
+                            );
+                            modified = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        if modified {
+            fs::create_dir_all(backup_root).with_context(|| {
+                format!("failed to create backup dir {}", backup_root.display())
+            })?;
+            let ts = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            let backup_path = backup_root.join(format!("shortcuts-{steam_id}-{ts}.vdf"));
+            fs::copy(&vdf_path, &backup_path).with_context(|| {
+                format!(
+                    "failed to backup {} to {}",
+                    vdf_path.display(),
+                    backup_path.display()
+                )
+            })?;
+            backup_paths.push(backup_path.display().to_string());
+
+            let encoded = serialize_binary_vdf(&root);
+            let tmp_path = vdf_path.with_extension("vdf.tmp");
+            fs::write(&tmp_path, encoded)
+                .with_context(|| format!("failed to write {}", tmp_path.display()))?;
+            fs::rename(&tmp_path, &vdf_path)
+                .with_context(|| format!("failed to replace {}", vdf_path.display()))?;
+            users_updated += 1;
+        }
+    }
+
+    Ok(ShortcutsUpdateResult {
+        users_updated,
+        backup_paths,
+    })
 }
 
 /// Upserts a Non-Steam shortcut into every Steam user's `shortcuts.vdf`, creating a timestamped backup first.

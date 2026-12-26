@@ -354,6 +354,8 @@ export interface SteamGame {
   launch_options: string;
   is_sd_card: boolean;
   is_tool: boolean;
+  is_non_steam: boolean;
+  exe_path: string | null;
 }
 
 export interface GamesListResponse {
@@ -423,6 +425,19 @@ export interface ModRestoreResponse {
   backup_id: string;
   files_restored: number;
   files_removed: number;
+}
+
+export interface DetectedModItem {
+  name: string;
+  kind: "loader" | "mod_folder" | string;
+  rel_path: string;
+  children: string[];
+}
+
+export interface DetectedModsResponse {
+  app_id: string;
+  scanned_dir: string;
+  items: DetectedModItem[];
 }
 
 export interface DeployModOptions {
@@ -511,6 +526,16 @@ export function listGameModBackups(
   return apiRequest<ModBackupsListResponse>(
     host,
     `/api/games/${encodeURIComponent(appId)}/backups`,
+  );
+}
+
+export function detectInstalledMods(
+  host: string,
+  appId: string,
+): Promise<DetectedModsResponse> {
+  return apiRequest<DetectedModsResponse>(
+    host,
+    `/api/games/${encodeURIComponent(appId)}/mods/detected`,
   );
 }
 
