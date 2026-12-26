@@ -105,3 +105,31 @@ pre,
   box-shadow: 0 0 0 4px
     color-mix(in srgb, var(--accent-primary) 18%, transparent);
 }
+
+/* Subtle dark scrollbars for split-pane desktop views */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-default) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--border-default);
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(
+    in srgb,
+    var(--accent-primary) 55%,
+    var(--border-default)
+  );
+}

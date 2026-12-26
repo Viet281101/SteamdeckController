@@ -23,6 +23,7 @@ import {
 interface AppImagePanelProps {
   host: string;
   connected: boolean;
+  active?: boolean;
 }
 
 function formatBytes(bytes: number): string {
@@ -38,7 +39,11 @@ function defaultAppName(filename: string): string {
   return filename.replace(/\.appimage$/i, "");
 }
 
-export function AppImagePanel({ host, connected }: AppImagePanelProps) {
+export function AppImagePanel({
+  host,
+  connected,
+  active = true,
+}: AppImagePanelProps) {
   const [apps, setApps] = useState<AppImageEntry[]>([]);
   const [appsDir, setAppsDir] = useState<string>("/home/deck/Applications");
   const [loading, setLoading] = useState(false);
@@ -78,7 +83,7 @@ export function AppImagePanel({ host, connected }: AppImagePanelProps) {
   }, [connected, refresh]);
 
   useEffect(() => {
-    if (!connected) return;
+    if (!connected || !active) return;
     let unlisten: (() => void) | null = null;
     let cancelled = false;
 
@@ -135,7 +140,7 @@ export function AppImagePanel({ host, connected }: AppImagePanelProps) {
       cancelled = true;
       if (unlisten) unlisten();
     };
-  }, [connected]);
+  }, [connected, active]);
 
   const handleSelectFile = (files: FileList | null) => {
     if (!files || files.length === 0) return;

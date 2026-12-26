@@ -1,12 +1,17 @@
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
+  Battery,
+  BatteryCharging,
+  Cpu,
   Gamepad2,
   HardDrive,
   Package,
   Plug,
   Radar,
+  Shield,
   Terminal,
+  Thermometer,
   Wifi,
   Wrench,
 } from "lucide-react";
@@ -15,10 +20,15 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { RemoteInputView } from "@/components/RemoteInputView";
-import { AppsVpnView } from "@/components/AppsVpnView";
+import { AppsView } from "@/components/AppsView";
+import { VpnView } from "@/components/VpnView";
+import { GamesModsView } from "@/components/GamesModsView";
+import { MaintenanceView } from "@/components/MaintenanceView";
+import { TerminalView } from "@/components/TerminalView";
 import { useDeckSocket } from "@/hooks/useDeckSocket";
+import { getSystemTelemetry, type TelemetryResponse } from "@/lib/api";
 
-type NavTab = "remote" | "apps" | "games" | "maintenance" | "terminal";
+type NavTab = "remote" | "apps" | "vpn" | "games" | "maintenance" | "terminal";
 
 interface DiscoveredDeck {
   name: string;
@@ -28,7 +38,8 @@ interface DiscoveredDeck {
 
 const NAV_ITEMS: { id: NavTab; label: string; icon: React.ElementType }[] = [
   { id: "remote", label: "Remote", icon: Gamepad2 },
-  { id: "apps", label: "Apps & VPN", icon: Package },
+  { id: "apps", label: "Apps", icon: Package },
+  { id: "vpn", label: "VPN", icon: Shield },
   { id: "games", label: "Games & Mods", icon: Wrench },
   { id: "maintenance", label: "Maintenance", icon: HardDrive },
   { id: "terminal", label: "Terminal", icon: Terminal },
@@ -36,10 +47,14 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: React.ElementType }[] = [
 
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>("remote");
+  const [visitedTabs, setVisitedTabs] = useState<Set<NavTab>>(
+    () => new Set<NavTab>(["remote"]),
+  );
   const [pinInput, setPinInput] = useState("");
   const [scanning, setScanning] = useState(false);
   const [discovered, setDiscovered] = useState<DiscoveredDeck[]>([]);
   const [scanNote, setScanNote] = useState<string | null>(null);
+  const [telemetry, setTelemetry] = useState<TelemetryResponse | null>(null);
   const deck = useDeckSocket();
 
   useEffect(() => {
@@ -49,6 +64,33 @@ export function App() {
       setScanNote(null);
     }
   }, [deck.status]);
+
+  useEffect(() => {
+    if (deck.status !== "connected") {
+      setTelemetry(null);
+      return;
+    }
+
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const data = await getSystemTelemetry(deck.host);
+        if (!cancelled) setTelemetry(data);
+      } catch {
+        // Non-fatal: keep last telemetry sample
+      }
+    };
+
+    void poll();
+    const timer = window.setInterval(() => {
+      void poll();
+    }, 5000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [deck.status, deck.host]);
 
   const handleScanDecks = async () => {
     setScanning(true);
@@ -163,7 +205,17 @@ export function App() {
               <button
                 key={id}
                 type="button"
-                onClick={() => setActiveTab(id)}
+                onClick={() => {
+                  startTransition(() => {
+                    setActiveTab(id);
+                    setVisitedTabs((prev) => {
+                      if (prev.has(id)) return prev;
+                      const next = new Set(prev);
+                      next.add(id);
+                      return next;
+                    });
+                  });
+                }}
                 className={`flex items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors cursor-pointer ${
                   active
                     ? "bg-[var(--bg-elevated)] text-[var(--accent-primary)] font-medium"
@@ -184,6 +236,70 @@ export function App() {
         <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b border-[var(--border-default)] bg-[var(--bg-surface)] px-4">
           <div className="flex items-center gap-2 min-w-0">
             {statusBadge}
+            {telemetry && (
+              <div className="hidden items-center gap-1.5 xl:flex">
+                {telemetry.battery_percent !== null && (
+                  <Badge
+                    variant={
+                      telemetry.battery_percent <= 15 ? "error" : "default"
+                    }
+                    className="font-mono text-[11px]"
+                    title={telemetry.battery_status ?? "Battery"}
+                  >
+                    {telemetry.battery_status
+                      ?.toLowerCase()
+                      .includes("charging") &&
+                    !telemetry.battery_status
+                      ?.toLowerCase()
+                      .includes("discharging") ? (
+                      <BatteryCharging className="h-3 w-3 text-[var(--state-success)]" />
+                    ) : (
+                      <Battery className="h-3 w-3" />
+                    )}
+                    {telemetry.battery_percent}%
+                  </Badge>
+                )}
+                {(telemetry.cpu_temp_c !== null ||
+                  telemetry.gpu_temp_c !== null) && (
+                  <Badge
+                    variant={
+                      Math.max(
+                        telemetry.cpu_temp_c ?? 0,
+                        telemetry.gpu_temp_c ?? 0,
+                      ) >= 90
+                        ? "error"
+                        : Math.max(
+                              telemetry.cpu_temp_c ?? 0,
+                              telemetry.gpu_temp_c ?? 0,
+                            ) >= 80
+                          ? "warning"
+                          : "default"
+                    }
+                    className="font-mono text-[11px]"
+                    title="CPU / GPU Temperature"
+                  >
+                    <Thermometer className="h-3 w-3" />
+                    {telemetry.cpu_temp_c !== null
+                      ? `${Math.round(telemetry.cpu_temp_c)}°C`
+                      : "--"}
+                    {telemetry.gpu_temp_c !== null
+                      ? ` / ${Math.round(telemetry.gpu_temp_c)}°C`
+                      : ""}
+                  </Badge>
+                )}
+                {telemetry.ram_total_mb > 0 && (
+                  <Badge
+                    variant="default"
+                    className="font-mono text-[11px]"
+                    title="RAM Usage"
+                  >
+                    <Cpu className="h-3 w-3" />
+                    {(telemetry.ram_used_mb / 1024).toFixed(1)}/
+                    {(telemetry.ram_total_mb / 1024).toFixed(0)}G
+                  </Badge>
+                )}
+              </div>
+            )}
             {deck.error && (
               <span className="truncate text-xs text-[var(--state-error)]">
                 {deck.error}
@@ -290,32 +406,63 @@ export function App() {
             </Card>
           )}
 
-          {activeTab === "remote" && (
-            <RemoteInputView
-              connected={deck.status === "connected"}
-              send={deck.send}
-            />
+          {visitedTabs.has("remote") && (
+            <div className={activeTab === "remote" ? "block" : "hidden"}>
+              <RemoteInputView
+                connected={deck.status === "connected"}
+                send={deck.send}
+              />
+            </div>
           )}
 
-          {activeTab === "apps" && (
-            <AppsVpnView
-              host={deck.host}
-              connected={deck.status === "connected"}
-              lastTaskEvent={deck.lastTaskEvent}
-            />
+          {visitedTabs.has("apps") && (
+            <div className={activeTab === "apps" ? "block" : "hidden"}>
+              <AppsView
+                host={deck.host}
+                connected={deck.status === "connected"}
+                active={activeTab === "apps"}
+                lastTaskEvent={deck.lastTaskEvent}
+              />
+            </div>
           )}
 
-          {activeTab !== "remote" && activeTab !== "apps" && (
-            <Card>
-              <CardHeader>
-                <CardTitle>
-                  {NAV_ITEMS.find((i) => i.id === activeTab)?.label}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="text-sm text-[var(--text-muted)]">
-                Scheduled for Phase 2/3 implementation.
-              </CardContent>
-            </Card>
+          {visitedTabs.has("vpn") && (
+            <div className={activeTab === "vpn" ? "block" : "hidden"}>
+              <VpnView
+                host={deck.host}
+                connected={deck.status === "connected"}
+                active={activeTab === "vpn"}
+              />
+            </div>
+          )}
+
+          {visitedTabs.has("games") && (
+            <div className={activeTab === "games" ? "block" : "hidden"}>
+              <GamesModsView
+                host={deck.host}
+                connected={deck.status === "connected"}
+                active={activeTab === "games"}
+              />
+            </div>
+          )}
+
+          {visitedTabs.has("maintenance") && (
+            <div className={activeTab === "maintenance" ? "block" : "hidden"}>
+              <MaintenanceView
+                host={deck.host}
+                connected={deck.status === "connected"}
+              />
+            </div>
+          )}
+
+          {visitedTabs.has("terminal") && (
+            <div className={activeTab === "terminal" ? "block" : "hidden"}>
+              <TerminalView
+                host={deck.host}
+                connected={deck.status === "connected"}
+                active={activeTab === "terminal"}
+              />
+            </div>
           )}
         </main>
       </div>

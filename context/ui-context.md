@@ -42,7 +42,7 @@ Define all color tokens as CSS custom properties. Components must reference toke
 
 ## Layout Patterns
 
-- **App Shell:** Compact desktop window with a fixed left navigation sidebar (Remote, Apps & VPN, Games & Mods, Maintenance, Terminal) and a top status bar.
+- **App Shell:** Compact desktop window with a fixed left navigation sidebar (Remote, Apps, VPN, Games & Mods, Maintenance, Terminal) and a top status bar.
 - **Top Status Bar:** Shows active Deck connection badge, latency/IP, battery %, temperature, and quick VPN toggle.
 - **Drop Zones:** Clear dashed-border drag-and-drop surfaces for AppImages, mods, and localization patches.
 - **Modals & Confirmations:** Centered overlay with backdrop blur for destructive actions (e.g., deleting orphaned `compatdata`).

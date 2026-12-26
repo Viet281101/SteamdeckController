@@ -16,8 +16,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { AppImagePanel } from "@/components/AppImagePanel";
-import { FlatpakPanel } from "@/components/FlatpakPanel";
 import {
   connectVpnGate,
   connectVpnProfile,
@@ -31,19 +29,14 @@ import {
   VpnProfile,
   VpnStatusResponse,
 } from "@/lib/api";
-import { TaskProgressMessage } from "@/lib/protocol";
 
-interface AppsVpnViewProps {
+interface VpnViewProps {
   host: string;
   connected: boolean;
-  lastTaskEvent: TaskProgressMessage | null;
+  active?: boolean;
 }
 
-export function AppsVpnView({
-  host,
-  connected,
-  lastTaskEvent,
-}: AppsVpnViewProps) {
+export function VpnView({ host, connected, active = true }: VpnViewProps) {
   const [vpnStatus, setVpnStatus] = useState<VpnStatusResponse | null>(null);
   const [profiles, setProfiles] = useState<VpnProfile[]>([]);
   const [activeVpn, setActiveVpn] = useState<string | null>(null);
@@ -110,7 +103,7 @@ export function AppsVpnView({
   }, [connected, refreshProfiles, refreshVpnGate]);
 
   useEffect(() => {
-    if (!connected) return;
+    if (!connected || !active) return;
     let unlisten: (() => void) | null = null;
     let cancelled = false;
 
@@ -173,7 +166,7 @@ export function AppsVpnView({
       cancelled = true;
       if (unlisten) unlisten();
     };
-  }, [connected, host]);
+  }, [connected, active, host]);
 
   const handleRefreshAll = () => {
     setNotice(null);
@@ -644,14 +637,6 @@ export function AppsVpnView({
           </div>
         </CardContent>
       </Card>
-
-      <FlatpakPanel
-        host={host}
-        connected={connected}
-        lastTaskEvent={lastTaskEvent}
-      />
-
-      <AppImagePanel host={host} connected={connected} />
     </div>
   );
 }
