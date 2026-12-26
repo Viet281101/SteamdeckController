@@ -106,6 +106,11 @@ export function TerminalView({ host, connected }: TerminalViewProps) {
     termRef.current = term;
     fitRef.current = fitAddon;
 
+    let disposed = false;
+    let lastCols = term.cols;
+    let lastRows = term.rows;
+    let resizeRaf: number | null = null;
+
     setPtyStatus("connecting");
     setError(null);
     setShellName(null);
@@ -114,7 +119,10 @@ export function TerminalView({ host, connected }: TerminalViewProps) {
     wsRef.current = ws;
 
     ws.onopen = () => {
+      if (disposed || wsRef.current !== ws) return;
       fitAddon.fit();
+      lastCols = term.cols;
+      lastRows = term.rows;
       ws.send(
         JSON.stringify({
           type: "auth",
@@ -126,10 +134,12 @@ export function TerminalView({ host, connected }: TerminalViewProps) {
     };
 
     ws.onmessage = (event) => {
+      if (disposed || wsRef.current !== ws) return;
       if (typeof event.data !== "string") return;
       try {
         const msg = JSON.parse(event.data) as TermServerPayload;
         if (msg.type === "ready") {
+          setError(null);
           setPtyStatus("ready");
           setShellName(msg.shell ?? null);
           term.focus();
@@ -150,47 +160,72 @@ export function TerminalView({ host, connected }: TerminalViewProps) {
     };
 
     ws.onerror = () => {
+      if (disposed || wsRef.current !== ws) return;
       setError("WebSocket connection error on /ws/terminal");
     };
 
     ws.onclose = () => {
+      if (disposed || wsRef.current !== ws) return;
       setPtyStatus((prev) => (prev === "exited" ? "exited" : "disconnected"));
     };
 
     const dataDisposable = term.onData((data) => {
-      if (ws.readyState === WebSocket.OPEN) {
+      if (!disposed && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({ type: "input", data }));
       }
     });
 
     const resizeObserver = new ResizeObserver(() => {
-      try {
-        fitAddon.fit();
-        if (ws.readyState === WebSocket.OPEN) {
-          ws.send(
-            JSON.stringify({
-              type: "resize",
-              cols: term.cols,
-              rows: term.rows,
-            }),
-          );
-        }
-      } catch {
-        // ignore resize errors during unmount
+      if (disposed) return;
+      if (resizeRaf !== null) {
+        window.cancelAnimationFrame(resizeRaf);
       }
+      resizeRaf = window.requestAnimationFrame(() => {
+        resizeRaf = null;
+        if (disposed) return;
+        try {
+          fitAddon.fit();
+          if (
+            ws.readyState === WebSocket.OPEN &&
+            (term.cols !== lastCols || term.rows !== lastRows)
+          ) {
+            lastCols = term.cols;
+            lastRows = term.rows;
+            ws.send(
+              JSON.stringify({
+                type: "resize",
+                cols: term.cols,
+                rows: term.rows,
+              }),
+            );
+          }
+        } catch {
+          // ignore resize errors during unmount
+        }
+      });
     });
     resizeObserver.observe(containerRef.current);
 
     return () => {
+      disposed = true;
+      if (resizeRaf !== null) {
+        window.cancelAnimationFrame(resizeRaf);
+      }
       resizeObserver.disconnect();
       dataDisposable.dispose();
+      ws.onopen = null;
+      ws.onmessage = null;
+      ws.onerror = null;
+      ws.onclose = null;
       if (
         ws.readyState === WebSocket.OPEN ||
         ws.readyState === WebSocket.CONNECTING
       ) {
         ws.close();
       }
-      wsRef.current = null;
+      if (wsRef.current === ws) {
+        wsRef.current = null;
+      }
       term.dispose();
       termRef.current = null;
       fitRef.current = null;
@@ -214,8 +249,8 @@ export function TerminalView({ host, connected }: TerminalViewProps) {
   }
 
   return (
-    <Card className="flex h-full min-h-[520px] flex-col">
-      <CardHeader className="pb-2">
+    <Card className="flex h-[calc(100vh-88px)] flex-col overflow-hidden">
+      <CardHeader className="shrink-0 pb-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <CardTitle className="flex items-center gap-2 text-sm">
@@ -283,17 +318,21 @@ export function TerminalView({ host, connected }: TerminalViewProps) {
         </div>
       </CardHeader>
 
-      <CardContent className="flex flex-1 flex-col gap-2">
+      <CardContent className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
         {error && (
-          <div className="rounded-md border border-[var(--state-error)]/40 bg-[var(--state-error)]/10 px-3 py-2 text-xs text-[var(--state-error)]">
+          <div className="shrink-0 rounded-md border border-[var(--state-error)]/40 bg-[var(--state-error)]/10 px-3 py-2 text-xs text-[var(--state-error)]">
             {error}
           </div>
         )}
         <div
-          ref={containerRef}
           onClick={() => termRef.current?.focus()}
-          className="min-h-[400px] flex-1 overflow-hidden rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] p-2"
-        />
+          className="relative min-h-0 flex-1 overflow-hidden rounded-md border border-[var(--border-default)] bg-[var(--bg-base)]"
+        >
+          <div
+            ref={containerRef}
+            className="absolute inset-2 overflow-hidden"
+          />
+        </div>
       </CardContent>
     </Card>
   );
