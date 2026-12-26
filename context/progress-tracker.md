@@ -4,11 +4,11 @@ Update this file after every meaningful implementation change.
 
 ## Current Phase
 
-- **Phase 2: Apps, VPN & File Transfer** (Complete — Ready for Phase 3)
+- **Phase 3: Games, Mods & Maintenance** (Complete — All Units 3.1–3.4 implemented)
 
 ## Current Goal
 
-- Phase 2 complete (Units 2.1, 2.2, 2.3). Next: Phase 3 (Games, Mods & Maintenance).
+- Phase 3 complete (Units 3.1, 3.2, 3.3, 3.4). Ready for end-to-end review and hardware testing on Steam Deck.
 
 ## Completed
 
@@ -26,15 +26,19 @@ Update this file after every meaningful implementation change.
 - Hardened **Phase 1** before continuing Phase 2: expanded browser keycode parsing (`KeyA–Z`, `Digit0–9`, `F1–F12`, modifiers, navigation/punctuation), added `release_all` on blur/disconnect (authenticated only), fixed `QAM` button release ordering, fixed WebSocket reconnect race condition in `useDeckSocket`, made `discover_decks` async with IPv4 preference + deduplication and wired mDNS **Scan** button into `App.tsx`, extracted `DeckButton` component, set `0600` permissions on `config.toml`, added unit tests (`make test`), and added `.gitignore`.
 - Implemented **Unit 2.2 (Flatpak Manager):** added WebSocket `task_progress` broadcast channel in [`protocol.rs`](agent/src/protocol.rs) & [`ws.rs`](agent/src/ws.rs), async `flatpak` manager in [`flatpak.rs`](agent/src/flatpak.rs) (`/api/flatpak/installed`, `/search`, `/install`, `/update`, `/uninstall` with live progress streaming, parallel `has_update` detection, and unit tests), Flatpak client in [`api.ts`](app/src/lib/api.ts), and [`FlatpakPanel.tsx`](app/src/components/FlatpakPanel.tsx) (1-click presets, Flathub search, installed list with `Up to date` / `Update` states, `Update All`, live task banner).
 - Implemented **Unit 2.3 (Streaming File Transfer & AppImage -> `shortcuts.vdf`):** added lossless binary VDF parser/writer with timestamped backups & atomic writes in [`shortcuts.rs`](agent/src/shortcuts.rs), streaming multipart upload/download + AppImage installer with path canonicalization/root checks in [`files.rs`](agent/src/files.rs), XHR upload-progress client in [`api.ts`](app/src/lib/api.ts), and [`AppImagePanel.tsx`](app/src/components/AppImagePanel.tsx) in [`AppsVpnView.tsx`](app/src/components/AppsVpnView.tsx).
+- Implemented **Unit 3.1 (Steam Library & Launch Options Editor):** added lossless Valve text VDF/ACF parser & atomic `localconfig.vdf` writer with timestamped backups in [`steam_vdf.rs`](agent/src/steam_vdf.rs), Steam library/manifest scanner and `/api/games` + `/api/games/{app_id}/launch-options` routes in [`games.rs`](agent/src/games.rs) & [`main.rs`](agent/src/main.rs), frontend client in [`api.ts`](app/src/lib/api.ts), and [`GamesModsView.tsx`](app/src/components/GamesModsView.tsx) wired into [`App.tsx`](app/src/App.tsx).
+- Implemented **Unit 3.2 (Safe Mod & Localization Deployment with Backups):** added streaming multipart staging, `.zip` extraction (Zip Slip / symlink / traversal guards + optional `strip_top_dir`), automatic pre-overwrite backups with `manifest.json`, and 1-click rollback restore in [`mods.rs`](agent/src/mods.rs) (`/api/games/{app_id}/mods/deploy`, `/backups`, `/backups/{backup_id}/restore`), XHR upload-progress client in [`api.ts`](app/src/lib/api.ts), and [`ModDeployPanel.tsx`](app/src/components/ModDeployPanel.tsx) with Tauri native drag-and-drop inside [`GamesModsView.tsx`](app/src/components/GamesModsView.tsx).
+- Implemented **Unit 3.3 (Storage Breakdown & Orphaned Data Cleaner):** added symlink-safe storage breakdown (`df -B1` + category sizing across SSD/microSD) and orphan scanner/cleaner protecting `AppID 0` and Non-Steam shortcuts (`shortcuts.vdf` / `>= 0x80000000`) in [`maintenance.rs`](agent/src/maintenance.rs) & [`shortcuts.rs`](agent/src/shortcuts.rs), API client in [`api.ts`](app/src/lib/api.ts), and [`MaintenanceView.tsx`](app/src/components/MaintenanceView.tsx) with backdrop-blur confirmation modal wired into [`App.tsx`](app/src/App.tsx).
+- Implemented **Unit 3.4 (System Telemetry & Embedded Mini PTY Terminal):** added Linux `/sys` & `/proc` telemetry collector (`/api/telemetry`) in [`telemetry.rs`](agent/src/telemetry.rs), authenticated `portable-pty` WebSocket shell (`/ws/terminal`) with resize & disconnect cleanup in [`terminal.rs`](agent/src/terminal.rs), live telemetry pills in the top status bar of [`App.tsx`](app/src/App.tsx), and `@xterm/xterm` interactive [`TerminalView.tsx`](app/src/components/TerminalView.tsx).
 
 ## In Progress
 
-- None.
+- None — Phase 3 PR ready for review and Steam Deck hardware testing on branch `feat/phase-3-games-maintenance`.
 
 ## Next Up
 
-1. **Phase 3 (Games, Mods & Maintenance):**
-   - Implement Steam library parser (`libraryfolders.vdf` / `appmanifest_*.acf`), safe mod/localization deployment with backups, orphaned `compatdata`/`shadercache` cleaner, telemetry bar, and mini PTY terminal.
+1. End-to-end hardware verification on Steam Deck (`make install-agent` + `make dev`) and Phase 3 PR merge.
+2. Polish & release packaging (demo screenshots/GIF, cross-platform builds).
 
 ## Open Questions
 
@@ -54,4 +58,4 @@ Update this file after every meaningful implementation change.
 
 ## Session Notes
 
-- Phase 1 (Remote Control MVP) and Phase 2 Unit 2.1 (OpenVPN / VPN Gate Switcher) are complete and verified with `make test && make check`. Ready for Unit 2.2 (Flatpak Manager & AppImage `shortcuts.vdf` installer).
+- Phase 3 (Units 3.1–3.4: Steam Library & Launch Options, Safe Mod/Patch Deployment & Rollback, Storage Breakdown & Orphan Cleaner, Live Telemetry & PTY Terminal) completed on `feat/phase-3-games-maintenance` and verified with `make format-check && make lint && make test && make check`.

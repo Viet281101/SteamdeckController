@@ -1,10 +1,17 @@
 mod config;
 mod files;
 mod flatpak;
+mod games;
 mod http_auth;
+mod maintenance;
 mod mdns;
+mod mod_config;
+mod mods;
 mod protocol;
 mod shortcuts;
+mod steam_vdf;
+mod telemetry;
+mod terminal;
 mod uinput;
 mod vpn;
 mod ws;
@@ -12,7 +19,7 @@ mod ws;
 use anyhow::Result;
 use axum::{
     extract::DefaultBodyLimit,
-    routing::{delete, get, post},
+    routing::{delete, get, post, put},
     Router,
 };
 use config::AgentConfig;
@@ -57,7 +64,9 @@ async fn main() -> Result<()> {
 
     let app = Router::new()
         .route("/ws", get(ws_handler))
+        .route("/ws/terminal", get(terminal::terminal_ws_handler))
         .route("/health", get(|| async { "ok" }))
+        .route("/api/telemetry", get(telemetry::get_telemetry))
         .route("/api/vpn/status", get(vpn::vpn_status))
         .route("/api/vpn/vpngate", get(vpn::list_vpngate_servers))
         .route("/api/vpn/vpngate/connect", post(vpn::connect_vpngate))
@@ -84,6 +93,46 @@ async fn main() -> Result<()> {
             post(files::install_appimage).layer(DefaultBodyLimit::disable()),
         )
         .route("/api/appimage/{filename}", delete(files::delete_appimage))
+        .route("/api/games", get(games::list_games))
+        .route("/api/games/{app_id}/artwork", get(games::get_game_artwork))
+        .route(
+            "/api/games/{app_id}/launch-options",
+            put(games::set_launch_options),
+        )
+        .route(
+            "/api/games/{app_id}/mods/deploy",
+            post(mods::deploy_mod).layer(DefaultBodyLimit::disable()),
+        )
+        .route(
+            "/api/games/{app_id}/mods/detected",
+            get(mods::detect_installed_mods),
+        )
+        .route(
+            "/api/games/{app_id}/mods/manage",
+            get(mod_config::get_mod_manage_overview),
+        )
+        .route(
+            "/api/games/{app_id}/mods/toggle",
+            post(mod_config::toggle_mod),
+        )
+        .route(
+            "/api/games/{app_id}/mods/config",
+            get(mod_config::read_mod_config).put(mod_config::save_mod_config),
+        )
+        .route("/api/games/{app_id}/backups", get(mods::list_mod_backups))
+        .route(
+            "/api/games/{app_id}/backups/{backup_id}/restore",
+            post(mods::restore_backup),
+        )
+        .route(
+            "/api/maintenance/storage",
+            get(maintenance::storage_overview),
+        )
+        .route("/api/maintenance/orphans", get(maintenance::scan_orphans))
+        .route(
+            "/api/maintenance/orphans/clean",
+            post(maintenance::clean_orphans),
+        )
         .layer(CorsLayer::permissive())
         .with_state(state);
 

@@ -332,3 +332,442 @@ export function installAppImage(
     xhr.send(form);
   });
 }
+
+// --- Steam Games & Launch Options (Phase 3) ---
+
+export interface SteamLibrary {
+  path: string;
+  label: string;
+  is_sd_card: boolean;
+}
+
+export interface SteamGame {
+  app_id: string;
+  name: string;
+  library_path: string;
+  install_dir: string;
+  compatdata_dir: string;
+  compatdata_pfx_dir: string;
+  has_compatdata: boolean;
+  size_on_disk: number;
+  last_updated: number;
+  launch_options: string;
+  is_sd_card: boolean;
+  is_tool: boolean;
+  is_non_steam: boolean;
+  exe_path: string | null;
+}
+
+export interface GamesListResponse {
+  games: SteamGame[];
+  libraries: SteamLibrary[];
+}
+
+export interface SetLaunchOptionsResponse {
+  app_id: string;
+  launch_options: string;
+  users_updated: number;
+  backup_paths: string[];
+}
+
+export function listSteamGames(host: string): Promise<GamesListResponse> {
+  return apiRequest<GamesListResponse>(host, "/api/games");
+}
+
+export function setGameLaunchOptions(
+  host: string,
+  appId: string,
+  launchOptions: string,
+): Promise<SetLaunchOptionsResponse> {
+  return apiRequest<SetLaunchOptionsResponse>(
+    host,
+    `/api/games/${encodeURIComponent(appId)}/launch-options`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ launch_options: launchOptions }),
+    },
+  );
+}
+
+// --- Safe Mod & Localization Deployment (Phase 3 Unit 3.2) ---
+
+export type ModTargetRoot = "game" | "compatdata_pfx";
+
+export interface ModDeployResponse {
+  app_id: string;
+  backup_id: string;
+  target_dir: string;
+  files_deployed: number;
+  files_overwritten: number;
+  files_added: number;
+  backup_path: string;
+}
+
+export interface ModBackupManifest {
+  backup_id: string;
+  app_id: string;
+  game_name: string;
+  source_filename: string;
+  target_root: ModTargetRoot;
+  target_dir: string;
+  created_at: number;
+  backed_up_files: string[];
+  added_files: string[];
+}
+
+export interface ModBackupsListResponse {
+  app_id: string;
+  backups: ModBackupManifest[];
+}
+
+export interface ModRestoreResponse {
+  app_id: string;
+  backup_id: string;
+  files_restored: number;
+  files_removed: number;
+}
+
+export interface DetectedModItem {
+  name: string;
+  kind: "loader" | "mod_folder" | string;
+  rel_path: string;
+  children: string[];
+}
+
+export interface DetectedModsResponse {
+  app_id: string;
+  scanned_dir: string;
+  items: DetectedModItem[];
+}
+
+export interface DeployModOptions {
+  target: ModTargetRoot;
+  subpath?: string;
+  extractZip?: boolean;
+  stripTopDir?: boolean;
+  onProgress?: (percent: number) => void;
+}
+
+export function deployGameMod(
+  host: string,
+  appId: string,
+  file: File,
+  options: DeployModOptions,
+): Promise<ModDeployResponse> {
+  const token = getSavedToken();
+  if (!token) {
+    return Promise.reject(
+      new Error("Pair or connect to the Steam Deck first."),
+    );
+  }
+
+  return new Promise((resolve, reject) => {
+    const form = new FormData();
+    form.append("target", options.target);
+    if (options.subpath?.trim()) {
+      form.append("subpath", options.subpath.trim());
+    }
+    form.append("extract_zip", (options.extractZip ?? true) ? "true" : "false");
+    form.append(
+      "strip_top_dir",
+      (options.stripTopDir ?? false) ? "true" : "false",
+    );
+    form.append("file", file, file.name);
+
+    const xhr = new XMLHttpRequest();
+    xhr.open(
+      "POST",
+      `http://${host}/api/games/${encodeURIComponent(appId)}/mods/deploy`,
+    );
+    xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+
+    xhr.upload.onprogress = (evt) => {
+      if (evt.lengthComputable && options.onProgress) {
+        options.onProgress(Math.round((evt.loaded / evt.total) * 100));
+      }
+    };
+
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          resolve(JSON.parse(xhr.responseText) as ModDeployResponse);
+        } catch {
+          reject(new Error("Invalid JSON response from deck-agent"));
+        }
+        return;
+      }
+
+      let msg = `HTTP ${xhr.status}`;
+      try {
+        const errBody = JSON.parse(xhr.responseText) as HttpErrorPayload;
+        if (errBody.message) {
+          msg = errBody.code
+            ? `${errBody.code}: ${errBody.message}`
+            : errBody.message;
+        }
+      } catch {
+        // ignore non-JSON body
+      }
+      reject(new Error(msg));
+    };
+
+    xhr.onerror = () => {
+      reject(new Error("Network error while deploying mod/patch"));
+    };
+
+    xhr.send(form);
+  });
+}
+
+export function listGameModBackups(
+  host: string,
+  appId: string,
+): Promise<ModBackupsListResponse> {
+  return apiRequest<ModBackupsListResponse>(
+    host,
+    `/api/games/${encodeURIComponent(appId)}/backups`,
+  );
+}
+
+export function detectInstalledMods(
+  host: string,
+  appId: string,
+): Promise<DetectedModsResponse> {
+  return apiRequest<DetectedModsResponse>(
+    host,
+    `/api/games/${encodeURIComponent(appId)}/mods/detected`,
+  );
+}
+
+export function restoreGameModBackup(
+  host: string,
+  appId: string,
+  backupId: string,
+): Promise<ModRestoreResponse> {
+  return apiRequest<ModRestoreResponse>(
+    host,
+    `/api/games/${encodeURIComponent(appId)}/backups/${encodeURIComponent(backupId)}/restore`,
+    {
+      method: "POST",
+    },
+  );
+}
+
+// --- Storage Breakdown & Orphaned Data Cleaner (Phase 3 Unit 3.3) ---
+
+export interface StorageVolume {
+  label: string;
+  mount_point: string;
+  is_sd_card: boolean;
+  total_bytes: number;
+  used_bytes: number;
+  available_bytes: number;
+}
+
+export interface StorageBreakdownItem {
+  category: string;
+  path: string;
+  bytes: number;
+  is_sd_card: boolean;
+}
+
+export interface StorageOverviewResponse {
+  volumes: StorageVolume[];
+  breakdown: StorageBreakdownItem[];
+}
+
+export type OrphanKind = "compatdata" | "shadercache";
+
+export interface OrphanEntry {
+  app_id: string;
+  kind: OrphanKind;
+  path: string;
+  size_bytes: number;
+  is_sd_card: boolean;
+}
+
+export interface OrphansScanResponse {
+  orphans: OrphanEntry[];
+  total_reclaimable_bytes: number;
+  installed_app_count: number;
+  protected_non_steam_count: number;
+}
+
+export interface CleanOrphansResponse {
+  deleted_count: number;
+  freed_bytes: number;
+  errors: string[];
+}
+
+export function getStorageOverview(
+  host: string,
+): Promise<StorageOverviewResponse> {
+  return apiRequest<StorageOverviewResponse>(host, "/api/maintenance/storage");
+}
+
+export function scanOrphanedData(host: string): Promise<OrphansScanResponse> {
+  return apiRequest<OrphansScanResponse>(host, "/api/maintenance/orphans");
+}
+
+export function cleanOrphanedData(
+  host: string,
+  paths: string[],
+): Promise<CleanOrphansResponse> {
+  return apiRequest<CleanOrphansResponse>(
+    host,
+    "/api/maintenance/orphans/clean",
+    {
+      method: "POST",
+      body: JSON.stringify({ paths }),
+    },
+  );
+}
+
+// --- System Telemetry (Phase 3 Unit 3.4) ---
+
+export interface TelemetryResponse {
+  battery_percent: number | null;
+  battery_status: string | null;
+  cpu_temp_c: number | null;
+  gpu_temp_c: number | null;
+  ram_used_mb: number;
+  ram_total_mb: number;
+  load_1m: number;
+  uptime_secs: number;
+}
+
+export function getSystemTelemetry(host: string): Promise<TelemetryResponse> {
+  return apiRequest<TelemetryResponse>(host, "/api/telemetry");
+}
+
+// --- Interactive Mod Manager & Config Editor (Phase 3) ---
+
+export interface ModEngineEntry {
+  index: number;
+  name: string;
+  path: string;
+  enabled: boolean;
+}
+
+export interface ModEngineConfigSummary {
+  rel_path: string;
+  mods: ModEngineEntry[];
+}
+
+export interface DllModEntry {
+  name: string;
+  rel_path: string;
+  enabled: boolean;
+}
+
+export interface QuickSetting {
+  line: number;
+  section: string;
+  key: string;
+  value: string;
+  kind: "bool" | "number" | "string" | string;
+}
+
+export interface ModConfigFileSummary {
+  name: string;
+  rel_path: string;
+  size_bytes: number;
+  settings_count: number;
+}
+
+export interface ModManageOverviewResponse {
+  app_id: string;
+  base_dir: string;
+  modengine_configs: ModEngineConfigSummary[];
+  dll_mods: DllModEntry[];
+  config_files: ModConfigFileSummary[];
+}
+
+export type ToggleModPayload =
+  | {
+      kind: "modengine_mod";
+      config_rel_path: string;
+      mod_index: number;
+      enabled: boolean;
+    }
+  | {
+      kind: "dll_file";
+      rel_path: string;
+      enabled: boolean;
+    };
+
+export interface ToggleModResponse {
+  ok: boolean;
+  new_rel_path: string | null;
+  backup_path: string | null;
+  message: string;
+}
+
+export interface ModConfigFileDetailResponse {
+  rel_path: string;
+  name: string;
+  content: string;
+  settings: QuickSetting[];
+}
+
+export interface SaveModConfigResponse {
+  rel_path: string;
+  backup_path: string;
+  content: string;
+  settings: QuickSetting[];
+}
+
+export function getModManageOverview(
+  host: string,
+  appId: string,
+): Promise<ModManageOverviewResponse> {
+  return apiRequest<ModManageOverviewResponse>(
+    host,
+    `/api/games/${encodeURIComponent(appId)}/mods/manage`,
+  );
+}
+
+export function toggleGameMod(
+  host: string,
+  appId: string,
+  payload: ToggleModPayload,
+): Promise<ToggleModResponse> {
+  return apiRequest<ToggleModResponse>(
+    host,
+    `/api/games/${encodeURIComponent(appId)}/mods/toggle`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function readGameModConfig(
+  host: string,
+  appId: string,
+  relPath: string,
+): Promise<ModConfigFileDetailResponse> {
+  return apiRequest<ModConfigFileDetailResponse>(
+    host,
+    `/api/games/${encodeURIComponent(appId)}/mods/config?rel_path=${encodeURIComponent(relPath)}`,
+  );
+}
+
+export function saveGameModConfig(
+  host: string,
+  appId: string,
+  payload: {
+    rel_path: string;
+    content?: string;
+    updates?: { line: number; value: string }[];
+  },
+): Promise<SaveModConfigResponse> {
+  return apiRequest<SaveModConfigResponse>(
+    host,
+    `/api/games/${encodeURIComponent(appId)}/mods/config`,
+    {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    },
+  );
+}

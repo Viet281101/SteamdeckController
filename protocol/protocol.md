@@ -77,3 +77,27 @@ All `/api/*` endpoints require `Authorization: Bearer <token>`.
 - `GET /api/appimage/list` -> `{"apps":[{"filename","path","size_bytes","executable","in_steam"}],"applications_dir":"..."}`
 - `POST /api/appimage/install` (multipart: `file`, optional `app_name`, `launch_options`, `add_to_steam`) -> streams `.AppImage` to `/home/deck/Applications/`, applies `chmod 0755`, backs up `shortcuts.vdf`, and registers Non-Steam shortcut.
 - `DELETE /api/appimage/{filename}` -> removes `.AppImage` from `/home/deck/Applications/`.
+
+### Steam Games & Launch Options (Phase 3 — `/api/games`)
+
+- `GET /api/games` -> parses Steam `libraryfolders.vdf`, `steamapps/appmanifest_*.acf`, `userdata/<id>/config/localconfig.vdf`, and Non-Steam shortcuts from `userdata/<id>/config/shortcuts.vdf`; returns `{"games":[{"app_id","name","library_path","install_dir","compatdata_dir","compatdata_pfx_dir","has_compatdata","size_on_disk","last_updated","launch_options","is_sd_card","is_tool","is_non_steam","exe_path"}],"libraries":[{"path","label","is_sd_card"}]}`.
+- `GET /api/games/{app_id}/artwork` -> serves cached Steam artwork (`image/jpeg` or `image/png`) from `userdata/<id>/config/grid/` (Non-Steam custom art) or `~/.local/share/Steam/appcache/librarycache/`; returns `404` if not cached locally.
+- `PUT /api/games/{app_id}/launch-options` (`{"launch_options":"..."}`) -> backs up and atomically updates `LaunchOptions` in `shortcuts.vdf` (for Non-Steam shortcuts) or `localconfig.vdf` (for Steam games); returns `{"app_id","launch_options","users_updated","backup_paths"}`.
+- `GET /api/games/{app_id}/mods/detected` -> scans the game/shortcut directory (and common subdirs like `Game/`, `bin/`, `Content/Paks/`) for ModEngine2, Seamless Co-op, DLL injectors (`dinput8.dll`, etc.), BepInEx, and mod folders (`mod/`, `mods/`, `~mods/`, etc.) along with a preview of their contents.
+- `GET /api/games/{app_id}/mods/manage` -> discovers ModEngine2 `config_*.toml` mod entries, toggleable `.dll`/`.dll.disabled` mods, and editable `.ini`/`.toml`/`.cfg`/`.json` mod config files.
+- `POST /api/games/{app_id}/mods/toggle` -> toggles a ModEngine2 mod entry (`enabled = true/false`, backed up first) or renames a `.dll` mod (`.dll` ↔ `.dll.disabled`).
+- `GET /api/games/{app_id}/mods/config?rel_path=...` & `PUT /api/games/{app_id}/mods/config` -> reads and atomically saves mod config files (either line-targeted quick setting updates or raw text) with timestamped backups under `~/.local/share/deck-agent/backups/mod-configs/`.
+- `POST /api/games/{app_id}/mods/deploy` (multipart: `file`, optional `target`=`game|compatdata_pfx`, `subpath`, `extract_zip`, `strip_top_dir`) -> streams upload to staging file, validates paths against Zip Slip / symlinks / traversal, backs up overwritten files to `~/.local/share/deck-agent/backups/mods/{app_id}/{backup_id}/` with `manifest.json`, and deploys files; returns `{"app_id","backup_id","target_dir","files_deployed","files_overwritten","files_added","backup_path"}`.
+- `GET /api/games/{app_id}/backups` -> lists recorded mod/patch deployment backups for `app_id` (newest first).
+- `POST /api/games/{app_id}/backups/{backup_id}/restore` -> restores backed-up original files and removes files added by that deployment; returns `{"app_id","backup_id","files_restored","files_removed"}`.
+
+### Maintenance & Storage (Phase 3 — `/api/maintenance`)
+
+- `GET /api/maintenance/storage` -> returns Internal SSD & mounted microSD volumes (`df -B1`) plus category breakdown (`Steam Games`, `Proton compatdata`, `Shader Cache`, `Applications`, `Deck Agent Backups`): `{"volumes":[{"label","mount_point","is_sd_card","total_bytes","used_bytes","available_bytes"}],"breakdown":[{"category","path","bytes","is_sd_card"}]}`.
+- `GET /api/maintenance/orphans` -> scans `compatdata` and `shadercache` across all Steam libraries for uninstalled AppIDs while protecting `0` and Non-Steam shortcut AppIDs (`>= 0x80000000` or in `shortcuts.vdf`): `{"orphans":[{"app_id","kind","path","size_bytes","is_sd_card"}],"total_reclaimable_bytes":0,"installed_app_count":0,"protected_non_steam_count":0}`.
+- `POST /api/maintenance/orphans/clean` (`{"paths":["..."]}`) -> re-verifies each canonical path against the live orphan scan (refusing symlinks, installed games, or arbitrary paths) and removes verified orphans: `{"deleted_count":0,"freed_bytes":0,"errors":[]}`.
+
+### System Telemetry & Embedded PTY Terminal (Phase 3 — `/api/telemetry`, `/ws/terminal`)
+
+- `GET /api/telemetry` -> reads Linux `/sys/class/power_supply/BAT*`, `/sys/class/hwmon/*`, `/proc/meminfo`, `/proc/loadavg`, `/proc/uptime`; returns `{"battery_percent":85,"battery_status":"Discharging","cpu_temp_c":58.5,"gpu_temp_c":55.0,"ram_used_mb":5120,"ram_total_mb":16000,"load_1m":0.85,"uptime_secs":3600}`.
+- `GET /ws/terminal` (WebSocket PTY) -> first frame must be `{"type":"auth","token":"...","cols":100,"rows":28}`; spawns `$SHELL` inside a real Linux PTY (`portable-pty`) and streams `{"type":"ready","shell":"/bin/bash"}`, `{"type":"output","data":"..."}`, and `{"type":"exit","code":0}`. Client sends `{"type":"input","data":"..."}` and `{"type":"resize","cols":120,"rows":32}`. Child shell is killed on disconnect.
