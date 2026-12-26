@@ -3,6 +3,7 @@ mod files;
 mod flatpak;
 mod games;
 mod http_auth;
+mod maintenance;
 mod mdns;
 mod mods;
 mod protocol;
@@ -100,6 +101,15 @@ async fn main() -> Result<()> {
         .route(
             "/api/games/{app_id}/backups/{backup_id}/restore",
             post(mods::restore_backup),
+        )
+        .route(
+            "/api/maintenance/storage",
+            get(maintenance::storage_overview),
+        )
+        .route("/api/maintenance/orphans", get(maintenance::scan_orphans))
+        .route(
+            "/api/maintenance/orphans/clean",
+            post(maintenance::clean_orphans),
         )
         .layer(CorsLayer::permissive())
         .with_state(state);

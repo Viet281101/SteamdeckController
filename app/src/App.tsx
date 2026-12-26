@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { RemoteInputView } from "@/components/RemoteInputView";
 import { AppsVpnView } from "@/components/AppsVpnView";
 import { GamesModsView } from "@/components/GamesModsView";
+import { MaintenanceView } from "@/components/MaintenanceView";
 import { useDeckSocket } from "@/hooks/useDeckSocket";
 
 type NavTab = "remote" | "apps" | "games" | "maintenance" | "terminal";
@@ -313,20 +314,23 @@ export function App() {
             />
           )}
 
-          {activeTab !== "remote" &&
-            activeTab !== "apps" &&
-            activeTab !== "games" && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>
-                    {NAV_ITEMS.find((i) => i.id === activeTab)?.label}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="text-sm text-[var(--text-muted)]">
-                  Scheduled for upcoming Phase 3 units (Maintenance & Terminal).
-                </CardContent>
-              </Card>
-            )}
+          {activeTab === "maintenance" && (
+            <MaintenanceView
+              host={deck.host}
+              connected={deck.status === "connected"}
+            />
+          )}
+
+          {activeTab === "terminal" && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Terminal</CardTitle>
+              </CardHeader>
+              <CardContent className="text-sm text-[var(--text-muted)]">
+                Scheduled for Unit 3.4 (System Telemetry & Mini PTY Terminal).
+              </CardContent>
+            </Card>
+          )}
         </main>
       </div>
     </div>

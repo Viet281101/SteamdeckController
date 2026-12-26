@@ -527,3 +527,73 @@ export function restoreGameModBackup(
     },
   );
 }
+
+// --- Storage Breakdown & Orphaned Data Cleaner (Phase 3 Unit 3.3) ---
+
+export interface StorageVolume {
+  label: string;
+  mount_point: string;
+  is_sd_card: boolean;
+  total_bytes: number;
+  used_bytes: number;
+  available_bytes: number;
+}
+
+export interface StorageBreakdownItem {
+  category: string;
+  path: string;
+  bytes: number;
+  is_sd_card: boolean;
+}
+
+export interface StorageOverviewResponse {
+  volumes: StorageVolume[];
+  breakdown: StorageBreakdownItem[];
+}
+
+export type OrphanKind = "compatdata" | "shadercache";
+
+export interface OrphanEntry {
+  app_id: string;
+  kind: OrphanKind;
+  path: string;
+  size_bytes: number;
+  is_sd_card: boolean;
+}
+
+export interface OrphansScanResponse {
+  orphans: OrphanEntry[];
+  total_reclaimable_bytes: number;
+  installed_app_count: number;
+  protected_non_steam_count: number;
+}
+
+export interface CleanOrphansResponse {
+  deleted_count: number;
+  freed_bytes: number;
+  errors: string[];
+}
+
+export function getStorageOverview(
+  host: string,
+): Promise<StorageOverviewResponse> {
+  return apiRequest<StorageOverviewResponse>(host, "/api/maintenance/storage");
+}
+
+export function scanOrphanedData(host: string): Promise<OrphansScanResponse> {
+  return apiRequest<OrphansScanResponse>(host, "/api/maintenance/orphans");
+}
+
+export function cleanOrphanedData(
+  host: string,
+  paths: string[],
+): Promise<CleanOrphansResponse> {
+  return apiRequest<CleanOrphansResponse>(
+    host,
+    "/api/maintenance/orphans/clean",
+    {
+      method: "POST",
+      body: JSON.stringify({ paths }),
+    },
+  );
+}

@@ -4,11 +4,11 @@ Update this file after every meaningful implementation change.
 
 ## Current Phase
 
-- **Phase 3: Games, Mods & Maintenance** (In Progress — Units 3.1 & 3.2 complete)
+- **Phase 3: Games, Mods & Maintenance** (In Progress — Units 3.1, 3.2 & 3.3 complete)
 
 ## Current Goal
 
-- Units 3.1 & 3.2 complete. Next: Unit 3.3 (Storage Breakdown & Orphaned `compatdata`/`shadercache` Cleaner).
+- Units 3.1, 3.2 & 3.3 complete. Next: Unit 3.4 (System Telemetry & Mini PTY Terminal).
 
 ## Completed
 
@@ -28,6 +28,7 @@ Update this file after every meaningful implementation change.
 - Implemented **Unit 2.3 (Streaming File Transfer & AppImage -> `shortcuts.vdf`):** added lossless binary VDF parser/writer with timestamped backups & atomic writes in [`shortcuts.rs`](agent/src/shortcuts.rs), streaming multipart upload/download + AppImage installer with path canonicalization/root checks in [`files.rs`](agent/src/files.rs), XHR upload-progress client in [`api.ts`](app/src/lib/api.ts), and [`AppImagePanel.tsx`](app/src/components/AppImagePanel.tsx) in [`AppsVpnView.tsx`](app/src/components/AppsVpnView.tsx).
 - Implemented **Unit 3.1 (Steam Library & Launch Options Editor):** added lossless Valve text VDF/ACF parser & atomic `localconfig.vdf` writer with timestamped backups in [`steam_vdf.rs`](agent/src/steam_vdf.rs), Steam library/manifest scanner and `/api/games` + `/api/games/{app_id}/launch-options` routes in [`games.rs`](agent/src/games.rs) & [`main.rs`](agent/src/main.rs), frontend client in [`api.ts`](app/src/lib/api.ts), and [`GamesModsView.tsx`](app/src/components/GamesModsView.tsx) wired into [`App.tsx`](app/src/App.tsx).
 - Implemented **Unit 3.2 (Safe Mod & Localization Deployment with Backups):** added streaming multipart staging, `.zip` extraction (Zip Slip / symlink / traversal guards + optional `strip_top_dir`), automatic pre-overwrite backups with `manifest.json`, and 1-click rollback restore in [`mods.rs`](agent/src/mods.rs) (`/api/games/{app_id}/mods/deploy`, `/backups`, `/backups/{backup_id}/restore`), XHR upload-progress client in [`api.ts`](app/src/lib/api.ts), and [`ModDeployPanel.tsx`](app/src/components/ModDeployPanel.tsx) with Tauri native drag-and-drop inside [`GamesModsView.tsx`](app/src/components/GamesModsView.tsx).
+- Implemented **Unit 3.3 (Storage Breakdown & Orphaned Data Cleaner):** added symlink-safe storage breakdown (`df -B1` + category sizing across SSD/microSD) and orphan scanner/cleaner protecting `AppID 0` and Non-Steam shortcuts (`shortcuts.vdf` / `>= 0x80000000`) in [`maintenance.rs`](agent/src/maintenance.rs) & [`shortcuts.rs`](agent/src/shortcuts.rs), API client in [`api.ts`](app/src/lib/api.ts), and [`MaintenanceView.tsx`](app/src/components/MaintenanceView.tsx) with backdrop-blur confirmation modal wired into [`App.tsx`](app/src/App.tsx).
 
 ## In Progress
 
@@ -35,8 +36,7 @@ Update this file after every meaningful implementation change.
 
 ## Next Up
 
-1. **Unit 3.3 (Storage Breakdown & Orphaned Data Cleaner):** SSD/microSD usage breakdown and safe detection/removal of orphaned `compatdata` / `shadercache`.
-2. **Unit 3.4 (System Telemetry & Mini PTY Terminal):** battery, CPU/GPU temperature, RAM bar, and embedded PTY terminal over WebSocket.
+1. **Unit 3.4 (System Telemetry & Mini PTY Terminal):** battery, CPU/GPU temperature, RAM bar, and embedded PTY terminal over WebSocket.
 
 ## Open Questions
 

@@ -81,6 +81,34 @@ pub fn list_registered_exes(steam_root: &Path) -> Vec<String> {
     exes
 }
 
+/// Returns all Non-Steam shortcut AppIDs (as decimal strings) registered across all Steam users' `shortcuts.vdf`.
+pub fn list_registered_shortcut_appids(steam_root: &Path) -> std::collections::HashSet<String> {
+    let mut ids = std::collections::HashSet::new();
+    for (_, user_dir) in find_steam_userdata_dirs(steam_root) {
+        let vdf_path = user_dir.join("config/shortcuts.vdf");
+        if let Ok(bytes) = fs::read(&vdf_path) {
+            if let Ok(root) = parse_binary_vdf(&bytes) {
+                for entry in shortcut_entries(&root) {
+                    for (k, v) in entry {
+                        if k.eq_ignore_ascii_case("appid") {
+                            if let VdfValue::Int(id) = v {
+                                ids.insert(id.to_string());
+                            }
+                        }
+                    }
+                    if let (Some(exe), Some(name)) = (
+                        get_str_field_ci(entry, "Exe"),
+                        get_str_field_ci(entry, "AppName"),
+                    ) {
+                        ids.insert(compute_shortcut_appid(exe, name).to_string());
+                    }
+                }
+            }
+        }
+    }
+    ids
+}
+
 /// Upserts a Non-Steam shortcut into every Steam user's `shortcuts.vdf`, creating a timestamped backup first.
 pub fn upsert_shortcut_for_all_users(
     steam_root: &Path,

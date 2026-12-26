@@ -85,3 +85,9 @@ All `/api/*` endpoints require `Authorization: Bearer <token>`.
 - `POST /api/games/{app_id}/mods/deploy` (multipart: `file`, optional `target`=`game|compatdata_pfx`, `subpath`, `extract_zip`, `strip_top_dir`) -> streams upload to staging file, validates paths against Zip Slip / symlinks / traversal, backs up overwritten files to `~/.local/share/deck-agent/backups/mods/{app_id}/{backup_id}/` with `manifest.json`, and deploys files; returns `{"app_id","backup_id","target_dir","files_deployed","files_overwritten","files_added","backup_path"}`.
 - `GET /api/games/{app_id}/backups` -> lists recorded mod/patch deployment backups for `app_id` (newest first).
 - `POST /api/games/{app_id}/backups/{backup_id}/restore` -> restores backed-up original files and removes files added by that deployment; returns `{"app_id","backup_id","files_restored","files_removed"}`.
+
+### Maintenance & Storage (Phase 3 — `/api/maintenance`)
+
+- `GET /api/maintenance/storage` -> returns Internal SSD & mounted microSD volumes (`df -B1`) plus category breakdown (`Steam Games`, `Proton compatdata`, `Shader Cache`, `Applications`, `Deck Agent Backups`): `{"volumes":[{"label","mount_point","is_sd_card","total_bytes","used_bytes","available_bytes"}],"breakdown":[{"category","path","bytes","is_sd_card"}]}`.
+- `GET /api/maintenance/orphans` -> scans `compatdata` and `shadercache` across all Steam libraries for uninstalled AppIDs while protecting `0` and Non-Steam shortcut AppIDs (`>= 0x80000000` or in `shortcuts.vdf`): `{"orphans":[{"app_id","kind","path","size_bytes","is_sd_card"}],"total_reclaimable_bytes":0,"installed_app_count":0,"protected_non_steam_count":0}`.
+- `POST /api/maintenance/orphans/clean` (`{"paths":["..."]}`) -> re-verifies each canonical path against the live orphan scan (refusing symlinks, installed games, or arbitrary paths) and removes verified orphans: `{"deleted_count":0,"freed_bytes":0,"errors":[]}`.
