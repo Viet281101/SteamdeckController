@@ -4,6 +4,7 @@ import {
   CheckSquare,
   FolderX,
   HardDrive,
+  Loader2,
   RefreshCw,
   ShieldCheck,
   Square,
@@ -38,12 +39,23 @@ function formatBytes(bytes: number): string {
   return `${value.toFixed(unitIndex >= 2 ? 1 : 0)} ${units[unitIndex]}`;
 }
 
+interface MaintenanceCacheEntry {
+  storage: StorageOverviewResponse | null;
+  orphansData: OrphansScanResponse | null;
+}
+
+const maintenanceCache = new Map<string, MaintenanceCacheEntry>();
+
 export function MaintenanceView({ host, connected }: MaintenanceViewProps) {
-  const [storage, setStorage] = useState<StorageOverviewResponse | null>(null);
-  const [orphansData, setOrphansData] = useState<OrphansScanResponse | null>(
-    null,
+  const cached = maintenanceCache.get(host);
+  const [storage, setStorage] = useState<StorageOverviewResponse | null>(
+    () => cached?.storage ?? null,
   );
-  const [loading, setLoading] = useState(false);
+  const [orphansData, setOrphansData] = useState<OrphansScanResponse | null>(
+    () => cached?.orphansData ?? null,
+  );
+  const [loadingStorage, setLoadingStorage] = useState(false);
+  const [loadingOrphans, setLoadingOrphans] = useState(false);
   const [selectedPaths, setSelectedPaths] = useState<Set<string>>(new Set());
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [cleaning, setCleaning] = useState(false);
@@ -51,39 +63,68 @@ export function MaintenanceView({ host, connected }: MaintenanceViewProps) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const loading = loadingStorage || loadingOrphans;
+
   const refreshAll = useCallback(async () => {
     if (!connected) return;
-    setLoading(true);
     setError(null);
-    try {
-      const [storageRes, orphansRes] = await Promise.all([
-        getStorageOverview(host),
-        scanOrphanedData(host),
-      ]);
-      setStorage(storageRes);
-      setOrphansData(orphansRes);
-      setSelectedPaths(new Set());
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to scan storage and orphaned data.",
-      );
-    } finally {
-      setLoading(false);
-    }
+    setLoadingStorage(true);
+    setLoadingOrphans(true);
+
+    const storagePromise = getStorageOverview(host)
+      .then((res) => {
+        setStorage(res);
+        const prev = maintenanceCache.get(host) ?? {
+          storage: null,
+          orphansData: null,
+        };
+        maintenanceCache.set(host, { ...prev, storage: res });
+      })
+      .catch((err) => {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Failed to scan storage volumes.",
+        );
+      })
+      .finally(() => setLoadingStorage(false));
+
+    const orphansPromise = scanOrphanedData(host)
+      .then((res) => {
+        setOrphansData(res);
+        setSelectedPaths(new Set());
+        const prev = maintenanceCache.get(host) ?? {
+          storage: null,
+          orphansData: null,
+        };
+        maintenanceCache.set(host, { ...prev, orphansData: res });
+      })
+      .catch((err) => {
+        setError(
+          err instanceof Error ? err.message : "Failed to scan orphaned data.",
+        );
+      })
+      .finally(() => setLoadingOrphans(false));
+
+    await Promise.all([storagePromise, orphansPromise]);
   }, [connected, host]);
 
   useEffect(() => {
     if (connected) {
-      void refreshAll();
+      const entry = maintenanceCache.get(host);
+      if (entry?.storage && entry?.orphansData) {
+        setStorage(entry.storage);
+        setOrphansData(entry.orphansData);
+      } else {
+        void refreshAll();
+      }
     } else {
       setStorage(null);
       setOrphansData(null);
       setSelectedPaths(new Set());
       setConfirmOpen(false);
     }
-  }, [connected, refreshAll]);
+  }, [connected, host, refreshAll]);
 
   const orphans: OrphanEntry[] = useMemo(
     () => orphansData?.orphans ?? [],
@@ -210,12 +251,23 @@ export function MaintenanceView({ host, connected }: MaintenanceViewProps) {
 
       {/* Storage Volumes (SSD + microSD) */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {loading && !storage ? (
-          <Card className="md:col-span-2">
-            <CardContent className="py-8 text-center text-xs text-[var(--text-muted)]">
-              Calculating SSD and microSD storage usage...
-            </CardContent>
-          </Card>
+        {loadingStorage && !storage ? (
+          <>
+            {[0, 1].map((idx) => (
+              <Card key={idx}>
+                <CardHeader className="pb-2">
+                  <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent-primary)]" />
+                    Scanning storage volume...
+                  </div>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-2.5">
+                  <div className="h-2 w-full animate-pulse rounded-full bg-[var(--bg-elevated)]" />
+                  <div className="h-3 w-1/2 animate-pulse rounded bg-[var(--bg-elevated)]" />
+                </CardContent>
+              </Card>
+            ))}
+          </>
         ) : storage && storage.volumes.length > 0 ? (
           storage.volumes.map((vol) => {
             const pct =
@@ -368,11 +420,12 @@ export function MaintenanceView({ host, connected }: MaintenanceViewProps) {
           </div>
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
-          {loading && !orphansData ? (
-            <p className="py-4 text-center text-xs text-[var(--text-muted)]">
+          {loadingOrphans && !orphansData ? (
+            <div className="flex items-center justify-center gap-2 py-6 text-xs text-[var(--text-muted)]">
+              <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-primary)]" />
               Scanning Steam libraries for leftover compatdata and shader
               caches...
-            </p>
+            </div>
           ) : orphans.length === 0 ? (
             <p className="py-4 text-center text-xs text-[var(--text-muted)]">
               No orphaned compatdata or shadercache folders detected. Your Deck

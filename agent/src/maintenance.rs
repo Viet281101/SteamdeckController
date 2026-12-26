@@ -1,4 +1,4 @@
-use crate::games::{discover_libraries, scan_steam_games};
+use crate::games::scan_steam_games;
 use crate::http_auth::{require_bearer, HttpApiError};
 use crate::shortcuts::{backups_dir, list_registered_shortcut_appids, steam_root_dir};
 use crate::ws::AppState;
@@ -192,7 +192,17 @@ fn collect_storage_overview(
         }
     }
 
-    let libraries = discover_libraries(steam_root);
+    let games_resp = scan_steam_games(steam_root);
+    let libraries = games_resp.libraries;
+    let mut games_bytes_by_lib: std::collections::HashMap<String, u64> =
+        std::collections::HashMap::new();
+    for g in &games_resp.games {
+        if !g.is_non_steam {
+            *games_bytes_by_lib
+                .entry(g.library_path.clone())
+                .or_insert(0) += g.size_on_disk;
+        }
+    }
     let mut breakdown = Vec::new();
 
     for lib in &libraries {
@@ -220,10 +230,13 @@ fn collect_storage_overview(
 
         let common = steamapps.join("common");
         if common.is_dir() {
+            // Sum `SizeOnDisk` from Steam's appmanifest_*.acf (instant) instead of walking
+            // hundreds of thousands of game assets on microSD.
+            let games_bytes = games_bytes_by_lib.get(&lib.path).copied().unwrap_or(0);
             breakdown.push(StorageBreakdownItem {
                 category: format!("Steam Games{suffix}"),
                 path: common.display().to_string(),
-                bytes: dir_size_bytes(&common),
+                bytes: games_bytes,
                 is_sd_card: lib.is_sd_card,
             });
         }
