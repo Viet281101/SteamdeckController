@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Code2,
   FileSliders,
@@ -60,12 +60,19 @@ export function ModManagerPanel({
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const activeAppIdRef = useRef(game.app_id);
+  activeAppIdRef.current = game.app_id;
+  const activeConfigRef = useRef(selectedConfigPath);
+  activeConfigRef.current = selectedConfigPath;
+
   const loadOverview = useCallback(async () => {
     if (!connected) return;
+    const targetAppId = game.app_id;
     setLoading(true);
     setError(null);
     try {
-      const data = await getModManageOverview(host, game.app_id);
+      const data = await getModManageOverview(host, targetAppId);
+      if (activeAppIdRef.current !== targetAppId) return;
       setOverview(data);
       setSelectedConfigPath((prev) => {
         if (prev && data.config_files.some((c) => c.rel_path === prev)) {
@@ -78,9 +85,13 @@ export function ModManagerPanel({
         return preferred ? preferred.rel_path : null;
       });
     } catch {
-      setOverview(null);
+      if (activeAppIdRef.current === targetAppId) {
+        setOverview(null);
+      }
     } finally {
-      setLoading(false);
+      if (activeAppIdRef.current === targetAppId) {
+        setLoading(false);
+      }
     }
   }, [connected, host, game.app_id]);
 
@@ -99,10 +110,17 @@ export function ModManagerPanel({
   const loadConfigDetail = useCallback(
     async (relPath: string) => {
       if (!connected) return;
+      const targetAppId = game.app_id;
       setLoadingConfig(true);
       setError(null);
       try {
-        const detail = await readGameModConfig(host, game.app_id, relPath);
+        const detail = await readGameModConfig(host, targetAppId, relPath);
+        if (
+          activeAppIdRef.current !== targetAppId ||
+          activeConfigRef.current !== relPath
+        ) {
+          return;
+        }
         setConfigDetail(detail);
         setRawDraft(detail.content);
         const initial: Record<number, string> = {};
@@ -112,11 +130,21 @@ export function ModManagerPanel({
         setDraftValues(initial);
         setRawMode(detail.settings.length === 0);
       } catch (err) {
-        setError(
-          err instanceof Error ? err.message : "Failed to open config file.",
-        );
+        if (
+          activeAppIdRef.current === targetAppId &&
+          activeConfigRef.current === relPath
+        ) {
+          setError(
+            err instanceof Error ? err.message : "Failed to open config file.",
+          );
+        }
       } finally {
-        setLoadingConfig(false);
+        if (
+          activeAppIdRef.current === targetAppId &&
+          activeConfigRef.current === relPath
+        ) {
+          setLoadingConfig(false);
+        }
       }
     },
     [connected, host, game.app_id],

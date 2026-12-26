@@ -226,6 +226,28 @@ pub fn parse_modengine_mods(raw: &str) -> Vec<ModEngineEntry> {
         .collect()
 }
 
+/// Locates the byte offset of `[` in a real non-comment `mods = [` assignment line.
+fn find_mods_array_start(raw: &str) -> Option<usize> {
+    let mut offset = 0usize;
+    for line in raw.split_inclusive('\n') {
+        let trimmed = line.trim_start();
+        if !trimmed.starts_with('#') {
+            if let Some(after_key) = trimmed.strip_prefix("mods") {
+                let after_key_trim = after_key.trim_start();
+                if let Some(after_eq) = after_key_trim.strip_prefix('=') {
+                    let eq_offset_in_line = line.len() - after_eq.len();
+                    let search_from = offset + eq_offset_in_line;
+                    if let Some(rel_bracket) = raw[search_from..].find('[') {
+                        return Some(search_from + rel_bracket);
+                    }
+                }
+            }
+        }
+        offset += line.len();
+    }
+    None
+}
+
 /// Surgically toggles `enabled = true/false` for the `mod_index`-th entry inside
 /// `mods = [ ... ]` in a ModEngine2 `.toml` file, preserving all comments & layout.
 pub fn toggle_modengine_entry_in_toml(
@@ -233,15 +255,11 @@ pub fn toggle_modengine_entry_in_toml(
     mod_index: usize,
     enabled: bool,
 ) -> Result<String> {
-    // Locate the `mods = [` array section first
-    let Some(mods_pos) = raw.find("mods") else {
-        return Err(anyhow!("could not find 'mods' array in ModEngine2 config"));
+    let Some(array_start) = find_mods_array_start(raw) else {
+        return Err(anyhow!(
+            "could not find 'mods = [' array in ModEngine2 config"
+        ));
     };
-    let after_mods = &raw[mods_pos..];
-    let Some(bracket_rel) = after_mods.find('[') else {
-        return Err(anyhow!("malformed 'mods' array in ModEngine2 config"));
-    };
-    let array_start = mods_pos + bracket_rel;
 
     // Walk inline tables `{ ... }` inside `mods = [ ... ]`
     let bytes = raw.as_bytes();
@@ -887,7 +905,8 @@ mod tests {
 
     #[test]
     fn parses_and_toggles_modengine2_toml_preserving_comments() {
-        let sample = r#"# ModEngine2 config
+        let sample = r#"# ModEngine2 config: specify a list of mods to load below
+# Example: mods = [ { enabled = true, name = "example", path = "example" } ]
 [modengine]
 debug = false
 

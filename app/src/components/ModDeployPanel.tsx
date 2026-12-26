@@ -76,30 +76,42 @@ export function ModDeployPanel({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const uploadingRef = useRef(false);
   uploadingRef.current = uploading;
+  const activeAppIdRef = useRef(game.app_id);
+  activeAppIdRef.current = game.app_id;
 
   const refreshBackups = useCallback(async () => {
     if (!connected) return;
+    const targetAppId = game.app_id;
     setLoadingBackups(true);
     try {
-      const data = await listGameModBackups(host, game.app_id);
+      const data = await listGameModBackups(host, targetAppId);
+      if (activeAppIdRef.current !== targetAppId) return;
       setBackups(data.backups);
     } catch {
       // Non-fatal: keep existing list
     } finally {
-      setLoadingBackups(false);
+      if (activeAppIdRef.current === targetAppId) {
+        setLoadingBackups(false);
+      }
     }
   }, [connected, host, game.app_id]);
 
   const refreshDetectedMods = useCallback(async () => {
     if (!connected) return;
+    const targetAppId = game.app_id;
     setLoadingDetected(true);
     try {
-      const data = await detectInstalledMods(host, game.app_id);
+      const data = await detectInstalledMods(host, targetAppId);
+      if (activeAppIdRef.current !== targetAppId) return;
       setDetectedMods(data.items);
     } catch {
-      setDetectedMods([]);
+      if (activeAppIdRef.current === targetAppId) {
+        setDetectedMods([]);
+      }
     } finally {
-      setLoadingDetected(false);
+      if (activeAppIdRef.current === targetAppId) {
+        setLoadingDetected(false);
+      }
     }
   }, [connected, host, game.app_id]);
 
