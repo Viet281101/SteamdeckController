@@ -1344,6 +1344,14 @@ pub async fn toggle_mod(
                 dll_rel_path,
                 enabled,
             } => {
+                if dll_rel_path.contains('"')
+                    || dll_rel_path.contains('\n')
+                    || dll_rel_path.contains('\r')
+                {
+                    return Err(anyhow!("invalid characters in DLL path"));
+                }
+                let _ = sanitize_rel_path(&dll_rel_path)?;
+
                 // If enabling a `.dll.disabled` file, restore its `.dll` filename first
                 let mut effective_dll_rel = dll_rel_path.clone();
                 if enabled && dll_rel_path.to_ascii_lowercase().ends_with(".dll.disabled") {
@@ -1363,6 +1371,14 @@ pub async fn toggle_mod(
                 }
 
                 let target = resolve_file_in_game_dir(&base_dir, &config_rel_path)?;
+                if !target
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .map(|e| e.eq_ignore_ascii_case("toml"))
+                    .unwrap_or(false)
+                {
+                    return Err(anyhow!("ModEngine2 config must be a .toml file"));
+                }
                 let raw = fs::read_to_string(&target)?;
                 let updated =
                     toggle_modengine_external_dll_in_toml(&raw, &effective_dll_rel, enabled)?;
