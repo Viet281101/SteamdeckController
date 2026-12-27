@@ -5,7 +5,6 @@ import {
   Code2,
   FileSliders,
   Package,
-  Power,
   RefreshCw,
   Save,
   Settings2,
@@ -15,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import {
   getModManageOverview,
   readGameModConfig,
@@ -418,12 +418,6 @@ export function ModManagerPanel({
                           {modEntry.name}
                         </span>
                         <Badge
-                          variant={modEntry.enabled ? "success" : "default"}
-                          className="px-1.5 py-0 text-[10px]"
-                        >
-                          {modEntry.enabled ? "Enabled" : "Disabled"}
-                        </Badge>
-                        <Badge
                           variant="default"
                           className="px-1.5 py-0 text-[10px]"
                         >
@@ -434,27 +428,29 @@ export function ModManagerPanel({
                         {cfg.rel_path} → {modEntry.path}
                       </p>
                     </div>
-                    <Button
-                      size="sm"
-                      variant={modEntry.enabled ? "secondary" : "default"}
-                      disabled={busyToggle !== null}
-                      onClick={() =>
-                        void handleToggleModEngine(
-                          cfg.rel_path,
-                          modEntry.index,
-                          !modEntry.enabled,
-                        )
-                      }
-                      className="h-7 min-w-[84px] text-xs"
-                      title={
-                        modEntry.enabled
-                          ? "Click to disable this mod"
-                          : "Click to enable this mod"
-                      }
-                    >
-                      <Power className="h-3 w-3" />
-                      {modEntry.enabled ? "Disable" : "Enable"}
-                    </Button>
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      <span
+                        className={`w-14 text-right text-[11px] font-medium ${
+                          modEntry.enabled
+                            ? "text-[var(--state-success)]"
+                            : "text-[var(--text-muted)]"
+                        }`}
+                      >
+                        {modEntry.enabled ? "Enabled" : "Disabled"}
+                      </span>
+                      <Switch
+                        checked={modEntry.enabled}
+                        disabled={busyToggle !== null}
+                        aria-label={`Toggle ${modEntry.name}`}
+                        onCheckedChange={(next) =>
+                          void handleToggleModEngine(
+                            cfg.rel_path,
+                            modEntry.index,
+                            next,
+                          )
+                        }
+                      />
+                    </div>
                   </div>
                 );
               }),
@@ -479,12 +475,6 @@ export function ModManagerPanel({
                         {dll.display_name || dll.name}
                       </span>
                       <Badge
-                        variant={dll.enabled ? "success" : "default"}
-                        className="px-1.5 py-0 text-[10px]"
-                      >
-                        {dll.enabled ? "Enabled" : "Disabled"}
-                      </Badge>
-                      <Badge
                         variant="default"
                         className="px-1.5 py-0 text-[10px]"
                       >
@@ -497,7 +487,7 @@ export function ModManagerPanel({
                       {dll.rel_path}
                     </p>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-2.5 shrink-0">
                     {dll.config_rel_path && (
                       <Button
                         size="sm"
@@ -516,27 +506,27 @@ export function ModManagerPanel({
                         Config
                       </Button>
                     )}
-                    <Button
-                      size="sm"
-                      variant={dll.enabled ? "secondary" : "default"}
+                    <span
+                      className={`w-14 text-right text-[11px] font-medium ${
+                        dll.enabled
+                          ? "text-[var(--state-success)]"
+                          : "text-[var(--text-muted)]"
+                      }`}
+                    >
+                      {dll.enabled ? "Enabled" : "Disabled"}
+                    </span>
+                    <Switch
+                      checked={dll.enabled}
                       disabled={busyToggle !== null}
-                      onClick={() =>
+                      aria-label={`Toggle ${dll.display_name || dll.name}`}
+                      onCheckedChange={(next) =>
                         void handleToggleDll(
                           dll.rel_path,
-                          !dll.enabled,
+                          next,
                           dll.modengine_config_rel_path,
                         )
                       }
-                      className="h-7 min-w-[84px] text-xs"
-                      title={
-                        dll.enabled
-                          ? "Click to disable this mod"
-                          : "Click to enable this mod"
-                      }
-                    >
-                      <Power className="h-3 w-3" />
-                      {dll.enabled ? "Disable" : "Enable"}
-                    </Button>
+                    />
                   </div>
                 </div>
               );
@@ -749,26 +739,29 @@ export function ModManagerPanel({
                               </div>
 
                               {setting.kind === "bool" ? (
-                                <Button
-                                  size="sm"
-                                  variant={
-                                    currentVal === "true"
-                                      ? "default"
-                                      : "secondary"
-                                  }
-                                  onClick={() =>
-                                    setDraftValues((prev) => ({
-                                      ...prev,
-                                      [setting.line]:
-                                        currentVal === "true"
-                                          ? "false"
-                                          : "true",
-                                    }))
-                                  }
-                                  className="h-7 min-w-[68px] text-xs"
-                                >
-                                  {currentVal === "true" ? "ON" : "OFF"}
-                                </Button>
+                                <div className="flex items-center gap-2.5 shrink-0">
+                                  <span
+                                    className={`w-14 text-right text-[11px] font-medium ${
+                                      currentVal === "true"
+                                        ? "text-[var(--state-success)]"
+                                        : "text-[var(--text-muted)]"
+                                    }`}
+                                  >
+                                    {currentVal === "true"
+                                      ? "Enabled"
+                                      : "Disabled"}
+                                  </span>
+                                  <Switch
+                                    checked={currentVal === "true"}
+                                    aria-label={`Toggle ${setting.key}`}
+                                    onCheckedChange={(next) =>
+                                      setDraftValues((prev) => ({
+                                        ...prev,
+                                        [setting.line]: next ? "true" : "false",
+                                      }))
+                                    }
+                                  />
+                                </div>
                               ) : (
                                 <Input
                                   type={
