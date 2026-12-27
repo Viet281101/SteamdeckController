@@ -224,19 +224,38 @@ export function ModManagerPanel({
     }
   };
 
-  const handleToggleDll = async (relPath: string, nextEnabled: boolean) => {
+  const handleToggleDll = async (
+    relPath: string,
+    nextEnabled: boolean,
+    modengineConfigRelPath?: string | null,
+  ) => {
     const key = `dll:${relPath}`;
     setBusyToggle(key);
     setError(null);
     setNotice(null);
     try {
-      const res = await toggleGameMod(host, game.app_id, {
-        kind: "dll_file",
-        rel_path: relPath,
-        enabled: nextEnabled,
-      });
-      setNotice(res.message);
+      const res = modengineConfigRelPath
+        ? await toggleGameMod(host, game.app_id, {
+            kind: "modengine_external_dll",
+            config_rel_path: modengineConfigRelPath,
+            dll_rel_path: relPath,
+            enabled: nextEnabled,
+          })
+        : await toggleGameMod(host, game.app_id, {
+            kind: "dll_file",
+            rel_path: relPath,
+            enabled: nextEnabled,
+          });
+      setNotice(
+        modengineConfigRelPath ? `${res.message} (backup saved).` : res.message,
+      );
       await loadOverview();
+      if (
+        modengineConfigRelPath &&
+        selectedConfigPath === modengineConfigRelPath
+      ) {
+        await loadConfigDetail(modengineConfigRelPath);
+      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to toggle DLL mod.",
@@ -388,10 +407,22 @@ export function ModManagerPanel({
                     className="flex items-center justify-between gap-3 rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] px-3 py-2"
                   >
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="truncate text-xs font-medium text-[var(--text-primary)]">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`truncate text-xs font-medium ${
+                            modEntry.enabled
+                              ? "text-[var(--text-primary)]"
+                              : "text-[var(--text-muted)]"
+                          }`}
+                        >
                           {modEntry.name}
                         </span>
+                        <Badge
+                          variant={modEntry.enabled ? "success" : "default"}
+                          className="px-1.5 py-0 text-[10px]"
+                        >
+                          {modEntry.enabled ? "Enabled" : "Disabled"}
+                        </Badge>
                         <Badge
                           variant="default"
                           className="px-1.5 py-0 text-[10px]"
@@ -405,7 +436,7 @@ export function ModManagerPanel({
                     </div>
                     <Button
                       size="sm"
-                      variant={modEntry.enabled ? "default" : "secondary"}
+                      variant={modEntry.enabled ? "secondary" : "default"}
                       disabled={busyToggle !== null}
                       onClick={() =>
                         void handleToggleModEngine(
@@ -414,10 +445,15 @@ export function ModManagerPanel({
                           !modEntry.enabled,
                         )
                       }
-                      className="h-7 min-w-[76px] text-xs"
+                      className="h-7 min-w-[84px] text-xs"
+                      title={
+                        modEntry.enabled
+                          ? "Click to disable this mod"
+                          : "Click to enable this mod"
+                      }
                     >
                       <Power className="h-3 w-3" />
-                      {modEntry.enabled ? "ON" : "OFF"}
+                      {modEntry.enabled ? "Disable" : "Enable"}
                     </Button>
                   </div>
                 );
@@ -432,15 +468,29 @@ export function ModManagerPanel({
                   className="flex items-center justify-between gap-3 rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] px-3 py-2"
                 >
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-xs font-medium text-[var(--text-primary)]">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`truncate text-xs font-medium ${
+                          dll.enabled
+                            ? "text-[var(--text-primary)]"
+                            : "text-[var(--text-muted)]"
+                        }`}
+                      >
                         {dll.display_name || dll.name}
                       </span>
+                      <Badge
+                        variant={dll.enabled ? "success" : "default"}
+                        className="px-1.5 py-0 text-[10px]"
+                      >
+                        {dll.enabled ? "Enabled" : "Disabled"}
+                      </Badge>
                       <Badge
                         variant="default"
                         className="px-1.5 py-0 text-[10px]"
                       >
-                        DLL Mod
+                        {dll.modengine_config_rel_path
+                          ? "ModEngine2 DLL"
+                          : "DLL Mod"}
                       </Badge>
                     </div>
                     <p className="truncate font-mono text-[11px] text-[var(--text-muted)]">
@@ -468,15 +518,24 @@ export function ModManagerPanel({
                     )}
                     <Button
                       size="sm"
-                      variant={dll.enabled ? "default" : "secondary"}
+                      variant={dll.enabled ? "secondary" : "default"}
                       disabled={busyToggle !== null}
                       onClick={() =>
-                        void handleToggleDll(dll.rel_path, !dll.enabled)
+                        void handleToggleDll(
+                          dll.rel_path,
+                          !dll.enabled,
+                          dll.modengine_config_rel_path,
+                        )
                       }
-                      className="h-7 min-w-[76px] text-xs"
+                      className="h-7 min-w-[84px] text-xs"
+                      title={
+                        dll.enabled
+                          ? "Click to disable this mod"
+                          : "Click to enable this mod"
+                      }
                     >
                       <Power className="h-3 w-3" />
-                      {dll.enabled ? "ON" : "OFF"}
+                      {dll.enabled ? "Disable" : "Enable"}
                     </Button>
                   </div>
                 </div>

@@ -37,6 +37,7 @@ pub struct DllModEntry {
     pub rel_path: String,
     pub enabled: bool,
     pub config_rel_path: Option<String>,
+    pub modengine_config_rel_path: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -84,6 +85,11 @@ pub enum ToggleModRequest {
     ModengineMod {
         config_rel_path: String,
         mod_index: usize,
+        enabled: bool,
+    },
+    ModengineExternalDll {
+        config_rel_path: String,
+        dll_rel_path: String,
         enabled: bool,
     },
     DllFile {
@@ -606,6 +612,124 @@ pub fn parse_modengine_external_dlls(raw: &str) -> Vec<String> {
         .collect()
 }
 
+fn normalize_dll_key(path: &str) -> String {
+    let clean = path.trim().replace('\\', "/");
+    let stripped = clean.strip_prefix("./").unwrap_or(&clean);
+    let lower = stripped.to_ascii_lowercase();
+    lower
+        .strip_suffix(".disabled")
+        .unwrap_or(&lower)
+        .to_string()
+}
+
+/// Locates `(start_bracket_byte, end_bracket_inclusive_byte)` of a real non-comment
+/// `external_dlls = [ ... ]` assignment in a ModEngine2 `.toml` file.
+fn find_external_dlls_array_span(raw: &str) -> Option<(usize, usize)> {
+    let mut offset = 0usize;
+    let mut array_start = None;
+    for line in raw.split_inclusive('\n') {
+        let trimmed = line.trim_start();
+        if !trimmed.starts_with('#') {
+            if let Some(after_key) = trimmed.strip_prefix("external_dlls") {
+                let after_key_trim = after_key.trim_start();
+                if let Some(after_eq) = after_key_trim.strip_prefix('=') {
+                    let eq_offset_in_line = line.len() - after_eq.len();
+                    let search_from = offset + eq_offset_in_line;
+                    if let Some(rel_bracket) = raw[search_from..].find('[') {
+                        array_start = Some(search_from + rel_bracket);
+                        break;
+                    }
+                }
+            }
+        }
+        offset += line.len();
+    }
+
+    let start = array_start?;
+    let bytes = raw.as_bytes();
+    let mut i = start + 1;
+    let mut in_string = false;
+    let mut in_comment = false;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if in_comment {
+            if b == b'\n' {
+                in_comment = false;
+            }
+            i += 1;
+            continue;
+        }
+        if in_string {
+            if b == b'\\' {
+                i += 2;
+                continue;
+            }
+            if b == b'"' {
+                in_string = false;
+            }
+            i += 1;
+            continue;
+        }
+        match b {
+            b'#' => in_comment = true,
+            b'"' => in_string = true,
+            b']' => return Some((start, i)),
+            _ => {}
+        }
+        i += 1;
+    }
+    None
+}
+
+/// Surgically adds or removes `dll_rel_path` in ModEngine2's `external_dlls = [ ... ]`,
+/// preserving all comments and surrounding config layout.
+pub fn toggle_modengine_external_dll_in_toml(
+    raw: &str,
+    dll_rel_path: &str,
+    enabled: bool,
+) -> Result<String> {
+    let (start, end) = find_external_dlls_array_span(raw)
+        .ok_or_else(|| anyhow!("could not find 'external_dlls = [' array in ModEngine2 config"))?;
+
+    let target_key = normalize_dll_key(dll_rel_path);
+    let mut current = parse_modengine_external_dlls(raw);
+
+    if enabled {
+        let already_present = current
+            .iter()
+            .any(|existing| normalize_dll_key(existing) == target_key);
+        if !already_present {
+            let clean_val = dll_rel_path
+                .trim()
+                .strip_suffix(".disabled")
+                .unwrap_or(dll_rel_path.trim())
+                .replace('/', "\\");
+            current.push(clean_val);
+        }
+    } else {
+        current.retain(|existing| normalize_dll_key(existing) != target_key);
+    }
+
+    let formatted = if current.is_empty() {
+        "[]".to_string()
+    } else {
+        let items: Vec<String> = current
+            .iter()
+            .map(|p| {
+                let win_path = p.replace('/', "\\").replace('\\', "\\\\");
+                format!("\"{win_path}\"")
+            })
+            .collect();
+        format!("[ {} ]", items.join(", "))
+    };
+
+    let mut out = String::with_capacity(raw.len() + formatted.len());
+    out.push_str(&raw[..start]);
+    out.push_str(&formatted);
+    out.push_str(&raw[end + 1..]);
+    Ok(out)
+}
+
 fn classify_config_kind(
     fname_lower: &str,
     rel_lower: &str,
@@ -819,6 +943,8 @@ fn scan_mod_manage_overview(
     let mut seen_configs = HashSet::new();
     let mut seen_dlls = HashSet::new();
     let mut external_dll_rel_paths: Vec<String> = Vec::new();
+    let mut active_external_dll_keys: HashSet<String> = HashSet::new();
+    let mut root_dll_candidates: Vec<String> = Vec::new();
     let game_name_lower = game_name.to_ascii_lowercase();
 
     if !base_dir.is_dir() {
@@ -922,6 +1048,7 @@ fn scan_mod_manage_overview(
                     // Also collect any `external_dlls = [...]` referenced by this active config
                     let cfg_dir = path.parent().unwrap_or(&canonical_base);
                     for ext_dll in parse_modengine_external_dlls(&raw) {
+                        active_external_dll_keys.insert(normalize_dll_key(&ext_dll));
                         for candidate in [
                             cfg_dir.join(&ext_dll),
                             cfg_dir.join(format!("{ext_dll}.disabled")),
@@ -931,8 +1058,10 @@ fn scan_mod_manage_overview(
                             if candidate.is_file() {
                                 if let Ok(canon) = fs::canonicalize(&candidate) {
                                     if let Ok(r) = canon.strip_prefix(&canonical_base) {
-                                        external_dll_rel_paths
-                                            .push(r.to_string_lossy().replace('\\', "/"));
+                                        let rel_str = r.to_string_lossy().replace('\\', "/");
+                                        active_external_dll_keys
+                                            .insert(normalize_dll_key(&rel_str));
+                                        external_dll_rel_paths.push(rel_str);
                                     }
                                 }
                             }
@@ -950,7 +1079,13 @@ fn scan_mod_manage_overview(
                     | "xinputinterface64.dll"
                     | "incontrolnative.dll"
                     | "modengine2.dll"
-            );
+                    | "bink2w64.dll"
+                    | "amd_ags_x64.dll"
+                    | "oo2core_6_win64.dll"
+                    | "eossdk-win64-shipping.dll"
+            ) || lower.starts_with("vcruntime")
+                || lower.starts_with("msvcp")
+                || lower.starts_with("d3dcompiler");
             let in_mod_folder = rel_lower.contains("mods/")
                 || rel_lower.contains("mod/")
                 || rel_lower.contains("dll/")
@@ -971,20 +1106,24 @@ fn scan_mod_manage_overview(
             );
 
             if !is_builtin_engine_dll
-                && (in_mod_folder || is_known_injector)
                 && (lower.ends_with(".dll") || lower.ends_with(".dll.disabled"))
-                && seen_dlls.insert(rel.clone())
             {
-                let enabled = lower.ends_with(".dll");
-                let raw_name = fname.strip_suffix(".disabled").unwrap_or(fname).to_string();
-                let display_name = humanize_mod_name(&raw_name);
-                dll_mods.push(DllModEntry {
-                    name: raw_name,
-                    display_name,
-                    rel_path: rel.clone(),
-                    enabled,
-                    config_rel_path: None,
-                });
+                if (in_mod_folder || is_known_injector) && seen_dlls.insert(rel.clone()) {
+                    let enabled = lower.ends_with(".dll");
+                    let raw_name = fname.strip_suffix(".disabled").unwrap_or(fname).to_string();
+                    let display_name = humanize_mod_name(&raw_name);
+                    dll_mods.push(DllModEntry {
+                        name: raw_name,
+                        display_name,
+                        rel_path: rel.clone(),
+                        enabled,
+                        config_rel_path: None,
+                        modengine_config_rel_path: None,
+                    });
+                } else if depth == 0 {
+                    // Track root-level DLLs (e.g. AutoPickup.dll sitting next to config_eldenring.toml)
+                    root_dll_candidates.push(rel.clone());
+                }
             }
 
             // 3. Editable mod config files (.ini, .toml, .cfg, .json)
@@ -1042,7 +1181,43 @@ fn scan_mod_manage_overview(
                 rel_path: ext_rel,
                 enabled,
                 config_rel_path: None,
+                modengine_config_rel_path: None,
             });
+        }
+    }
+
+    // If this is a ModEngine2 directory, include root-level DLL mods (e.g. AutoPickup.dll not yet
+    // listed in external_dlls) and drive their enabled/disabled state from `external_dlls`.
+    modengine_configs.sort_by(|a, b| a.rel_path.cmp(&b.rel_path));
+    if let Some(primary_me_cfg) = modengine_configs.first() {
+        for root_rel in root_dll_candidates {
+            let lower = root_rel.to_ascii_lowercase();
+            if seen_dlls.insert(root_rel.clone()) {
+                let fname = Path::new(&root_rel)
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or(&root_rel);
+                let raw_name = fname.strip_suffix(".disabled").unwrap_or(fname).to_string();
+                let display_name = humanize_mod_name(&raw_name);
+                let in_ext = active_external_dll_keys.contains(&normalize_dll_key(&root_rel));
+                dll_mods.push(DllModEntry {
+                    name: raw_name,
+                    display_name,
+                    rel_path: root_rel,
+                    enabled: in_ext && lower.ends_with(".dll"),
+                    config_rel_path: None,
+                    modengine_config_rel_path: Some(primary_me_cfg.rel_path.clone()),
+                });
+            }
+        }
+
+        // Any DLL already in dll_mods for a ModEngine2 setup is also toggled via `external_dlls`
+        for dll in &mut dll_mods {
+            if dll.modengine_config_rel_path.is_none() {
+                let in_ext = active_external_dll_keys.contains(&normalize_dll_key(&dll.rel_path));
+                dll.enabled = in_ext && dll.rel_path.to_ascii_lowercase().ends_with(".dll");
+                dll.modengine_config_rel_path = Some(primary_me_cfg.rel_path.clone());
+            }
         }
     }
 
@@ -1065,7 +1240,6 @@ fn scan_mod_manage_overview(
         }
     }
 
-    modengine_configs.sort_by(|a, b| a.rel_path.cmp(&b.rel_path));
     dll_mods.sort_by_key(|d| d.display_name.to_lowercase());
     config_files.sort_by_key(|c| c.rel_path.to_lowercase());
 
@@ -1162,6 +1336,49 @@ pub async fn toggle_mod(
                         "ModEngine2 mod #{} {}",
                         mod_index + 1,
                         if enabled { "enabled" } else { "disabled" }
+                    ),
+                })
+            }
+            ToggleModRequest::ModengineExternalDll {
+                config_rel_path,
+                dll_rel_path,
+                enabled,
+            } => {
+                // If enabling a `.dll.disabled` file, restore its `.dll` filename first
+                let mut effective_dll_rel = dll_rel_path.clone();
+                if enabled && dll_rel_path.to_ascii_lowercase().ends_with(".dll.disabled") {
+                    if let Ok(dll_path) = resolve_file_in_game_dir(&base_dir, &dll_rel_path) {
+                        if let Some(fname) = dll_path.file_name().and_then(|n| n.to_str()) {
+                            let restored_name = fname.strip_suffix(".disabled").unwrap_or(fname);
+                            let restored_path = dll_path.with_file_name(restored_name);
+                            if !restored_path.exists() {
+                                fs::rename(&dll_path, &restored_path)?;
+                            }
+                            effective_dll_rel = dll_rel_path
+                                .strip_suffix(".disabled")
+                                .unwrap_or(&dll_rel_path)
+                                .to_string();
+                        }
+                    }
+                }
+
+                let target = resolve_file_in_game_dir(&base_dir, &config_rel_path)?;
+                let raw = fs::read_to_string(&target)?;
+                let updated =
+                    toggle_modengine_external_dll_in_toml(&raw, &effective_dll_rel, enabled)?;
+                let backup = backup_config_file(&target, &backup_root, &app_id)?;
+                let tmp = target.with_extension("toml.tmp");
+                fs::write(&tmp, updated)?;
+                fs::rename(&tmp, &target)?;
+                Ok(ToggleModResponse {
+                    ok: true,
+                    new_rel_path: Some(effective_dll_rel.clone()),
+                    backup_path: Some(backup.display().to_string()),
+                    message: format!(
+                        "{} {} in {}",
+                        humanize_mod_name(&effective_dll_rel),
+                        if enabled { "enabled" } else { "disabled" },
+                        config_rel_path
                     ),
                 })
             }
@@ -1399,12 +1616,32 @@ PlayerName = \"Tarnished\"
         ));
 
         let toml_cfg = r#"
+# Header comment
 [modengine]
-external_dlls = ["dlls/AutoPickup.dll", "dlls\\RuneMultiplier.dll"]
+external_dlls = [ "Zibinha_DropRate.dll", "RuneMultiplier.dll" ]
 "#;
         assert_eq!(
             parse_modengine_external_dlls(toml_cfg),
-            vec!["dlls/AutoPickup.dll", "dlls/RuneMultiplier.dll"]
+            vec!["Zibinha_DropRate.dll", "RuneMultiplier.dll"]
+        );
+
+        let added =
+            toggle_modengine_external_dll_in_toml(toml_cfg, "AutoPickup.dll", true).unwrap();
+        assert!(added.contains("# Header comment"));
+        assert_eq!(
+            parse_modengine_external_dlls(&added),
+            vec![
+                "Zibinha_DropRate.dll",
+                "RuneMultiplier.dll",
+                "AutoPickup.dll"
+            ]
+        );
+
+        let removed =
+            toggle_modengine_external_dll_in_toml(&added, "RuneMultiplier.dll", false).unwrap();
+        assert_eq!(
+            parse_modengine_external_dlls(&removed),
+            vec!["Zibinha_DropRate.dll", "AutoPickup.dll"]
         );
     }
 

@@ -663,6 +663,7 @@ export interface DllModEntry {
   rel_path: string;
   enabled: boolean;
   config_rel_path?: string | null;
+  modengine_config_rel_path?: string | null;
 }
 
 export interface QuickSetting {
@@ -705,6 +706,12 @@ export type ToggleModPayload =
       kind: "modengine_mod";
       config_rel_path: string;
       mod_index: number;
+      enabled: boolean;
+    }
+  | {
+      kind: "modengine_external_dll";
+      config_rel_path: string;
+      dll_rel_path: string;
       enabled: boolean;
     }
   | {
