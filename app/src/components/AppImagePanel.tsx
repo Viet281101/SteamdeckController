@@ -12,6 +12,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { getCurrentActiveTab } from "@/lib/activeTabStore";
 import {
@@ -306,12 +307,10 @@ export function AppImagePanel({ host, connected }: AppImagePanelProps) {
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <label className="flex items-center gap-2 text-xs text-[var(--text-primary)] cursor-pointer select-none">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={addToSteam}
-                  onChange={(e) => setAddToSteam(e.target.checked)}
+                  onCheckedChange={setAddToSteam}
                   disabled={uploading}
-                  className="accent-[var(--accent-primary)]"
                 />
                 Add as Non-Steam Game (
                 <span className="font-mono">shortcuts.vdf</span>)

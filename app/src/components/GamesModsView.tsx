@@ -15,6 +15,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { GameThumbnail } from "@/components/GameThumbnail";
 import { ModDeployPanel } from "@/components/ModDeployPanel";
@@ -276,13 +277,8 @@ export function GamesModsView({
           </div>
 
           <div className="flex items-center gap-2">
-            <label className="flex cursor-pointer items-center gap-1.5 text-xs text-[var(--text-muted)] select-none">
-              <input
-                type="checkbox"
-                checked={showTools}
-                onChange={(e) => setShowTools(e.target.checked)}
-                className="accent-[var(--accent-primary)]"
-              />
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors select-none">
+              <Checkbox checked={showTools} onCheckedChange={setShowTools} />
               Show Proton / Runtimes
             </label>
 

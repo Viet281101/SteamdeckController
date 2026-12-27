@@ -14,6 +14,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { getCurrentActiveTab } from "@/lib/activeTabStore";
 import {
@@ -394,22 +395,18 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
             <div className="flex flex-wrap items-center gap-3">
               {isZipSelected && (
                 <>
-                  <label className="flex cursor-pointer items-center gap-1.5 text-xs text-[var(--text-muted)] select-none">
-                    <input
-                      type="checkbox"
+                  <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors select-none">
+                    <Checkbox
                       checked={extractZip}
-                      onChange={(e) => setExtractZip(e.target.checked)}
-                      className="accent-[var(--accent-primary)]"
+                      onCheckedChange={setExtractZip}
                     />
                     Extract .zip archive
                   </label>
                   {extractZip && (
-                    <label className="flex cursor-pointer items-center gap-1.5 text-xs text-[var(--text-muted)] select-none">
-                      <input
-                        type="checkbox"
+                    <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors select-none">
+                      <Checkbox
                         checked={stripTopDir}
-                        onChange={(e) => setStripTopDir(e.target.checked)}
-                        className="accent-[var(--accent-primary)]"
+                        onCheckedChange={setStripTopDir}
                       />
                       Strip single top-level folder
                     </label>
