@@ -40,6 +40,18 @@ pre,
   font-family: var(--font-mono);
 }
 
+/* Hide native light-theme number spinners (broken on Linux WebKitGTK dark mode) */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
 /* Custom calm dark-theme range slider (cross-engine, WebKitGTK friendly) */
 .deck-slider {
   -webkit-appearance: none;
