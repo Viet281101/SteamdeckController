@@ -5,17 +5,17 @@ import {
   FileUp,
   Globe,
   Info,
-  Power,
-  PowerOff,
   RefreshCw,
   Shield,
   Sparkles,
   Trash2,
+  Unplug,
   Zap,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
 import { getCurrentActiveTab } from "@/lib/activeTabStore";
 import {
   connectVpnGate,
@@ -316,7 +316,7 @@ export function VpnView({ host, connected }: VpnViewProps) {
                 disabled={!connected || busyName !== null}
                 onClick={() => void handleDisconnect()}
               >
-                <PowerOff className="h-3.5 w-3.5" />
+                <Unplug className="h-3.5 w-3.5" />
                 Disconnect
               </Button>
             )}
@@ -498,39 +498,40 @@ export function VpnView({ host, connected }: VpnViewProps) {
                           {idx === 0 && (
                             <Badge variant="success">#1 Fastest</Badge>
                           )}
-                          {isActive && (
-                            <Badge variant="success">Connected</Badge>
-                          )}
                         </div>
                         <p className="truncate font-mono text-[11px] text-[var(--text-muted)]">
                           {srv.country_long} · {srv.speed_mbps.toFixed(1)} Mbps
                           · {srv.ping_ms}ms from Deck · {srv.ip}:{srv.port}
                         </p>
                       </div>
-                      <div className="shrink-0">
-                        {isActive ? (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            disabled={busyName !== null}
-                            onClick={() => void handleDisconnect()}
-                          >
-                            <PowerOff className="h-3.5 w-3.5" />
-                            Disconnect
-                          </Button>
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant={idx === 0 ? "default" : "secondary"}
-                            disabled={busyName !== null}
-                            onClick={() =>
-                              void handleConnectVpnGate(srv.hostname)
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <span
+                          className={`min-w-[72px] text-right text-[11px] font-medium ${
+                            isConnecting
+                              ? "text-[var(--state-warning)]"
+                              : isActive
+                                ? "text-[var(--state-success)]"
+                                : "text-[var(--text-muted)]"
+                          }`}
+                        >
+                          {isConnecting
+                            ? "Connecting..."
+                            : isActive
+                              ? "Connected"
+                              : "Off"}
+                        </span>
+                        <Switch
+                          checked={isActive}
+                          disabled={busyName !== null}
+                          aria-label={`Toggle VPN ${srv.hostname}`}
+                          onCheckedChange={(next) => {
+                            if (next) {
+                              void handleConnectVpnGate(srv.hostname);
+                            } else {
+                              void handleDisconnect();
                             }
-                          >
-                            <Power className="h-3.5 w-3.5" />
-                            {isConnecting ? "Connecting..." : "Connect"}
-                          </Button>
-                        )}
+                          }}
+                        />
                       </div>
                     </div>
                   );
@@ -584,55 +585,59 @@ export function VpnView({ host, connected }: VpnViewProps) {
 
             {connected && profiles.length > 0 && (
               <div className="max-h-48 overflow-y-auto divide-y divide-[var(--border-default)] rounded-md border border-[var(--border-default)] bg-[var(--bg-base)]">
-                {profiles.map((profile) => (
-                  <div
-                    key={profile.name}
-                    className="flex items-center justify-between gap-3 px-3 py-2"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="truncate font-mono text-sm">
-                        {profile.name}
-                      </span>
-                      {profile.active && (
-                        <Badge variant="success">Connected</Badge>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {profile.active ? (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={busyName !== null}
-                          onClick={() => void handleDisconnect()}
+                {profiles.map((profile) => {
+                  const isConnecting = busyName === profile.name;
+                  return (
+                    <div
+                      key={profile.name}
+                      className="flex items-center justify-between gap-3 px-3 py-2"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="truncate font-mono text-sm">
+                          {profile.name}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <span
+                          className={`min-w-[72px] text-right text-[11px] font-medium ${
+                            isConnecting
+                              ? "text-[var(--state-warning)]"
+                              : profile.active
+                                ? "text-[var(--state-success)]"
+                                : "text-[var(--text-muted)]"
+                          }`}
                         >
-                          <PowerOff className="h-3.5 w-3.5" />
-                          Disconnect
-                        </Button>
-                      ) : (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={busyName !== null}
-                          onClick={() => void handleConnect(profile.name)}
-                        >
-                          <Power className="h-3.5 w-3.5" />
-                          {busyName === profile.name
+                          {isConnecting
                             ? "Connecting..."
-                            : "Connect"}
+                            : profile.active
+                              ? "Connected"
+                              : "Off"}
+                        </span>
+                        <Switch
+                          checked={profile.active}
+                          disabled={busyName !== null}
+                          aria-label={`Toggle VPN profile ${profile.name}`}
+                          onCheckedChange={(next) => {
+                            if (next) {
+                              void handleConnect(profile.name);
+                            } else {
+                              void handleDisconnect();
+                            }
+                          }}
+                        />
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          disabled={busyName !== null}
+                          onClick={() => void handleDelete(profile.name)}
+                          title={`Delete ${profile.name}`}
+                        >
+                          <Trash2 className="h-4 w-4 text-[var(--text-muted)] hover:text-[var(--state-error)]" />
                         </Button>
-                      )}
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        disabled={busyName !== null}
-                        onClick={() => void handleDelete(profile.name)}
-                        title={`Delete ${profile.name}`}
-                      >
-                        <Trash2 className="h-4 w-4 text-[var(--text-muted)] hover:text-[var(--state-error)]" />
-                      </Button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
