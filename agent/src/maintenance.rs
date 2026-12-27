@@ -144,11 +144,8 @@ fn query_df_volume(path: &Path, label: String, is_sd_card: bool) -> Option<Stora
     })
 }
 
-fn collect_storage_overview(
-    steam_root: &Path,
-    home: &Path,
-    backup_root: &Path,
-) -> StorageOverviewResponse {
+/// Discovers Internal SSD and mounted microSD volumes using `df -B1` (fast, no tree walk).
+pub fn collect_storage_volumes(home: &Path) -> Vec<StorageVolume> {
     let mut volumes = Vec::new();
     let mut seen_mounts = HashSet::new();
 
@@ -191,6 +188,17 @@ fn collect_storage_overview(
             }
         }
     }
+
+    volumes
+}
+
+fn collect_storage_overview(
+    steam_root: &Path,
+    home: &Path,
+    backup_root: &Path,
+) -> StorageOverviewResponse {
+    let mut volumes = collect_storage_volumes(home);
+    let mut seen_mounts: HashSet<String> = volumes.iter().map(|v| v.mount_point.clone()).collect();
 
     let games_resp = scan_steam_games(steam_root);
     let libraries = games_resp.libraries;

@@ -760,6 +760,15 @@ pub fn scan_detected_mods(base_dir: &Path) -> Vec<DetectedModItem> {
                         rel_path,
                         children: Vec::new(),
                     });
+                } else if (lower.ends_with(".bak") || lower.ends_with(".orig"))
+                    && seen_paths.insert(rel_path.clone())
+                {
+                    items.push(DetectedModItem {
+                        name: format!("Patch Backup ({fname})"),
+                        kind: "localization".to_string(),
+                        rel_path,
+                        children: Vec::new(),
+                    });
                 }
             } else if path.is_dir() {
                 if let Some((_, label)) = mod_folders.iter().find(|(pat, _)| *pat == lower) {
@@ -781,6 +790,17 @@ pub fn scan_detected_mods(base_dir: &Path) -> Vec<DetectedModItem> {
                     let children = list_dir_children_preview(&path, 30);
                     items.push(DetectedModItem {
                         name: format!("Vietnamese Patch ({fname})"),
+                        kind: "localization".to_string(),
+                        rel_path,
+                        children,
+                    });
+                } else if (lower.ends_with(".bak") || lower.ends_with(".orig"))
+                    && seen_paths.insert(rel_path.clone())
+                {
+                    // Canh Cut Team Launcher and similar patchers store pre-patch backups in `<Code>.bak/` (e.g. `HKnight.bak`, `DD.bak`)
+                    let children = list_dir_children_preview(&path, 20);
+                    items.push(DetectedModItem {
+                        name: format!("Vietnamese Patch / Backup ({fname})"),
                         kind: "localization".to_string(),
                         rel_path,
                         children,

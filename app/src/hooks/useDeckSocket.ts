@@ -10,12 +10,22 @@ export type ConnectionState =
 
 const STORAGE_HOST_KEY = "deckcontrol.host";
 const STORAGE_TOKEN_KEY = "deckcontrol.token";
+const CONNECT_TIMEOUT_MS = 4500;
+const RECONNECT_DELAY_MS = 3000;
+
+export interface ConnectOptions {
+  silentTimeout?: boolean;
+}
 
 export function useDeckSocket() {
   const [host, setHost] = useState<string>(
     () => localStorage.getItem(STORAGE_HOST_KEY) ?? "steamdeck.local:39420",
   );
   const [status, setStatus] = useState<ConnectionState>("disconnected");
+  const [reconnecting, setReconnecting] = useState(false);
+  const [hasSavedSession, setHasSavedSession] = useState<boolean>(() =>
+    Boolean(localStorage.getItem(STORAGE_TOKEN_KEY)),
+  );
   const [deviceName, setDeviceName] = useState<string | null>(null);
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -24,6 +34,31 @@ export function useDeckSocket() {
 
   const wsRef = useRef<WebSocket | null>(null);
   const pingIntervalRef = useRef<number | null>(null);
+  const connectTimeoutRef = useRef<number | null>(null);
+  const reconnectTimerRef = useRef<number | null>(null);
+  const manualDisconnectRef = useRef(false);
+  const wasConnectedRef = useRef(false);
+  const hostRef = useRef(host);
+  hostRef.current = host;
+
+  const clearTimers = useCallback(() => {
+    if (pingIntervalRef.current !== null) {
+      window.clearInterval(pingIntervalRef.current);
+      pingIntervalRef.current = null;
+    }
+    if (connectTimeoutRef.current !== null) {
+      window.clearTimeout(connectTimeoutRef.current);
+      connectTimeoutRef.current = null;
+    }
+    if (reconnectTimerRef.current !== null) {
+      window.clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
+  }, []);
+
+  const clearError = useCallback(() => {
+    setError(null);
+  }, []);
 
   const send = useCallback((msg: ClientMessage) => {
     const ws = wsRef.current;
@@ -32,32 +67,75 @@ export function useDeckSocket() {
     }
   }, []);
 
-  const disconnect = useCallback(() => {
-    if (pingIntervalRef.current !== null) {
-      window.clearInterval(pingIntervalRef.current);
-      pingIntervalRef.current = null;
-    }
+  const closeSocketOnly = useCallback(() => {
+    clearTimers();
     if (wsRef.current) {
+      wsRef.current.onopen = null;
+      wsRef.current.onmessage = null;
+      wsRef.current.onerror = null;
+      wsRef.current.onclose = null;
       wsRef.current.close();
       wsRef.current = null;
     }
+  }, [clearTimers]);
+
+  const disconnect = useCallback(() => {
+    manualDisconnectRef.current = true;
+    wasConnectedRef.current = false;
+    closeSocketOnly();
+    setReconnecting(false);
     setStatus("disconnected");
     setLatencyMs(null);
-  }, []);
+    setError(null);
+  }, [closeSocketOnly]);
 
   const connect = useCallback(
-    (targetHost?: string) => {
-      const resolvedHost = (targetHost ?? host).trim();
+    (targetHost?: string, options?: ConnectOptions) => {
+      const resolvedHost = (targetHost ?? hostRef.current).trim();
       if (!resolvedHost) return;
 
-      disconnect();
+      manualDisconnectRef.current = false;
+      closeSocketOnly();
       setHost(resolvedHost);
+      hostRef.current = resolvedHost;
       localStorage.setItem(STORAGE_HOST_KEY, resolvedHost);
       setStatus("connecting");
       setError(null);
 
-      const ws = new WebSocket(`ws://${resolvedHost}/ws`);
+      let ws: WebSocket;
+      try {
+        ws = new WebSocket(`ws://${resolvedHost}/ws`);
+      } catch {
+        setStatus("disconnected");
+        setError("Invalid host address format");
+        return;
+      }
       wsRef.current = ws;
+
+      connectTimeoutRef.current = window.setTimeout(() => {
+        if (wsRef.current !== ws) return;
+        ws.onopen = null;
+        ws.onmessage = null;
+        ws.onerror = null;
+        ws.onclose = null;
+        ws.close();
+        wsRef.current = null;
+        setStatus("disconnected");
+        setLatencyMs(null);
+
+        if (wasConnectedRef.current && !manualDisconnectRef.current) {
+          setReconnecting(true);
+          reconnectTimerRef.current = window.setTimeout(() => {
+            if (!manualDisconnectRef.current && wasConnectedRef.current) {
+              connect(hostRef.current, { silentTimeout: true });
+            }
+          }, RECONNECT_DELAY_MS);
+        } else if (!options?.silentTimeout) {
+          setError(
+            "Connection timed out — ensure your Steam Deck is awake on the same LAN",
+          );
+        }
+      }, CONNECT_TIMEOUT_MS);
 
       ws.onopen = () => {
         if (wsRef.current !== ws) return;
@@ -65,6 +143,11 @@ export function useDeckSocket() {
         if (savedToken) {
           ws.send(JSON.stringify({ type: "auth", token: savedToken }));
         } else {
+          if (connectTimeoutRef.current !== null) {
+            window.clearTimeout(connectTimeoutRef.current);
+            connectTimeoutRef.current = null;
+          }
+          setReconnecting(false);
           setStatus("pairing_required");
         }
         pingIntervalRef.current = window.setInterval(() => {
@@ -85,12 +168,25 @@ export function useDeckSocket() {
             setLatencyMs(Math.max(1, Date.now() - msg.ts));
             break;
           case "pair_ok":
+            if (connectTimeoutRef.current !== null) {
+              window.clearTimeout(connectTimeoutRef.current);
+              connectTimeoutRef.current = null;
+            }
             localStorage.setItem(STORAGE_TOKEN_KEY, msg.token);
+            setHasSavedSession(true);
+            wasConnectedRef.current = true;
+            setReconnecting(false);
             setDeviceName(msg.device_name);
             setStatus("connected");
             setError(null);
             break;
           case "auth_ok":
+            if (connectTimeoutRef.current !== null) {
+              window.clearTimeout(connectTimeoutRef.current);
+              connectTimeoutRef.current = null;
+            }
+            wasConnectedRef.current = true;
+            setReconnecting(false);
             setDeviceName(msg.device_name);
             setStatus("connected");
             setError(null);
@@ -99,9 +195,16 @@ export function useDeckSocket() {
             setLastTaskEvent(msg);
             break;
           case "error":
+            if (connectTimeoutRef.current !== null) {
+              window.clearTimeout(connectTimeoutRef.current);
+              connectTimeoutRef.current = null;
+            }
             setError(`${msg.code}: ${msg.message}`);
             if (msg.code === "UNAUTHORIZED") {
               localStorage.removeItem(STORAGE_TOKEN_KEY);
+              setHasSavedSession(false);
+              wasConnectedRef.current = false;
+              setReconnecting(false);
               setStatus("pairing_required");
             }
             break;
@@ -110,21 +213,29 @@ export function useDeckSocket() {
 
       ws.onerror = () => {
         if (wsRef.current !== ws) return;
-        setError("Unable to connect to deck-agent");
+        if (!options?.silentTimeout && !wasConnectedRef.current) {
+          setError("Unable to connect to deck-agent");
+        }
       };
 
       ws.onclose = () => {
         if (wsRef.current !== ws) return;
-        if (pingIntervalRef.current !== null) {
-          window.clearInterval(pingIntervalRef.current);
-          pingIntervalRef.current = null;
-        }
+        clearTimers();
         wsRef.current = null;
         setStatus("disconnected");
         setLatencyMs(null);
+
+        if (wasConnectedRef.current && !manualDisconnectRef.current) {
+          setReconnecting(true);
+          reconnectTimerRef.current = window.setTimeout(() => {
+            if (!manualDisconnectRef.current && wasConnectedRef.current) {
+              connect(hostRef.current, { silentTimeout: true });
+            }
+          }, RECONNECT_DELAY_MS);
+        }
       };
     },
-    [disconnect, host],
+    [clearTimers, closeSocketOnly],
   );
 
   const pair = useCallback(
@@ -140,17 +251,22 @@ export function useDeckSocket() {
 
   useEffect(() => {
     return () => {
-      disconnect();
+      manualDisconnectRef.current = true;
+      closeSocketOnly();
+      setStatus("disconnected");
     };
-  }, [disconnect]);
+  }, [closeSocketOnly]);
 
   return {
     host,
     setHost,
     status,
+    reconnecting,
+    hasSavedSession,
     deviceName,
     latencyMs,
     error,
+    clearError,
     lastTaskEvent,
     connect,
     disconnect,

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { Gamepad2 } from "lucide-react";
 import { getSavedToken } from "@/lib/api";
 
@@ -89,7 +89,7 @@ async function fetchDeckArtwork(
   return req;
 }
 
-export function GameThumbnail({
+export const GameThumbnail = memo(function GameThumbnail({
   host,
   appId,
   name,
@@ -173,4 +173,4 @@ export function GameThumbnail({
       className={`${dimensions} shrink-0 border border-[var(--border-default)] bg-[var(--bg-elevated)] object-cover`}
     />
   );
-}
+});

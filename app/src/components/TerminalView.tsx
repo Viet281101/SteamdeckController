@@ -64,17 +64,16 @@ export function TerminalView({
   }, []);
 
   useEffect(() => {
-    if (!active) return;
+    if (!active || !connected || !termRef.current) return;
     const raf = window.requestAnimationFrame(() => {
       try {
-        fitRef.current?.fit();
         termRef.current?.focus();
       } catch {
-        // ignore fit errors
+        // ignore focus errors
       }
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [active]);
+  }, [active, connected]);
 
   useEffect(() => {
     if (!connected || !containerRef.current) {

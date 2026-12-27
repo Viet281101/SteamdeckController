@@ -15,6 +15,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { GameThumbnail } from "@/components/GameThumbnail";
 import { ModDeployPanel } from "@/components/ModDeployPanel";
@@ -29,7 +30,7 @@ import {
 interface GamesModsViewProps {
   host: string;
   connected: boolean;
-  active?: boolean;
+  initialSelectedAppId?: string | null;
 }
 
 type StorageFilter = "all" | "ssd" | "sd" | "non_steam";
@@ -68,7 +69,7 @@ function formatBytes(bytes: number): string {
 export function GamesModsView({
   host,
   connected,
-  active = true,
+  initialSelectedAppId = null,
 }: GamesModsViewProps) {
   const [games, setGames] = useState<SteamGame[]>([]);
   const [libraries, setLibraries] = useState<SteamLibrary[]>([]);
@@ -118,14 +119,21 @@ export function GamesModsView({
     }
   }, [connected, fetchGames]);
 
+  useEffect(() => {
+    if (!initialSelectedAppId) return;
+    if (games.some((g) => g.app_id === initialSelectedAppId)) {
+      setSelectedAppId(initialSelectedAppId);
+    }
+  }, [initialSelectedAppId, games]);
+
   const filteredGames = useMemo(() => {
     const q = search.trim().toLowerCase();
     return games.filter((g) => {
       if (!showTools && g.is_tool) return false;
-      if (storageFilter === "ssd" && (g.is_sd_card || g.is_non_steam)) {
+      if (storageFilter === "ssd" && g.is_sd_card) {
         return false;
       }
-      if (storageFilter === "sd" && (!g.is_sd_card || g.is_non_steam)) {
+      if (storageFilter === "sd" && !g.is_sd_card) {
         return false;
       }
       if (storageFilter === "non_steam" && !g.is_non_steam) return false;
@@ -269,13 +277,8 @@ export function GamesModsView({
           </div>
 
           <div className="flex items-center gap-2">
-            <label className="flex cursor-pointer items-center gap-1.5 text-xs text-[var(--text-muted)] select-none">
-              <input
-                type="checkbox"
-                checked={showTools}
-                onChange={(e) => setShowTools(e.target.checked)}
-                className="accent-[var(--accent-primary)]"
-              />
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors select-none">
+              <Checkbox checked={showTools} onCheckedChange={setShowTools} />
               Show Proton / Runtimes
             </label>
 
@@ -367,20 +370,19 @@ export function GamesModsView({
                         <span className="font-mono text-[11px] text-[var(--text-muted)]">
                           AppID {game.app_id}
                         </span>
-                        {game.is_non_steam ? (
+                        <Badge
+                          variant="default"
+                          className="px-1.5 py-0 text-[10px]"
+                        >
+                          <HardDrive className="mr-1 h-2.5 w-2.5" />
+                          {game.is_sd_card ? "microSD" : "SSD"}
+                        </Badge>
+                        {game.is_non_steam && (
                           <Badge
                             variant="warning"
                             className="px-1.5 py-0 text-[10px]"
                           >
                             Non-Steam
-                          </Badge>
-                        ) : (
-                          <Badge
-                            variant="default"
-                            className="px-1.5 py-0 text-[10px]"
-                          >
-                            <HardDrive className="mr-1 h-2.5 w-2.5" />
-                            {game.is_sd_card ? "microSD" : "SSD"}
                           </Badge>
                         )}
                         {game.has_compatdata && (
@@ -434,11 +436,7 @@ export function GamesModsView({
                             ? ` · ${formatBytes(selectedGame.size_on_disk)}`
                             : ""}
                           {" · "}
-                          {selectedGame.is_non_steam
-                            ? "Non-Steam Shortcut"
-                            : selectedGame.is_sd_card
-                              ? "microSD"
-                              : "Internal SSD"}
+                          {selectedGame.is_sd_card ? "microSD" : "Internal SSD"}
                         </p>
                       </div>
                     </div>
@@ -653,7 +651,6 @@ export function GamesModsView({
               <ModDeployPanel
                 host={host}
                 connected={connected}
-                active={active}
                 game={selectedGame}
               />
             </>

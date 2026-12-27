@@ -5,16 +5,10 @@ import { TaskProgressMessage } from "@/lib/protocol";
 interface AppsViewProps {
   host: string;
   connected: boolean;
-  active?: boolean;
   lastTaskEvent: TaskProgressMessage | null;
 }
 
-export function AppsView({
-  host,
-  connected,
-  active = true,
-  lastTaskEvent,
-}: AppsViewProps) {
+export function AppsView({ host, connected, lastTaskEvent }: AppsViewProps) {
   return (
     <div className="flex flex-col gap-4">
       <FlatpakPanel
@@ -22,7 +16,7 @@ export function AppsView({
         connected={connected}
         lastTaskEvent={lastTaskEvent}
       />
-      <AppImagePanel host={host} connected={connected} active={active} />
+      <AppImagePanel host={host} connected={connected} />
     </div>
   );
 }

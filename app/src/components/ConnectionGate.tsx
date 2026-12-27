@@ -1,0 +1,442 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import {
+  AlertCircle,
+  ArrowRight,
+  ChevronDown,
+  ChevronRight,
+  HelpCircle,
+  KeyRound,
+  Loader2,
+  Plug,
+  Radar,
+  Terminal,
+  Wifi,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  type ConnectionState,
+  type ConnectOptions,
+} from "@/hooks/useDeckSocket";
+
+export interface DiscoveredDeck {
+  name: string;
+  host: string;
+  port: number;
+}
+
+interface ConnectionGateProps {
+  host: string;
+  setHost: (host: string) => void;
+  status: ConnectionState;
+  hasSavedSession: boolean;
+  error: string | null;
+  clearError: () => void;
+  onConnect: (targetHost?: string, options?: ConnectOptions) => void;
+  onDisconnect: () => void;
+  onPair: (pin: string) => void;
+}
+
+export function ConnectionGate({
+  host,
+  setHost,
+  status,
+  hasSavedSession,
+  error,
+  clearError,
+  onConnect,
+  onDisconnect,
+  onPair,
+}: ConnectionGateProps) {
+  const [scanning, setScanning] = useState(false);
+  const [discovered, setDiscovered] = useState<DiscoveredDeck[]>([]);
+  const [scanNote, setScanNote] = useState<string | null>(null);
+  const [pinInput, setPinInput] = useState("");
+  const [showManual, setShowManual] = useState(false);
+  const [showSetupHelp, setShowSetupHelp] = useState(false);
+  const initialScanRanRef = useRef(false);
+
+  const scanDecks = useCallback(
+    async (autoConnectSingle: boolean) => {
+      setScanning(true);
+      setScanNote(null);
+      clearError();
+      try {
+        const decks = await invoke<DiscoveredDeck[]>("discover_decks", {
+          timeoutMs: 1500,
+        });
+        setDiscovered(decks);
+        if (decks.length === 1) {
+          const target = `${decks[0].host}:${decks[0].port}`;
+          setHost(target);
+          if (autoConnectSingle) {
+            onConnect(target);
+          } else {
+            setScanNote(`Found ${decks[0].name} on LAN`);
+          }
+        } else if (decks.length === 0) {
+          setScanNote(
+            "No Steam Deck found automatically on LAN. Make sure your Deck is awake and deck-agent is running.",
+          );
+          if (autoConnectSingle) {
+            setShowManual(true);
+          }
+        }
+      } catch {
+        setScanNote(
+          "Auto-discovery requires the Tauri desktop app. Enter your Deck address below.",
+        );
+        setShowManual(true);
+      } finally {
+        setScanning(false);
+      }
+    },
+    [clearError, onConnect, setHost],
+  );
+
+  // Passive background mDNS scan on first mount if not already auto-connecting
+  useEffect(() => {
+    if (initialScanRanRef.current) return;
+    if (status === "disconnected" && !hasSavedSession) {
+      initialScanRanRef.current = true;
+      void scanDecks(false);
+    }
+  }, [hasSavedSession, scanDecks, status]);
+
+  useEffect(() => {
+    if (status === "pairing_required") {
+      setPinInput("");
+    }
+  }, [status]);
+
+  const handleSubmitPin = () => {
+    if (pinInput.trim().length < 4) return;
+    onPair(pinInput);
+  };
+
+  return (
+    <div className="flex h-screen w-screen flex-col items-center justify-center bg-[var(--bg-base)] p-6 text-[var(--text-primary)]">
+      <div className="w-full max-w-md space-y-6">
+        {/* Brand Hero */}
+        <div className="flex flex-col items-center text-center space-y-3">
+          <div className="flex h-14 w-14 items-center justify-center rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/10 text-[var(--accent-primary)] shadow-lg shadow-[var(--accent-primary)]/5">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="h-7 w-7"
+              aria-hidden="true"
+            >
+              <rect x="2" y="6.5" width="20" height="11" rx="3.5" />
+              <rect
+                x="7"
+                y="9"
+                width="10"
+                height="6"
+                rx="1"
+                strokeWidth="1.5"
+              />
+              <circle
+                cx="4.6"
+                cy="10.2"
+                r="0.6"
+                fill="currentColor"
+                stroke="none"
+              />
+              <circle
+                cx="19.4"
+                cy="10.2"
+                r="0.6"
+                fill="currentColor"
+                stroke="none"
+              />
+              <circle
+                cx="4.6"
+                cy="13.4"
+                r="0.5"
+                fill="currentColor"
+                stroke="none"
+              />
+              <circle
+                cx="19.4"
+                cy="13.4"
+                r="0.5"
+                fill="currentColor"
+                stroke="none"
+              />
+            </svg>
+          </div>
+          <div className="space-y-1">
+            <h1 className="text-xl font-semibold tracking-tight">
+              DeckController
+            </h1>
+            <p className="text-sm text-[var(--text-muted)]">
+              Connect to your Steam Deck on the local network to get started.
+            </p>
+          </div>
+        </div>
+
+        {/* Main Centered Connection Card */}
+        <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 space-y-5">
+          {status === "connecting" ? (
+            <div className="flex flex-col items-center py-4 text-center space-y-4">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/10">
+                <Loader2 className="h-6 w-6 animate-spin text-[var(--accent-primary)]" />
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-medium">
+                  Connecting to Steam Deck...
+                </p>
+                <p className="font-mono text-xs text-[var(--text-muted)]">
+                  {host}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={onDisconnect}
+              >
+                Cancel
+              </Button>
+            </div>
+          ) : status === "pairing_required" ? (
+            <div className="space-y-4">
+              <div className="flex items-start gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/10 text-[var(--accent-primary)]">
+                  <KeyRound className="h-4 w-4" />
+                </div>
+                <div className="min-w-0 space-y-0.5">
+                  <h2 className="text-sm font-semibold">
+                    Pair with Steam Deck
+                  </h2>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Enter the 6-digit PIN from{" "}
+                    <code className="text-[var(--text-primary)]">
+                      ~/.config/deck-agent/config.toml
+                    </code>
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] px-3 py-1.5 text-xs">
+                <span className="text-[var(--text-muted)]">Target</span>
+                <span className="font-mono text-[var(--text-primary)]">
+                  {host}
+                </span>
+              </div>
+
+              <Input
+                value={pinInput}
+                onChange={(e) => setPinInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleSubmitPin();
+                }}
+                placeholder="000000"
+                className="h-11 text-center font-mono text-lg tracking-[0.35em]"
+                maxLength={6}
+                autoFocus
+              />
+
+              {error && (
+                <div className="flex items-start gap-2 rounded-md border border-[var(--state-error)]/40 bg-[var(--state-error)]/10 px-3 py-2 text-xs text-[var(--state-error)]">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="flex-1"
+                  onClick={onDisconnect}
+                >
+                  Back
+                </Button>
+                <Button
+                  type="button"
+                  className="flex-[2]"
+                  onClick={handleSubmitPin}
+                  disabled={pinInput.trim().length < 4}
+                >
+                  Pair & Connect
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {/* Primary Single Big CTA */}
+              <Button
+                type="button"
+                size="lg"
+                className="h-12 w-full text-sm font-semibold"
+                onClick={() => void scanDecks(true)}
+                disabled={scanning}
+              >
+                <Radar
+                  className={`h-5 w-5 ${scanning ? "animate-spin" : ""}`}
+                />
+                {scanning
+                  ? "Scanning LAN for Steam Deck..."
+                  : "Connect to Steam Deck"}
+              </Button>
+
+              {/* Quick reconnect to last saved host if available */}
+              {hasSavedSession && host && discovered.length === 0 && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="w-full justify-between"
+                  onClick={() => onConnect(host)}
+                  disabled={scanning}
+                >
+                  <span className="flex items-center gap-2 truncate">
+                    <Plug className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
+                    <span className="truncate font-mono text-xs">{host}</span>
+                  </span>
+                  <Badge variant="default" className="text-[10px]">
+                    Last connected
+                  </Badge>
+                </Button>
+              )}
+
+              {/* Discovered Steam Decks on LAN */}
+              {discovered.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-xs font-medium text-[var(--text-muted)]">
+                    Found on LAN
+                  </p>
+                  <div className="space-y-1.5">
+                    {discovered.map((d) => {
+                      const target = `${d.host}:${d.port}`;
+                      return (
+                        <button
+                          key={target}
+                          type="button"
+                          onClick={() => {
+                            setHost(target);
+                            onConnect(target);
+                          }}
+                          className="flex w-full items-center justify-between rounded-lg border border-[var(--border-default)] bg-[var(--bg-elevated)] px-3 py-2.5 text-left transition-colors hover:border-[var(--accent-primary)]/60 cursor-pointer"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <Wifi className="h-4 w-4 shrink-0 text-[var(--state-success)]" />
+                            <div className="min-w-0">
+                              <div className="truncate text-sm font-medium">
+                                {d.name}
+                              </div>
+                              <div className="truncate font-mono text-xs text-[var(--text-muted)]">
+                                {target}
+                              </div>
+                            </div>
+                          </div>
+                          <ArrowRight className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Error or Scan Note */}
+              {error && (
+                <div className="flex items-start gap-2 rounded-md border border-[var(--state-error)]/40 bg-[var(--state-error)]/10 px-3 py-2 text-xs text-[var(--state-error)]">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>{error}</span>
+                </div>
+              )}
+              {!error && scanNote && (
+                <p className="text-center text-xs text-[var(--text-muted)]">
+                  {scanNote}
+                </p>
+              )}
+
+              {/* Secondary Collapsible Controls */}
+              <div className="border-t border-[var(--border-default)] pt-3 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => setShowManual((prev) => !prev)}
+                    className="flex items-center gap-1 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                  >
+                    {showManual ? (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    )}
+                    Manual IP / Hostname
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowSetupHelp((prev) => !prev)}
+                    className="flex items-center gap-1 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                  >
+                    <HelpCircle className="h-3.5 w-3.5" />
+                    Setup guide
+                  </button>
+                </div>
+
+                {showManual && (
+                  <div className="flex gap-2">
+                    <Input
+                      value={host}
+                      onChange={(e) => {
+                        setHost(e.target.value);
+                        if (error) clearError();
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && host.trim()) {
+                          onConnect(host);
+                        }
+                      }}
+                      placeholder="steamdeck.local:39420"
+                      className="h-9 font-mono text-xs"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      className="h-9 shrink-0"
+                      onClick={() => onConnect(host)}
+                      disabled={!host.trim()}
+                    >
+                      <Plug className="h-3.5 w-3.5" />
+                      Connect
+                    </Button>
+                  </div>
+                )}
+
+                {showSetupHelp && (
+                  <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-base)] p-3 text-xs text-[var(--text-muted)] space-y-2">
+                    <div className="flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
+                      <Terminal className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                      First-time Steam Deck setup
+                    </div>
+                    <p>
+                      Install{" "}
+                      <code className="text-[var(--text-primary)]">
+                        deck-agent
+                      </code>{" "}
+                      over SSH from your laptop (both devices on the same
+                      Wi-Fi/LAN):
+                    </p>
+                    <pre className="overflow-x-auto rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--text-primary)]">
+                      make install-agent
+                    </pre>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
