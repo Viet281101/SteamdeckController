@@ -129,10 +129,10 @@ export function GamesModsView({
     const q = search.trim().toLowerCase();
     return games.filter((g) => {
       if (!showTools && g.is_tool) return false;
-      if (storageFilter === "ssd" && (g.is_sd_card || g.is_non_steam)) {
+      if (storageFilter === "ssd" && g.is_sd_card) {
         return false;
       }
-      if (storageFilter === "sd" && (!g.is_sd_card || g.is_non_steam)) {
+      if (storageFilter === "sd" && !g.is_sd_card) {
         return false;
       }
       if (storageFilter === "non_steam" && !g.is_non_steam) return false;
@@ -374,20 +374,19 @@ export function GamesModsView({
                         <span className="font-mono text-[11px] text-[var(--text-muted)]">
                           AppID {game.app_id}
                         </span>
-                        {game.is_non_steam ? (
+                        <Badge
+                          variant="default"
+                          className="px-1.5 py-0 text-[10px]"
+                        >
+                          <HardDrive className="mr-1 h-2.5 w-2.5" />
+                          {game.is_sd_card ? "microSD" : "SSD"}
+                        </Badge>
+                        {game.is_non_steam && (
                           <Badge
                             variant="warning"
                             className="px-1.5 py-0 text-[10px]"
                           >
                             Non-Steam
-                          </Badge>
-                        ) : (
-                          <Badge
-                            variant="default"
-                            className="px-1.5 py-0 text-[10px]"
-                          >
-                            <HardDrive className="mr-1 h-2.5 w-2.5" />
-                            {game.is_sd_card ? "microSD" : "SSD"}
                           </Badge>
                         )}
                         {game.has_compatdata && (
@@ -441,11 +440,7 @@ export function GamesModsView({
                             ? ` · ${formatBytes(selectedGame.size_on_disk)}`
                             : ""}
                           {" · "}
-                          {selectedGame.is_non_steam
-                            ? "Non-Steam Shortcut"
-                            : selectedGame.is_sd_card
-                              ? "microSD"
-                              : "Internal SSD"}
+                          {selectedGame.is_sd_card ? "microSD" : "Internal SSD"}
                         </p>
                       </div>
                     </div>
