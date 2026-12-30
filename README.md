@@ -1,5 +1,12 @@
 # SteamDeck Controller
 
+[![CI](https://img.shields.io/github/actions/workflow/status/Viet281101/SteamdeckController/ci.yml?branch=main&label=CI)](https://github.com/Viet281101/SteamdeckController/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Viet281101/SteamdeckController?include_prereleases)](https://github.com/Viet281101/SteamdeckController/releases)
+[![License](https://img.shields.io/github/license/Viet281101/SteamdeckController)](LICENSE)
+![Code Size](https://img.shields.io/github/languages/code-size/Viet281101/SteamdeckController)
+![Languages](https://img.shields.io/github/languages/count/Viet281101/SteamdeckController)
+![Created At](https://img.shields.io/github/created-at/Viet281101/SteamdeckController)
+
 A lightweight companion app and SteamOS background agent to control, configure, mod, and maintain your Steam Deck from any laptop, phone, or tablet on your local network—without ever leaving **Gaming Mode**.
 
 <!-- TODO: Replace placeholder with actual demo screenshot or GIF once captured on Steam Deck -->
