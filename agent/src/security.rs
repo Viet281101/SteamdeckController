@@ -1,4 +1,4 @@
-use crate::config::PublicPairedClient;
+use crate::config::{constant_time_eq, PublicPairedClient};
 use crate::http_auth::{require_bearer_token, HttpApiError};
 use crate::ws::AppState;
 use axum::extract::{ConnectInfo, Path, State};
@@ -291,6 +291,11 @@ pub async fn set_pin(
     if trimmed.len() != 6 || !trimmed.bytes().all(|b| b.is_ascii_digit()) {
         return Err(HttpApiError::bad_request(
             "new pairing PIN must be exactly 6 numeric digits",
+        ));
+    }
+    if constant_time_eq(trimmed.as_bytes(), req.current_pin.trim().as_bytes()) {
+        return Err(HttpApiError::bad_request(
+            "new pairing PIN must be different from the current PIN",
         ));
     }
 

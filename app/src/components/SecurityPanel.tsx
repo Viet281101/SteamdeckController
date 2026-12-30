@@ -119,6 +119,10 @@ export function SecurityPanel({ host, connected }: SecurityPanelProps) {
       setError("New pairing PIN must be exactly 6 numeric digits.");
       return;
     }
+    if (cleaned === cur) {
+      setError("New pairing PIN must be different from the current PIN.");
+      return;
+    }
     setSubmittingPin(true);
     setError(null);
     setFeedback(null);
