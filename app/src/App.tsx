@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useState } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useState } from "react";
 import {
   Battery,
   BatteryCharging,
@@ -6,6 +6,7 @@ import {
   Gamepad2,
   HardDrive,
   Home,
+  Loader2,
   Package,
   RefreshCw,
   Shield,
@@ -19,13 +20,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConnectionGate } from "@/components/ConnectionGate";
-import { HomeView } from "@/components/HomeView";
-import { RemoteInputView } from "@/components/RemoteInputView";
-import { AppsView } from "@/components/AppsView";
-import { VpnView } from "@/components/VpnView";
-import { GamesModsView } from "@/components/GamesModsView";
-import { MaintenanceView } from "@/components/MaintenanceView";
-import { TerminalView } from "@/components/TerminalView";
 import { useDeckSocket } from "@/hooks/useDeckSocket";
 import { setCurrentActiveTab, type NavTab } from "@/lib/activeTabStore";
 import { getSystemTelemetry, type TelemetryResponse } from "@/lib/api";
@@ -40,13 +34,58 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: React.ElementType }[] = [
   { id: "terminal", label: "Terminal", icon: Terminal },
 ];
 
-const MemoHomeView = memo(HomeView);
-const MemoRemoteInputView = memo(RemoteInputView);
-const MemoAppsView = memo(AppsView);
-const MemoVpnView = memo(VpnView);
-const MemoGamesModsView = memo(GamesModsView);
-const MemoMaintenanceView = memo(MaintenanceView);
-const MemoTerminalView = memo(TerminalView);
+const MemoHomeView = memo(
+  lazy(() =>
+    import("@/components/HomeView").then((m) => ({ default: m.HomeView })),
+  ),
+);
+const MemoRemoteInputView = memo(
+  lazy(() =>
+    import("@/components/RemoteInputView").then((m) => ({
+      default: m.RemoteInputView,
+    })),
+  ),
+);
+const MemoAppsView = memo(
+  lazy(() =>
+    import("@/components/AppsView").then((m) => ({ default: m.AppsView })),
+  ),
+);
+const MemoVpnView = memo(
+  lazy(() =>
+    import("@/components/VpnView").then((m) => ({ default: m.VpnView })),
+  ),
+);
+const MemoGamesModsView = memo(
+  lazy(() =>
+    import("@/components/GamesModsView").then((m) => ({
+      default: m.GamesModsView,
+    })),
+  ),
+);
+const MemoMaintenanceView = memo(
+  lazy(() =>
+    import("@/components/MaintenanceView").then((m) => ({
+      default: m.MaintenanceView,
+    })),
+  ),
+);
+const MemoTerminalView = memo(
+  lazy(() =>
+    import("@/components/TerminalView").then((m) => ({
+      default: m.TerminalView,
+    })),
+  ),
+);
+
+function TabLoadingFallback() {
+  return (
+    <div className="flex h-full items-center justify-center gap-2 text-xs text-[var(--text-muted)]">
+      <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-primary)]" />
+      Loading view...
+    </div>
+  );
+}
 
 const TelemetryPills = memo(function TelemetryPills({
   host,
@@ -412,11 +451,13 @@ export function App() {
                   : "invisible pointer-events-none z-0"
               }`}
             >
-              <MemoHomeView
-                host={deck.host}
-                connected={isConnected}
-                onNavigate={navigateToTab}
-              />
+              <Suspense fallback={<TabLoadingFallback />}>
+                <MemoHomeView
+                  host={deck.host}
+                  connected={isConnected}
+                  onNavigate={navigateToTab}
+                />
+              </Suspense>
             </div>
           )}
 
@@ -429,7 +470,9 @@ export function App() {
                   : "invisible pointer-events-none z-0"
               }`}
             >
-              <MemoRemoteInputView connected={isConnected} send={deck.send} />
+              <Suspense fallback={<TabLoadingFallback />}>
+                <MemoRemoteInputView connected={isConnected} send={deck.send} />
+              </Suspense>
             </div>
           )}
 
@@ -442,11 +485,13 @@ export function App() {
                   : "invisible pointer-events-none z-0"
               }`}
             >
-              <MemoAppsView
-                host={deck.host}
-                connected={isConnected}
-                lastTaskEvent={deck.lastTaskEvent}
-              />
+              <Suspense fallback={<TabLoadingFallback />}>
+                <MemoAppsView
+                  host={deck.host}
+                  connected={isConnected}
+                  lastTaskEvent={deck.lastTaskEvent}
+                />
+              </Suspense>
             </div>
           )}
 
@@ -459,7 +504,9 @@ export function App() {
                   : "invisible pointer-events-none z-0"
               }`}
             >
-              <MemoVpnView host={deck.host} connected={isConnected} />
+              <Suspense fallback={<TabLoadingFallback />}>
+                <MemoVpnView host={deck.host} connected={isConnected} />
+              </Suspense>
             </div>
           )}
 
@@ -472,11 +519,13 @@ export function App() {
                   : "invisible pointer-events-none z-0"
               }`}
             >
-              <MemoGamesModsView
-                host={deck.host}
-                connected={isConnected}
-                initialSelectedAppId={selectedGameAppId}
-              />
+              <Suspense fallback={<TabLoadingFallback />}>
+                <MemoGamesModsView
+                  host={deck.host}
+                  connected={isConnected}
+                  initialSelectedAppId={selectedGameAppId}
+                />
+              </Suspense>
             </div>
           )}
 
@@ -489,7 +538,9 @@ export function App() {
                   : "invisible pointer-events-none z-0"
               }`}
             >
-              <MemoMaintenanceView host={deck.host} connected={isConnected} />
+              <Suspense fallback={<TabLoadingFallback />}>
+                <MemoMaintenanceView host={deck.host} connected={isConnected} />
+              </Suspense>
             </div>
           )}
 
@@ -502,11 +553,13 @@ export function App() {
                   : "invisible pointer-events-none z-0"
               }`}
             >
-              <MemoTerminalView
-                host={deck.host}
-                connected={isConnected}
-                active={activeTab === "terminal"}
-              />
+              <Suspense fallback={<TabLoadingFallback />}>
+                <MemoTerminalView
+                  host={deck.host}
+                  connected={isConnected}
+                  active={activeTab === "terminal"}
+                />
+              </Suspense>
             </div>
           )}
         </main>

@@ -11,6 +11,24 @@ export default defineConfig({
     },
   },
   clearScreen: false,
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return;
+          if (id.includes("@xterm/")) return "xterm-vendor";
+          if (id.includes("lucide-react")) return "lucide-vendor";
+          if (
+            id.includes("/react/") ||
+            id.includes("/react-dom/") ||
+            id.includes("/scheduler/")
+          ) {
+            return "react-vendor";
+          }
+        },
+      },
+    },
+  },
   server: {
     port: 1420,
     strictPort: true,
