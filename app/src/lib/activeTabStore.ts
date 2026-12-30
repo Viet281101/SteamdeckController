@@ -6,7 +6,8 @@ export type NavTab =
   | "games"
   | "maintenance"
   | "security"
-  | "terminal";
+  | "terminal"
+  | "help";
 
 let currentActiveTab: NavTab = "home";
 

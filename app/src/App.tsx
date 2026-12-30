@@ -5,6 +5,7 @@ import {
   Cpu,
   Gamepad2,
   HardDrive,
+  HelpCircle,
   Home,
   Loader2,
   Lock,
@@ -83,6 +84,13 @@ const MemoTerminalView = memo(
   lazy(() =>
     import("@/components/TerminalView").then((m) => ({
       default: m.TerminalView,
+    })),
+  ),
+);
+const MemoHelpView = memo(
+  lazy(() =>
+    import("@/components/HelpView").then((m) => ({
+      default: m.HelpView,
     })),
   ),
 );
@@ -375,6 +383,21 @@ export function App() {
             );
           })}
         </nav>
+
+        <div className="mt-2 border-t border-[var(--border-default)] pt-2">
+          <button
+            type="button"
+            onClick={() => navigateToTab("help")}
+            className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors cursor-pointer ${
+              activeTab === "help"
+                ? "bg-[var(--bg-elevated)] text-[var(--accent-primary)] font-medium"
+                : "text-[var(--text-muted)] hover:bg-[var(--bg-elevated)]/60 hover:text-[var(--text-primary)]"
+            }`}
+          >
+            <HelpCircle className="h-4 w-4 shrink-0" />
+            Help & Guide
+          </button>
+        </div>
       </aside>
 
       {/* Main Area */}
@@ -583,6 +606,21 @@ export function App() {
                   connected={isConnected}
                   active={activeTab === "terminal"}
                 />
+              </Suspense>
+            </div>
+          )}
+
+          {visitedTabs.has("help") && (
+            <div
+              aria-hidden={activeTab !== "help"}
+              className={`absolute inset-0 overflow-y-auto p-4 [contain:strict] ${
+                activeTab === "help"
+                  ? "visible z-10"
+                  : "invisible pointer-events-none z-0"
+              }`}
+            >
+              <Suspense fallback={<TabLoadingFallback />}>
+                <MemoHelpView host={deck.host} onNavigate={navigateToTab} />
               </Suspense>
             </div>
           )}
