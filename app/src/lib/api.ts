@@ -896,3 +896,48 @@ export function getDeckOverview(host: string): Promise<DeckOverviewResponse> {
 export function getNotableLogs(host: string): Promise<NotableLogsResponse> {
   return apiRequest<NotableLogsResponse>(host, "/api/logs/notable");
 }
+
+export interface PairedClientEntry {
+  id: string;
+  name: string;
+  paired_at: number;
+  last_seen_at: number;
+  last_ip: string | null;
+  is_current: boolean;
+}
+
+export interface PairedClientsResponse {
+  clients: PairedClientEntry[];
+}
+
+export interface RevokeClientResponse {
+  revoked: boolean;
+  client_id: string;
+}
+
+export interface RotatePinResponse {
+  pairing_pin: string;
+}
+
+export function listPairedClients(
+  host: string,
+): Promise<PairedClientsResponse> {
+  return apiRequest<PairedClientsResponse>(host, "/api/security/clients");
+}
+
+export function revokePairedClient(
+  host: string,
+  clientId: string,
+): Promise<RevokeClientResponse> {
+  return apiRequest<RevokeClientResponse>(
+    host,
+    `/api/security/clients/${encodeURIComponent(clientId)}`,
+    { method: "DELETE" },
+  );
+}
+
+export function rotatePairingPin(host: string): Promise<RotatePinResponse> {
+  return apiRequest<RotatePinResponse>(host, "/api/security/pin/rotate", {
+    method: "POST",
+  });
+}

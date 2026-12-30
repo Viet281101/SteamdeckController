@@ -1,6 +1,10 @@
+use crate::config::constant_time_eq;
+use crate::http_auth::HttpApiError;
+use crate::security::validate_ws_origin;
 use crate::ws::AppState;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::State;
+use axum::http::HeaderMap;
 use axum::response::IntoResponse;
 use futures_util::{SinkExt, StreamExt};
 use portable_pty::{native_pty_system, CommandBuilder, PtySize};
@@ -8,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::time::Duration;
-use tokio::sync::mpsc;
+use tokio::sync::{broadcast, mpsc};
 use tracing::{info, warn};
 
 #[derive(Debug, Deserialize)]
@@ -72,14 +76,17 @@ async fn send_json(
 }
 
 pub async fn terminal_ws_handler(
+    headers: HeaderMap,
     ws: WebSocketUpgrade,
     State(state): State<AppState>,
-) -> impl IntoResponse {
-    ws.on_upgrade(move |socket| handle_terminal_socket(socket, state))
+) -> Result<impl IntoResponse, HttpApiError> {
+    validate_ws_origin(&headers, state.port)?;
+    Ok(ws.on_upgrade(move |socket| handle_terminal_socket(socket, state)))
 }
 
 async fn handle_terminal_socket(socket: WebSocket, state: AppState) {
     let (mut ws_tx, mut ws_rx) = socket.split();
+    let mut revoked_rx = state.revoked_tokens.subscribe();
 
     // Step 1: Wait up to 10s for an authenticated `auth` frame
     let auth_frame = tokio::time::timeout(Duration::from_secs(10), async {
@@ -104,7 +111,7 @@ async fn handle_terminal_socket(socket: WebSocket, state: AppState) {
         return;
     };
 
-    let (cols, rows) = match serde_json::from_str::<TermClientMsg>(&raw_auth) {
+    let (auth_token, cols, rows) = match serde_json::from_str::<TermClientMsg>(&raw_auth) {
         Ok(TermClientMsg::Auth { token, cols, rows }) => {
             let valid = state.config.read().await.is_valid_token(&token);
             if !valid {
@@ -118,7 +125,7 @@ async fn handle_terminal_socket(socket: WebSocket, state: AppState) {
                 .await;
                 return;
             }
-            (cols.unwrap_or(100), rows.unwrap_or(28))
+            (token, cols.unwrap_or(100), rows.unwrap_or(28))
         }
         _ => {
             let _ = send_json(
@@ -282,6 +289,26 @@ async fn handle_terminal_socket(socket: WebSocket, state: AppState) {
                     Some(Ok(Message::Close(_))) | None => break,
                     Some(Ok(_)) => {}
                     Some(Err(_)) => break,
+                }
+            }
+            revoked = revoked_rx.recv() => {
+                match revoked {
+                    Ok(revoked_tok) => {
+                        if constant_time_eq(auth_token.as_bytes(), revoked_tok.as_bytes()) {
+                            let _ = send_json(
+                                &mut ws_tx,
+                                &TermServerMsg::Error {
+                                    code: "UNAUTHORIZED".into(),
+                                    message: "session revoked".into(),
+                                },
+                            )
+                            .await;
+                            info!("terminating PTY session for revoked client");
+                            break;
+                        }
+                    }
+                    Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(broadcast::error::RecvError::Closed) => break,
                 }
             }
         }

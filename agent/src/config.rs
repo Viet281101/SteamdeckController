@@ -4,6 +4,73 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PairedClientInfo {
+    pub id: String,
+    pub name: String,
+    pub paired_at: u64,
+    pub last_seen_at: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_ip: Option<String>,
+}
+
+/// Backward-compatible config entry: legacy `token = "client_name"` strings
+/// deserialize cleanly and upgrade to `Detailed` on the next save.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum PairedClientEntry {
+    Legacy(String),
+    Detailed(PairedClientInfo),
+}
+
+impl PairedClientEntry {
+    pub fn into_detailed(self) -> PairedClientInfo {
+        match self {
+            Self::Legacy(name) => {
+                let now = now_unix_secs();
+                PairedClientInfo {
+                    id: generate_client_id(),
+                    name,
+                    paired_at: now,
+                    last_seen_at: now,
+                    last_ip: None,
+                }
+            }
+            Self::Detailed(info) => info,
+        }
+    }
+
+    pub fn as_detailed(&self) -> Option<&PairedClientInfo> {
+        match self {
+            Self::Detailed(info) => Some(info),
+            Self::Legacy(_) => None,
+        }
+    }
+
+    pub fn as_detailed_mut(&mut self) -> &mut PairedClientInfo {
+        if matches!(self, Self::Legacy(_)) {
+            let upgraded = self.clone().into_detailed();
+            *self = Self::Detailed(upgraded);
+        }
+        match self {
+            Self::Detailed(info) => info,
+            Self::Legacy(_) => unreachable!(),
+        }
+    }
+}
+
+/// Public client metadata returned by `/api/security/clients` (never includes raw tokens).
+#[derive(Debug, Clone, Serialize)]
+pub struct PublicPairedClient {
+    pub id: String,
+    pub name: String,
+    pub paired_at: u64,
+    pub last_seen_at: u64,
+    pub last_ip: Option<String>,
+    pub is_current: bool,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AgentConfig {
@@ -11,7 +78,7 @@ pub struct AgentConfig {
     pub device_name: String,
     pub pairing_pin: String,
     #[serde(default)]
-    pub paired_clients: HashMap<String, String>, // token -> client_name
+    pub paired_clients: HashMap<String, PairedClientEntry>, // token -> client info
 }
 
 impl Default for AgentConfig {
@@ -38,14 +105,22 @@ impl AgentConfig {
         if path.exists() {
             let raw = fs::read_to_string(path)
                 .with_context(|| format!("failed to read config at {}", path.display()))?;
-            let cfg: Self = toml::from_str(&raw)
+            let mut cfg: Self = toml::from_str(&raw)
                 .with_context(|| format!("failed to parse config at {}", path.display()))?;
+            cfg.normalize_entries();
             return Ok(cfg);
         }
 
         let cfg = Self::default();
         cfg.save(path)?;
         Ok(cfg)
+    }
+
+    /// Upgrade any legacy string entries into `Detailed` records in memory.
+    fn normalize_entries(&mut self) {
+        for entry in self.paired_clients.values_mut() {
+            let _ = entry.as_detailed_mut();
+        }
     }
 
     pub fn save(&self, path: &Path) -> Result<()> {
@@ -64,16 +139,125 @@ impl AgentConfig {
         Ok(())
     }
 
-    pub fn register_client(&mut self, client_name: String, path: &Path) -> Result<String> {
+    pub fn verify_pin(&self, candidate: &str) -> bool {
+        constant_time_eq(self.pairing_pin.as_bytes(), candidate.as_bytes())
+    }
+
+    pub fn is_valid_token(&self, token: &str) -> bool {
+        let mut matched = false;
+        for stored in self.paired_clients.keys() {
+            if constant_time_eq(stored.as_bytes(), token.as_bytes()) {
+                matched = true;
+            }
+        }
+        matched
+    }
+
+    pub fn register_client(
+        &mut self,
+        client_name: String,
+        last_ip: Option<String>,
+        path: &Path,
+    ) -> Result<String> {
         let token = generate_token();
-        self.paired_clients.insert(token.clone(), client_name);
+        let now = now_unix_secs();
+        let trimmed = client_name.trim();
+        let name = if trimmed.is_empty() {
+            "Desktop-Client".to_string()
+        } else {
+            trimmed.chars().take(64).collect()
+        };
+        let record = PairedClientInfo {
+            id: generate_client_id(),
+            name,
+            paired_at: now,
+            last_seen_at: now,
+            last_ip,
+        };
+        self.paired_clients
+            .insert(token.clone(), PairedClientEntry::Detailed(record));
         self.save(path)?;
         Ok(token)
     }
 
-    pub fn is_valid_token(&self, token: &str) -> bool {
-        self.paired_clients.contains_key(token)
+    pub fn touch_client(&mut self, token: &str, last_ip: Option<String>) {
+        if let Some(entry) = self.paired_clients.get_mut(token) {
+            let info = entry.as_detailed_mut();
+            info.last_seen_at = now_unix_secs();
+            if last_ip.is_some() {
+                info.last_ip = last_ip;
+            }
+        }
     }
+
+    pub fn list_clients(&self, current_token: Option<&str>) -> Vec<PublicPairedClient> {
+        let mut list: Vec<PublicPairedClient> = self
+            .paired_clients
+            .iter()
+            .filter_map(|(token, entry)| {
+                let info = entry.as_detailed()?;
+                let is_current = current_token
+                    .map(|cur| constant_time_eq(token.as_bytes(), cur.as_bytes()))
+                    .unwrap_or(false);
+                Some(PublicPairedClient {
+                    id: info.id.clone(),
+                    name: info.name.clone(),
+                    paired_at: info.paired_at,
+                    last_seen_at: info.last_seen_at,
+                    last_ip: info.last_ip.clone(),
+                    is_current,
+                })
+            })
+            .collect();
+        list.sort_by(|a, b| {
+            b.is_current
+                .cmp(&a.is_current)
+                .then_with(|| b.last_seen_at.cmp(&a.last_seen_at))
+        });
+        list
+    }
+
+    pub fn revoke_client_by_id(&mut self, client_id: &str, path: &Path) -> Result<Option<String>> {
+        let target_token = self.paired_clients.iter().find_map(|(token, entry)| {
+            entry
+                .as_detailed()
+                .filter(|info| info.id == client_id)
+                .map(|_| token.clone())
+        });
+
+        let Some(token) = target_token else {
+            return Ok(None);
+        };
+
+        self.paired_clients.remove(&token);
+        self.save(path)?;
+        Ok(Some(token))
+    }
+
+    pub fn rotate_pin(&mut self, path: &Path) -> Result<String> {
+        let new_pin = generate_pin();
+        self.pairing_pin = new_pin.clone();
+        self.save(path)?;
+        Ok(new_pin)
+    }
+}
+
+pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (x, y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+fn now_unix_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 fn generate_pin() -> String {
@@ -87,10 +271,66 @@ fn generate_token() -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+fn generate_client_id() -> String {
+    let mut rng = rand::thread_rng();
+    let bytes: [u8; 6] = rng.gen();
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
 fn default_hostname() -> String {
     fs::read_to_string("/etc/hostname")
         .ok()
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "steamdeck".to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn constant_time_eq_works() {
+        assert!(constant_time_eq(b"123456", b"123456"));
+        assert!(!constant_time_eq(b"123456", b"123457"));
+        assert!(!constant_time_eq(b"123456", b"12345"));
+    }
+
+    #[test]
+    fn loads_legacy_paired_clients_and_upgrades() {
+        let tmp =
+            std::env::temp_dir().join(format!("deck-agent-cfg-test-{}.toml", generate_client_id()));
+        let legacy_toml = r#"
+port = 39420
+device_name = "steamdeck"
+pairing_pin = "654321"
+
+[paired_clients]
+"abcdef123456" = "Ubuntu-Laptop"
+"#;
+        fs::write(&tmp, legacy_toml).unwrap();
+
+        let mut cfg = AgentConfig::load_or_create(&tmp).unwrap();
+        assert!(cfg.verify_pin("654321"));
+        assert!(cfg.is_valid_token("abcdef123456"));
+
+        let clients = cfg.list_clients(Some("abcdef123456"));
+        assert_eq!(clients.len(), 1);
+        assert_eq!(clients[0].name, "Ubuntu-Laptop");
+        assert!(clients[0].is_current);
+
+        // Save in upgraded format and reload cleanly
+        cfg.save(&tmp).unwrap();
+        let reloaded = AgentConfig::load_or_create(&tmp).unwrap();
+        assert!(reloaded.is_valid_token("abcdef123456"));
+        assert_eq!(reloaded.list_clients(None)[0].name, "Ubuntu-Laptop");
+
+        // Revoke by id
+        let client_id = clients[0].id.clone();
+        let revoked = cfg.revoke_client_by_id(&client_id, &tmp).unwrap();
+        assert_eq!(revoked.as_deref(), Some("abcdef123456"));
+        assert!(!cfg.is_valid_token("abcdef123456"));
+
+        let _ = fs::remove_file(&tmp);
+    }
 }

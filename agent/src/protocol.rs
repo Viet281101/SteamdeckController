@@ -7,6 +7,8 @@ pub enum AgentError {
     Unauthorized(String),
     #[error("invalid pin")]
     InvalidPin,
+    #[error("too many invalid PIN attempts; retry in {retry_after_secs}s")]
+    RateLimited { retry_after_secs: u64 },
     #[error("invalid payload: {0}")]
     InvalidPayload(String),
 }
@@ -16,15 +18,22 @@ impl AgentError {
         match self {
             Self::Unauthorized(_) => "UNAUTHORIZED",
             Self::InvalidPin => "INVALID_PIN",
+            Self::RateLimited { .. } => "RATE_LIMITED",
             Self::InvalidPayload(_) => "INVALID_PAYLOAD",
         }
     }
 
     pub fn to_server_message(&self) -> ServerMessage {
+        let details = match self {
+            Self::RateLimited { retry_after_secs } => {
+                Some(serde_json::json!({ "retry_after_secs": retry_after_secs }))
+            }
+            _ => None,
+        };
         ServerMessage::Error {
             code: self.code().to_string(),
             message: self.to_string(),
-            details: None,
+            details,
         }
     }
 }
@@ -158,5 +167,14 @@ mod tests {
         let val = serde_json::to_value(&msg).unwrap();
         assert_eq!(val["type"], "error");
         assert_eq!(val["code"], "INVALID_PIN");
+
+        let rl = AgentError::RateLimited {
+            retry_after_secs: 60,
+        }
+        .to_server_message();
+        let rl_val = serde_json::to_value(&rl).unwrap();
+        assert_eq!(rl_val["type"], "error");
+        assert_eq!(rl_val["code"], "RATE_LIMITED");
+        assert_eq!(rl_val["details"]["retry_after_secs"], 60);
     }
 }

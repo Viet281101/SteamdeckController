@@ -17,6 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { getCurrentActiveTab } from "@/lib/activeTabStore";
+import { isTauri } from "@/lib/platform";
 import {
   deployGameMod,
   detectInstalledMods,
@@ -125,7 +126,7 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
 
   // Tauri native drag-and-drop (reliable on Linux WebKit)
   useEffect(() => {
-    if (!connected) return;
+    if (!connected || !isTauri()) return;
     let unlisten: (() => void) | null = null;
     let cancelled = false;
 

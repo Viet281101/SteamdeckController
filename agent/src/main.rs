@@ -10,12 +10,15 @@ mod mod_config;
 mod mods;
 mod overview;
 mod protocol;
+mod security;
 mod shortcuts;
 mod steam_vdf;
 mod telemetry;
 mod terminal;
 mod uinput;
 mod vpn;
+#[cfg(feature = "embed-web")]
+mod web_ui;
 mod ws;
 
 use anyhow::Result;
@@ -26,10 +29,10 @@ use axum::{
 };
 use config::AgentConfig;
 use mdns::MdnsAdvertiser;
+use security::PairingGuard;
 use std::net::SocketAddr;
 use std::sync::Arc;
-use tokio::sync::{broadcast, RwLock};
-use tower_http::cors::CorsLayer;
+use tokio::sync::{broadcast, Mutex, RwLock};
 use tracing::info;
 use uinput::InputHandle;
 use ws::{ws_handler, AppState};
@@ -57,11 +60,15 @@ async fn main() -> Result<()> {
     let _mdns = MdnsAdvertiser::start(&device_name, port)?;
 
     let (events, _) = broadcast::channel(128);
+    let (revoked_tokens, _) = broadcast::channel(32);
     let state = AppState {
+        port,
         config: Arc::new(RwLock::new(cfg)),
         config_path,
         input,
         events,
+        pairing_guard: Arc::new(Mutex::new(PairingGuard::default())),
+        revoked_tokens,
     };
 
     let app = Router::new()
@@ -137,12 +144,27 @@ async fn main() -> Result<()> {
             "/api/maintenance/orphans/clean",
             post(maintenance::clean_orphans),
         )
-        .layer(CorsLayer::permissive())
+        .route("/api/security/clients", get(security::list_clients))
+        .route(
+            "/api/security/clients/{client_id}",
+            delete(security::revoke_client),
+        )
+        .route("/api/security/pin/rotate", post(security::rotate_pin))
+        .layer(security::cors_layer(port))
         .with_state(state);
+
+    #[cfg(feature = "embed-web")]
+    let app = app.fallback(web_ui::static_handler);
 
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
     let listener = tokio::net::TcpListener::bind(addr).await?;
     info!("deck-agent listening on ws://{addr}/ws");
-    axum::serve(listener, app).await?;
+    #[cfg(feature = "embed-web")]
+    info!("embedded LAN Web UI enabled at http://{addr}/");
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await?;
     Ok(())
 }

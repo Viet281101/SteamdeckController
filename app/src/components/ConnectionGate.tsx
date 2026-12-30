@@ -16,6 +16,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { isEmbeddedWebUi, isTauri } from "@/lib/platform";
 import {
   type ConnectionState,
   type ConnectOptions,
@@ -33,6 +34,7 @@ interface ConnectionGateProps {
   status: ConnectionState;
   hasSavedSession: boolean;
   error: string | null;
+  rateLimitUntil: number | null;
   clearError: () => void;
   onConnect: (targetHost?: string, options?: ConnectOptions) => void;
   onDisconnect: () => void;
@@ -45,18 +47,45 @@ export function ConnectionGate({
   status,
   hasSavedSession,
   error,
+  rateLimitUntil,
   clearError,
   onConnect,
   onDisconnect,
   onPair,
 }: ConnectionGateProps) {
+  const tauriRuntime = isTauri();
+  const embeddedWeb = isEmbeddedWebUi();
   const [scanning, setScanning] = useState(false);
   const [discovered, setDiscovered] = useState<DiscoveredDeck[]>([]);
   const [scanNote, setScanNote] = useState<string | null>(null);
   const [pinInput, setPinInput] = useState("");
-  const [showManual, setShowManual] = useState(false);
+  const [showManual, setShowManual] = useState(!tauriRuntime && !embeddedWeb);
   const [showSetupHelp, setShowSetupHelp] = useState(false);
+  const [lockoutSecs, setLockoutSecs] = useState(0);
   const initialScanRanRef = useRef(false);
+
+  useEffect(() => {
+    if (!rateLimitUntil) {
+      setLockoutSecs(0);
+      return;
+    }
+    const update = () => {
+      const remaining = Math.ceil((rateLimitUntil - Date.now()) / 1000);
+      if (remaining <= 0) {
+        setLockoutSecs(0);
+        return false;
+      }
+      setLockoutSecs(remaining);
+      return true;
+    };
+    if (!update()) return;
+    const timer = window.setInterval(() => {
+      if (!update()) {
+        window.clearInterval(timer);
+      }
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [rateLimitUntil]);
 
   const scanDecks = useCallback(
     async (autoConnectSingle: boolean) => {
@@ -96,14 +125,14 @@ export function ConnectionGate({
     [clearError, onConnect, setHost],
   );
 
-  // Passive background mDNS scan on first mount if not already auto-connecting
+  // Passive background mDNS scan on first mount (Tauri desktop only)
   useEffect(() => {
-    if (initialScanRanRef.current) return;
+    if (!tauriRuntime || initialScanRanRef.current) return;
     if (status === "disconnected" && !hasSavedSession) {
       initialScanRanRef.current = true;
       void scanDecks(false);
     }
-  }, [hasSavedSession, scanDecks, status]);
+  }, [hasSavedSession, scanDecks, status, tauriRuntime]);
 
   useEffect(() => {
     if (status === "pairing_required") {
@@ -112,7 +141,7 @@ export function ConnectionGate({
   }, [status]);
 
   const handleSubmitPin = () => {
-    if (pinInput.trim().length < 4) return;
+    if (lockoutSecs > 0 || pinInput.trim().length < 4) return;
     onPair(pinInput);
   };
 
@@ -263,30 +292,49 @@ export function ConnectionGate({
                   type="button"
                   className="flex-[2]"
                   onClick={handleSubmitPin}
-                  disabled={pinInput.trim().length < 4}
+                  disabled={lockoutSecs > 0 || pinInput.trim().length < 4}
                 >
-                  Pair & Connect
-                  <ArrowRight className="h-4 w-4" />
+                  {lockoutSecs > 0 ? (
+                    `Locked out (${lockoutSecs}s)`
+                  ) : (
+                    <>
+                      Pair & Connect
+                      <ArrowRight className="h-4 w-4" />
+                    </>
+                  )}
                 </Button>
               </div>
             </div>
           ) : (
             <div className="space-y-4">
               {/* Primary Single Big CTA */}
-              <Button
-                type="button"
-                size="lg"
-                className="h-12 w-full text-sm font-semibold"
-                onClick={() => void scanDecks(true)}
-                disabled={scanning}
-              >
-                <Radar
-                  className={`h-5 w-5 ${scanning ? "animate-spin" : ""}`}
-                />
-                {scanning
-                  ? "Scanning LAN for Steam Deck..."
-                  : "Connect to Steam Deck"}
-              </Button>
+              {tauriRuntime ? (
+                <Button
+                  type="button"
+                  size="lg"
+                  className="h-12 w-full text-sm font-semibold"
+                  onClick={() => void scanDecks(true)}
+                  disabled={scanning}
+                >
+                  <Radar
+                    className={`h-5 w-5 ${scanning ? "animate-spin" : ""}`}
+                  />
+                  {scanning
+                    ? "Scanning LAN for Steam Deck..."
+                    : "Connect to Steam Deck"}
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="lg"
+                  className="h-12 w-full text-sm font-semibold"
+                  onClick={() => onConnect(host)}
+                  disabled={!host.trim()}
+                >
+                  <Plug className="h-5 w-5" />
+                  {embeddedWeb ? `Connect to ${host}` : "Connect to Steam Deck"}
+                </Button>
+              )}
 
               {/* Quick reconnect to last saved host if available */}
               {hasSavedSession && host && discovered.length === 0 && (

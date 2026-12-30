@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { readTextFromClipboard } from "@/lib/platform";
 import { ClientMessage, GamepadButton, MouseButton } from "@/lib/protocol";
 
 interface RemoteInputViewProps {
@@ -151,14 +152,20 @@ export function RemoteInputView({ connected, send }: RemoteInputViewProps) {
   const handlePasteFromClipboard = async () => {
     if (!connected) return;
     setClipboardNotice(null);
-    try {
-      const clip = await navigator.clipboard.readText();
-      if (clip) {
-        send({ type: "text_paste", text: clip });
+    const result = await readTextFromClipboard();
+    if (result.ok) {
+      if (result.text) {
+        send({ type: "text_paste", text: result.text });
       } else {
         setClipboardNotice("Clipboard is empty.");
       }
-    } catch {
+      return;
+    }
+    if (result.reason === "insecure_context") {
+      setClipboardNotice(
+        "Direct clipboard read requires the Tauri desktop app or HTTPS — paste into the text box below and press Send.",
+      );
+    } else {
       setClipboardNotice(
         "Clipboard access blocked — paste into the box instead.",
       );

@@ -1,0 +1,164 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0) — used only for manual dispatch"
+        required: true
+        default: "v0.1.0"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-agent:
+    name: Build deck-agent (x86_64-unknown-linux-musl + embed-web)
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install musl-tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Setup Rust (x86_64-unknown-linux-musl)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+
+      - name: Cache Cargo dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            agent/target/
+          key: release-agent-${{ hashFiles('agent/Cargo.lock') }}
+          restore-keys: |
+            release-agent-
+
+      - name: Build frontend bundle for embed-web
+        working-directory: app
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build static deck-agent binary
+        run: |
+          cargo build --release \
+            --target x86_64-unknown-linux-musl \
+            --features embed-web \
+            --manifest-path agent/Cargo.toml
+
+      - name: Package binary & SHA-256 checksum
+        run: |
+          mkdir -p dist-release
+          cp agent/target/x86_64-unknown-linux-musl/release/deck-agent dist-release/deck-agent-linux-x86_64-musl
+          strip dist-release/deck-agent-linux-x86_64-musl || true
+          (cd dist-release && sha256sum deck-agent-linux-x86_64-musl > deck-agent-linux-x86_64-musl.sha256)
+          ls -lh dist-release/
+
+      - name: Upload deck-agent artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: deck-agent-linux-x86_64-musl
+          path: dist-release/*
+
+  build-desktop:
+    name: Build Tauri Desktop (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ubuntu-22.04
+            target: linux
+          - platform: windows-latest
+            target: windows
+          - platform: macos-latest
+            target: macos
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux Tauri dependencies
+        if: matrix.target == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libssl-dev \
+            pkg-config
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install frontend dependencies
+        working-directory: app
+        run: npm ci
+
+      - name: Build Tauri desktop bundle
+        working-directory: app
+        run: npm run tauri build
+
+      - name: Collect desktop installers
+        shell: bash
+        run: |
+          mkdir -p dist-desktop
+          find app/src-tauri/target/release/bundle \
+            -type f \( -name "*.AppImage" -o -name "*.deb" -o -name "*.msi" -o -name "*.exe" -o -name "*.dmg" \) \
+            -exec cp {} dist-desktop/ \;
+          ls -lh dist-desktop/
+
+      - name: Upload desktop artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.target }}
+          path: dist-desktop/*
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-agent, build-desktop]
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Download all release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: List release assets
+        run: ls -lh release-assets/
+
+      - name: Create / Update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          generate_release_notes: true
+          files: release-assets/*

@@ -13,6 +13,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { SecurityPanel } from "@/components/SecurityPanel";
 import {
   cleanOrphanedData,
   getStorageOverview,
@@ -491,6 +492,9 @@ export function MaintenanceView({ host, connected }: MaintenanceViewProps) {
           </p>
         </CardContent>
       </Card>
+
+      {/* Security & Paired Devices */}
+      <SecurityPanel host={host} connected={connected} />
 
       {/* Destructive Action Confirmation Modal (backdrop blur per ui-context.md) */}
       {confirmOpen && (

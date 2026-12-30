@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { GameThumbnail } from "@/components/GameThumbnail";
 import { ModDeployPanel } from "@/components/ModDeployPanel";
 import { ModManagerPanel } from "@/components/ModManagerPanel";
+import { copyTextToClipboard } from "@/lib/platform";
 import {
   listSteamGames,
   setGameLaunchOptions,
@@ -169,13 +170,13 @@ export function GamesModsView({
   }, [selectedGame?.app_id, selectedGame?.launch_options]);
 
   const handleCopy = async (key: string, text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
+    const ok = await copyTextToClipboard(text);
+    if (ok) {
       setCopiedKey(key);
       window.setTimeout(() => {
         setCopiedKey((prev) => (prev === key ? null : prev));
       }, 1500);
-    } catch {
+    } else {
       setError("Could not copy path to clipboard.");
     }
   };

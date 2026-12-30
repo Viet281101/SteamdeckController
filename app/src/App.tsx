@@ -185,14 +185,19 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Enter workspace once connected; return to gate if re-pairing is required
+  // Enter workspace once connected; return to gate if re-pairing is required or session revoked
   useEffect(() => {
     if (deck.status === "connected") {
       setEnteredWorkspace(true);
-    } else if (deck.status === "pairing_required") {
+    } else if (
+      deck.status === "pairing_required" ||
+      (deck.status === "disconnected" &&
+        !deck.hasSavedSession &&
+        !deck.reconnecting)
+    ) {
       setEnteredWorkspace(false);
     }
-  }, [deck.status]);
+  }, [deck.hasSavedSession, deck.reconnecting, deck.status]);
 
   const handleDisconnect = () => {
     deck.disconnect();
@@ -207,6 +212,7 @@ export function App() {
         status={deck.status}
         hasSavedSession={deck.hasSavedSession}
         error={deck.error}
+        rateLimitUntil={deck.rateLimitUntil}
         clearError={deck.clearError}
         onConnect={deck.connect}
         onDisconnect={deck.disconnect}

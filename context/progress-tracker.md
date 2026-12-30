@@ -4,11 +4,11 @@ Update this file after every meaningful implementation change.
 
 ## Current Phase
 
-- **Phase 4: Onboarding Flow, Home Dashboard & Deck Health Foundation** (Complete — All Units 4.1–4.4 implemented)
+- **Phase 5: Security Hardening, Embedded LAN Web UI & Distribution** (Complete — All Units 5.1–5.3 implemented)
 
 ## Current Goal
 
-- Phase 4 complete (Units 4.1, 4.2, 4.3, 4.4). Ready for `make install-agent` + end-to-end hardware verification on Steam Deck.
+- Phase 5 complete (Units 5.1, 5.2, 5.3). Ready for end-to-end review and hardware verification on Steam Deck (`make install-agent` + `make dev` + LAN Web UI test).
 
 ## Completed
 
@@ -36,35 +36,20 @@ Update this file after every meaningful implementation change.
 - Implemented **Unit 4.2 (Extended Diagnostics, Playtime & Notable Logs API):** added normalized Diagnostics Snapshot endpoint `GET /api/overview` in [`overview.rs`](agent/src/overview.rs) (device/SteamOS/kernel/Wi-Fi/VPN info, Battery Health % / cycle count / power draw / temp, multi-sensor `hwmon` CPU/GPU/NVMe temps & fan RPM, RAM/Swap/Loadavg, storage volume summary, top/recent games), added bounded/classified `journalctl` endpoint `GET /api/logs/notable` in [`logs.rs`](agent/src/logs.rs), extended [`games.rs`](agent/src/games.rs) with `playtime_forever_mins`, `playtime_2wks_mins`, and `last_played` from `localconfig.vdf`, added unit tests, and added TypeScript API types/clients in [`api.ts`](app/src/lib/api.ts).
 - Implemented **Unit 4.3 (Home / Overview Hero Tab) & Unit 4.4 (Rule-Based Health Insights):** created local rule-based health evaluator & JSON snapshot exporter in [`healthInsights.ts`](app/src/lib/healthInsights.ts), built [`HomeView.tsx`](app/src/components/HomeView.tsx) (Hero Device Card, Deck Health Insights with 1-click tab jumps, Battery & Power with Charge Limit/Passthrough labels, Thermals & Fan, Memory & Storage, Most Played / Recently Played games strip with click-through to `Games & Mods`, and Notable System Logs feed), wired **Home** as the default landing tab in [`App.tsx`](app/src/App.tsx) & [`GamesModsView.tsx`](app/src/components/GamesModsView.tsx), and upgraded tab switching to zero-reflow stacked visibility layers (`activeTabStore.ts`).
 - Implemented **Games & Mods Clarity + Steam Workshop Support:** filtered unrelated ModEngine2 template configs (`config_armoredcore6.toml`, `config_darksouls3.toml`, etc.) by selected game, parsed `external_dlls` & `dll/`/`dlls/` folders with humanized display names and auto-paired `.toml`/`.ini` config buttons, separated Mod Configs from collapsible Loader & Advanced Configs, and added Steam Workshop mod scanning (`appworkshop_<AppID>.acf` + `content/<AppID>` + `modinfo.lua` / `descriptor.mod` / JSON / XML metadata) in [`mod_config.rs`](agent/src/mod_config.rs) & [`ModManagerPanel.tsx`](app/src/components/ModManagerPanel.tsx).
+- Implemented **Unit 5.1 (Security Hardening & Paired Device Management):** added per-IP PIN pairing rate limiting with exponential lockout (`RATE_LIMITED`), constant-time PIN/token verification, backward-compatible `PairedClientEntry` metadata in [`config.rs`](agent/src/config.rs), `/api/security/clients`, `DELETE /api/security/clients/{client_id}` (with immediate active `/ws` and `/ws/terminal` session revocation), `POST /api/security/pin/rotate`, and allowlisted CORS + WebSocket `Origin` validation in [`security.rs`](agent/src/security.rs), [`ws.rs`](agent/src/ws.rs), [`terminal.rs`](agent/src/terminal.rs), & [`main.rs`](agent/src/main.rs); added rate-limit lockout countdown in [`ConnectionGate.tsx`](app/src/components/ConnectionGate.tsx) & [`useDeckSocket.ts`](app/src/hooks/useDeckSocket.ts) and the **Security & Paired Devices** panel in [`SecurityPanel.tsx`](app/src/components/SecurityPanel.tsx) / [`MaintenanceView.tsx`](app/src/components/MaintenanceView.tsx).
+- Implemented **Unit 5.2 (Embedded LAN Web UI — `embed-web`):** added dual-runtime helpers (`isTauri`, `isEmbeddedWebUi`, `getDefaultDeckHost`, HTTP-safe `copyTextToClipboard` / `readTextFromClipboard`) in [`platform.ts`](app/src/lib/platform.ts), adapted [`ConnectionGate.tsx`](app/src/components/ConnectionGate.tsx), [`useDeckSocket.ts`](app/src/hooks/useDeckSocket.ts), [`AppImagePanel.tsx`](app/src/components/AppImagePanel.tsx), [`ModDeployPanel.tsx`](app/src/components/ModDeployPanel.tsx), [`VpnView.tsx`](app/src/components/VpnView.tsx), [`RemoteInputView.tsx`](app/src/components/RemoteInputView.tsx), and [`GamesModsView.tsx`](app/src/components/GamesModsView.tsx) for seamless browser & Tauri operation; embedded `app/dist/` into `deck-agent` behind `--features embed-web` via `rust-embed` in [`web_ui.rs`](agent/src/web_ui.rs) & [`main.rs`](agent/src/main.rs), and updated [`Makefile`](Makefile) & [`scripts/install-agent.sh`](scripts/install-agent.sh).
+- Implemented **Unit 5.3 (CI/CD Distribution & 1-liner Steam Deck Installer):** added GitHub Actions CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) and cross-platform Release workflow ([`.github/workflows/release.yml`](.github/workflows/release.yml) building static `deck-agent-linux-x86_64-musl` + `.sha256` with `embed-web` and Linux/Windows/macOS Tauri bundles), created SHA-256-verified 1-liner installer/uninstaller [`scripts/install-on-deck.sh`](scripts/install-on-deck.sh), and updated [`README.md`](README.md) with Quick Start & dual Desktop/Web instructions.
 
 ## In Progress
 
-- None — Phase 4 (Units 4.1–4.4) complete on branch `feat/phase-4-onboarding-home-health`; ready for Steam Deck hardware test (`make install-agent` + `make dev`).
+- None — Phase 5 (Units 5.1–5.3) complete; ready for end-to-end feature review and Steam Deck hardware verification.
 
 ## Next Up
 
-### Phase 4: Onboarding Flow, Home Dashboard & Deck Health Foundation
+### Verification & Future Backlog (Phase 6 / 5.4+)
 
-1. **Unit 4.1 — Connection Gate & Smart Auto-Connect Flow (`app/`):**
-   - Add centered `ConnectionGate` landing screen on startup (auto-scan mDNS, prominent **Scan & Connect** CTA, discovered Deck cards, inline 6-digit PIN pairing, collapsible manual `host:port` input & quick setup hint).
-   - Add smart auto-connect in `useDeckSocket` when saved `host` + `token` exist; distinguish initial connection (Connection Gate) from mid-session disconnects (non-intrusive reconnecting banner preserving tab state).
-   - Simplify connected top status bar in `App.tsx` (status badge, telemetry pills, Disconnect button).
-2. **Unit 4.2 — Extended Diagnostics, Playtime & Notable Logs API (`agent/`):**
-   - Extend telemetry / add `GET /api/overview` returning a normalized **Diagnostics Snapshot** (device/OS/kernel/Wi-Fi/VPN info, Battery Health % via `energy_full`/`energy_full_design`, `cycle_count`, power draw `W`, battery temp, multi-sensor `hwmon` CPU/GPU/NVMe temps + fan RPM, SSD/microSD free-space summary).
-   - Extend `games.rs` to parse `playtime_forever_mins`, `playtime_2wks_mins`, and `last_played` from `localconfig.vdf` for Top/Recently Played games.
-   - Add `logs.rs` (`GET /api/logs/notable`) reading filtered `journalctl` warnings/errors (last 7 days, bounded & timed out), categorized into `gpu`, `storage`, `thermal`, `memory`, `steam`, `agent` with severity & repeat counts.
-   - Add unit tests for all new parsers and classifiers.
-3. **Unit 4.3 — Home / Overview Hero Tab (`app/`):**
-   - Add **Home** as the first sidebar tab and default landing view after connecting (`HomeView.tsx`).
-   - Include Hero Device Card (model, SteamOS/kernel, uptime, latency, Wi-Fi/VPN, quick actions), System Health Grid (Battery & Power, Thermals & Fan, Memory & Storage), Most Played & Recent Games strip (click-through to `Games & Mods`), and Notable Logs feed.
-4. **Unit 4.4 — Rule-Based Health Insights (Maintenance Advisor Foundation):**
-   - Define structured `HealthInsight` schema (`id`, `severity`, `category`, `title`, `summary`, `recommended_action`, `target_tab`) evaluated locally against the Diagnostics Snapshot (low storage < 15%, battery health < 80% or hot charging, high CPU/GPU temps or thermal throttling, repeated `amdgpu`/OOM/SD I/O errors).
-   - Add **Export Diagnostics Snapshot (JSON)** action on Home to support debugging and future Phase 5 AI Maintenance Advisor integration.
-
-### Post-Phase 4 / Backlog
-
-- End-to-end hardware verification on Steam Deck (`make install-agent` + `make dev`).
-- Release packaging & CI/CD (`.github/workflows`, cross-platform Tauri builds, demo screenshots/GIF in `README.md`).
+1. **End-to-End Hardware Verification on Steam Deck:** Run `make install-agent` + `make dev` and test `http://steamdeck.local:39420/` from a LAN browser/phone; tag `v0.1.0` to trigger the first GitHub Release and verify `install-on-deck.sh`.
+2. **Backlog:** GE-Proton manager, Save Game backup (evaluating Ludusavi manifest), and AI Maintenance Advisor (LLM diagnostics over exported JSON Snapshot).
 
 ## Open Questions
 
