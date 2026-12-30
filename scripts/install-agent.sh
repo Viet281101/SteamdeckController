@@ -44,8 +44,13 @@ RestartSec=3
 WantedBy=default.target
 EOF"
 
-echo "==> Configuring /dev/uinput udev rule (may prompt for Steam Deck sudo password)..."
-ssh -t "$DECK_HOST" "echo 'KERNEL==\"uinput\", MODE=\"0660\", GROUP=\"input\", TAG+=\"uaccess\", OPTIONS+=\"static_node=uinput\"' | sudo tee /etc/udev/rules.d/99-uinput-deck.rules >/dev/null && sudo usermod -aG input deck && sudo udevadm control --reload-rules && sudo udevadm trigger /dev/uinput"
+echo "==> Checking /dev/uinput udev rule..."
+if ssh "$DECK_HOST" 'test -f /etc/udev/rules.d/99-uinput-deck.rules && id -nG "$USER" | tr " " "\n" | grep -qx input'; then
+  echo "==> /dev/uinput udev rule & input group already configured (skipping sudo)."
+else
+  echo "==> Configuring /dev/uinput udev rule (may prompt for Steam Deck sudo password)..."
+  ssh -t "$DECK_HOST" "echo 'KERNEL==\"uinput\", MODE=\"0660\", GROUP=\"input\", TAG+=\"uaccess\", OPTIONS+=\"static_node=uinput\"' | sudo tee /etc/udev/rules.d/99-uinput-deck.rules >/dev/null && sudo usermod -aG input deck && sudo udevadm control --reload-rules && sudo udevadm trigger /dev/uinput"
+fi
 
 echo "==> Enabling and restarting deck-agent.service..."
 ssh "$DECK_HOST" "systemctl --user daemon-reload && systemctl --user enable --now deck-agent.service && systemctl --user restart deck-agent.service"
