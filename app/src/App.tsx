@@ -7,6 +7,7 @@ import {
   HardDrive,
   Home,
   Loader2,
+  Lock,
   Package,
   RefreshCw,
   Shield,
@@ -31,6 +32,7 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: React.ElementType }[] = [
   { id: "vpn", label: "VPN", icon: Shield },
   { id: "games", label: "Games & Mods", icon: Wrench },
   { id: "maintenance", label: "Maintenance", icon: HardDrive },
+  { id: "security", label: "Security", icon: Lock },
   { id: "terminal", label: "Terminal", icon: Terminal },
 ];
 
@@ -67,6 +69,13 @@ const MemoMaintenanceView = memo(
   lazy(() =>
     import("@/components/MaintenanceView").then((m) => ({
       default: m.MaintenanceView,
+    })),
+  ),
+);
+const MemoSecurityView = memo(
+  lazy(() =>
+    import("@/components/SecurityView").then((m) => ({
+      default: m.SecurityView,
     })),
   ),
 );
@@ -540,6 +549,21 @@ export function App() {
             >
               <Suspense fallback={<TabLoadingFallback />}>
                 <MemoMaintenanceView host={deck.host} connected={isConnected} />
+              </Suspense>
+            </div>
+          )}
+
+          {visitedTabs.has("security") && (
+            <div
+              aria-hidden={activeTab !== "security"}
+              className={`absolute inset-0 overflow-y-auto p-4 [contain:strict] ${
+                activeTab === "security"
+                  ? "visible z-10"
+                  : "invisible pointer-events-none z-0"
+              }`}
+            >
+              <Suspense fallback={<TabLoadingFallback />}>
+                <MemoSecurityView host={deck.host} connected={isConnected} />
               </Suspense>
             </div>
           )}
