@@ -230,92 +230,107 @@ export function SecurityPanel({ host, connected }: SecurityPanelProps) {
           )}
 
           {pinMode !== "none" && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] px-3.5 py-2.5">
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-[var(--text-primary)]">
+            <div className="flex flex-col gap-3 rounded-lg border border-[var(--border-default)] bg-[var(--bg-base)] p-3.5">
+              <div>
+                <p className="text-xs font-semibold text-[var(--text-primary)]">
                   {pinMode === "set"
                     ? "Set Custom 6-Digit PIN"
                     : "Confirm PIN Rotation"}
                 </p>
                 <p className="text-[11px] text-[var(--text-muted)]">
-                  Enter your current PIN to authorize this change.
+                  Enter your current 6-digit PIN to authorize this change.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Input
-                  type="password"
-                  value={currentPinInput}
-                  onChange={(e) =>
-                    setCurrentPinInput(
-                      e.target.value.replace(/\D/g, "").slice(0, 6),
-                    )
-                  }
-                  onKeyDown={(e) => {
-                    if (
-                      e.key === "Enter" &&
-                      pinMode === "rotate" &&
-                      currentPinInput.length === 6
-                    ) {
-                      void handleRotatePin();
-                    }
-                  }}
-                  inputMode="numeric"
-                  placeholder="Current PIN"
-                  maxLength={6}
-                  className="h-8 w-28 text-center font-mono text-xs tracking-[0.2em]"
-                  autoFocus
-                />
-                {pinMode === "set" && (
-                  <Input
-                    value={customPin}
-                    onChange={(e) =>
-                      setCustomPin(
-                        e.target.value.replace(/\D/g, "").slice(0, 6),
-                      )
-                    }
-                    onKeyDown={(e) => {
-                      if (
-                        e.key === "Enter" &&
-                        currentPinInput.length === 6 &&
-                        customPin.length === 6
-                      ) {
-                        void handleSaveCustomPin();
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div className="flex flex-wrap items-end gap-3">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[11px] font-medium text-[var(--text-muted)]">
+                      Current PIN
+                    </span>
+                    <Input
+                      type="password"
+                      value={currentPinInput}
+                      onChange={(e) =>
+                        setCurrentPinInput(
+                          e.target.value.replace(/\D/g, "").slice(0, 6),
+                        )
                       }
-                    }}
-                    inputMode="numeric"
-                    placeholder="New PIN"
-                    maxLength={6}
-                    className="h-8 w-28 text-center font-mono text-xs tracking-[0.2em]"
-                  />
-                )}
-                <Button
-                  size="sm"
-                  disabled={
-                    submittingPin ||
-                    currentPinInput.length !== 6 ||
-                    (pinMode === "set" && customPin.length !== 6)
-                  }
-                  onClick={() =>
-                    void (pinMode === "set"
-                      ? handleSaveCustomPin()
-                      : handleRotatePin())
-                  }
-                >
-                  {submittingPin ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Check className="h-3.5 w-3.5" />
+                      onKeyDown={(e) => {
+                        if (
+                          e.key === "Enter" &&
+                          pinMode === "rotate" &&
+                          currentPinInput.length === 6
+                        ) {
+                          void handleRotatePin();
+                        }
+                      }}
+                      inputMode="numeric"
+                      placeholder="••••••"
+                      maxLength={6}
+                      className="h-9 w-36 text-center font-mono text-sm tracking-[0.3em] placeholder:tracking-[0.25em]"
+                      autoFocus
+                    />
+                  </label>
+                  {pinMode === "set" && (
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[11px] font-medium text-[var(--text-muted)]">
+                        New PIN
+                      </span>
+                      <Input
+                        value={customPin}
+                        onChange={(e) =>
+                          setCustomPin(
+                            e.target.value.replace(/\D/g, "").slice(0, 6),
+                          )
+                        }
+                        onKeyDown={(e) => {
+                          if (
+                            e.key === "Enter" &&
+                            currentPinInput.length === 6 &&
+                            customPin.length === 6
+                          ) {
+                            void handleSaveCustomPin();
+                          }
+                        }}
+                        inputMode="numeric"
+                        placeholder="000000"
+                        maxLength={6}
+                        className="h-9 w-36 text-center font-mono text-sm tracking-[0.3em] placeholder:tracking-[0.3em]"
+                      />
+                    </label>
                   )}
-                  {pinMode === "set" ? "Save" : "Confirm Rotate"}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={submittingPin}
-                  onClick={closePinForm}
-                >
-                  Cancel
-                </Button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={submittingPin}
+                    onClick={closePinForm}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    size="sm"
+                    disabled={
+                      submittingPin ||
+                      currentPinInput.length !== 6 ||
+                      (pinMode === "set" && customPin.length !== 6)
+                    }
+                    onClick={() =>
+                      void (pinMode === "set"
+                        ? handleSaveCustomPin()
+                        : handleRotatePin())
+                    }
+                  >
+                    {submittingPin ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Check className="h-3.5 w-3.5" />
+                    )}
+                    {pinMode === "set" ? "Save PIN" : "Confirm Rotate"}
+                  </Button>
+                </div>
               </div>
             </div>
           )}
