@@ -936,18 +936,23 @@ export function revokePairedClient(
   );
 }
 
-export function rotatePairingPin(host: string): Promise<RotatePinResponse> {
+export function rotatePairingPin(
+  host: string,
+  currentPin: string,
+): Promise<RotatePinResponse> {
   return apiRequest<RotatePinResponse>(host, "/api/security/pin/rotate", {
     method: "POST",
+    body: JSON.stringify({ current_pin: currentPin }),
   });
 }
 
 export function setCustomPairingPin(
   host: string,
-  pin: string,
+  currentPin: string,
+  newPin: string,
 ): Promise<RotatePinResponse> {
   return apiRequest<RotatePinResponse>(host, "/api/security/pin", {
     method: "PUT",
-    body: JSON.stringify({ pin }),
+    body: JSON.stringify({ current_pin: currentPin, new_pin: newPin }),
   });
 }

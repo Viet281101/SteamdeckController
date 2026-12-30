@@ -1,12 +1,12 @@
 use crate::config::PublicPairedClient;
 use crate::http_auth::{require_bearer_token, HttpApiError};
 use crate::ws::AppState;
-use axum::extract::{Path, State};
+use axum::extract::{ConnectInfo, Path, State};
 use axum::http::{header, HeaderMap, Method};
 use axum::Json;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::net::IpAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::time::{Duration, Instant};
 use tower_http::cors::{AllowOrigin, CorsLayer};
 use tracing::{info, warn};
@@ -183,8 +183,43 @@ pub struct RotatePinResponse {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct RotatePinRequest {
+    pub current_pin: String,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct SetPinRequest {
-    pub pin: String,
+    pub current_pin: String,
+    pub new_pin: String,
+}
+
+async fn verify_current_pin_with_guard(
+    state: &AppState,
+    peer_ip: IpAddr,
+    current_pin: &str,
+) -> Result<(), HttpApiError> {
+    if let Some(secs) = state.pairing_guard.lock().await.check_locked(peer_ip) {
+        warn!("blocked rate-limited PIN change attempt from {peer_ip} ({secs}s left)");
+        return Err(HttpApiError::too_many_requests(format!(
+            "too many incorrect PIN attempts; retry in {secs}s"
+        )));
+    }
+
+    let valid = state.config.read().await.verify_pin(current_pin.trim());
+    if !valid {
+        let locked = state.pairing_guard.lock().await.record_failure(peer_ip);
+        if let Some(secs) = locked {
+            warn!("locked out PIN attempts from {peer_ip} for {secs}s");
+            return Err(HttpApiError::too_many_requests(format!(
+                "too many incorrect PIN attempts; retry in {secs}s"
+            )));
+        }
+        warn!("incorrect current PIN during PIN update from {peer_ip}");
+        return Err(HttpApiError::forbidden("current PIN is incorrect"));
+    }
+
+    state.pairing_guard.lock().await.record_success(peer_ip);
+    Ok(())
 }
 
 pub async fn list_clients(
@@ -226,9 +261,12 @@ pub async fn revoke_client(
 
 pub async fn rotate_pin(
     headers: HeaderMap,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     State(state): State<AppState>,
+    Json(req): Json<RotatePinRequest>,
 ) -> Result<Json<RotatePinResponse>, HttpApiError> {
     let _caller = require_bearer_token(&headers, &state).await?;
+    verify_current_pin_with_guard(&state, peer_addr.ip(), &req.current_pin).await?;
 
     let pairing_pin = {
         let mut cfg = state.config.write().await;
@@ -242,15 +280,17 @@ pub async fn rotate_pin(
 
 pub async fn set_pin(
     headers: HeaderMap,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     State(state): State<AppState>,
     Json(req): Json<SetPinRequest>,
 ) -> Result<Json<RotatePinResponse>, HttpApiError> {
     let _caller = require_bearer_token(&headers, &state).await?;
+    verify_current_pin_with_guard(&state, peer_addr.ip(), &req.current_pin).await?;
 
-    let trimmed = req.pin.trim();
+    let trimmed = req.new_pin.trim();
     if trimmed.len() != 6 || !trimmed.bytes().all(|b| b.is_ascii_digit()) {
         return Err(HttpApiError::bad_request(
-            "pairing PIN must be exactly 6 numeric digits",
+            "new pairing PIN must be exactly 6 numeric digits",
         ));
     }
 

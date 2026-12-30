@@ -41,10 +41,10 @@ function formatRelativeTime(unixSecs: number): string {
 export function SecurityPanel({ host, connected }: SecurityPanelProps) {
   const [clients, setClients] = useState<PairedClientEntry[]>([]);
   const [loading, setLoading] = useState(false);
-  const [rotatingPin, setRotatingPin] = useState(false);
-  const [editingPin, setEditingPin] = useState(false);
+  const [pinMode, setPinMode] = useState<"none" | "set" | "rotate">("none");
+  const [currentPinInput, setCurrentPinInput] = useState("");
   const [customPin, setCustomPin] = useState("");
-  const [savingPin, setSavingPin] = useState(false);
+  const [submittingPin, setSubmittingPin] = useState(false);
   const [newPin, setNewPin] = useState<string | null>(null);
   const [copiedPin, setCopiedPin] = useState(false);
   const [revokingId, setRevokingId] = useState<string | null>(null);
@@ -76,15 +76,26 @@ export function SecurityPanel({ host, connected }: SecurityPanelProps) {
     }
   }, [connected, loadClients]);
 
+  const closePinForm = () => {
+    setPinMode("none");
+    setCurrentPinInput("");
+    setCustomPin("");
+  };
+
   const handleRotatePin = async () => {
-    setRotatingPin(true);
+    const cur = currentPinInput.trim();
+    if (!/^\d{6}$/.test(cur)) {
+      setError("Enter the current 6-digit PIN first.");
+      return;
+    }
+    setSubmittingPin(true);
     setError(null);
     setFeedback(null);
     try {
-      const res = await rotatePairingPin(host);
+      const res = await rotatePairingPin(host, cur);
       setNewPin(res.pairing_pin);
       setCopiedPin(false);
-      setEditingPin(false);
+      closePinForm();
       setFeedback(
         "Generated a new 6-digit pairing PIN. Existing paired devices remain connected.",
       );
@@ -93,25 +104,29 @@ export function SecurityPanel({ host, connected }: SecurityPanelProps) {
         err instanceof Error ? err.message : "Failed to rotate pairing PIN",
       );
     } finally {
-      setRotatingPin(false);
+      setSubmittingPin(false);
     }
   };
 
   const handleSaveCustomPin = async () => {
+    const cur = currentPinInput.trim();
     const cleaned = customPin.trim();
-    if (!/^\d{6}$/.test(cleaned)) {
-      setError("Pairing PIN must be exactly 6 numeric digits.");
+    if (!/^\d{6}$/.test(cur)) {
+      setError("Enter the current 6-digit PIN first.");
       return;
     }
-    setSavingPin(true);
+    if (!/^\d{6}$/.test(cleaned)) {
+      setError("New pairing PIN must be exactly 6 numeric digits.");
+      return;
+    }
+    setSubmittingPin(true);
     setError(null);
     setFeedback(null);
     try {
-      const res = await setCustomPairingPin(host, cleaned);
+      const res = await setCustomPairingPin(host, cur, cleaned);
       setNewPin(res.pairing_pin);
       setCopiedPin(false);
-      setEditingPin(false);
-      setCustomPin("");
+      closePinForm();
       setFeedback(
         "Saved custom 6-digit pairing PIN. Existing paired devices remain connected.",
       );
@@ -120,7 +135,7 @@ export function SecurityPanel({ host, connected }: SecurityPanelProps) {
         err instanceof Error ? err.message : "Failed to save custom PIN",
       );
     } finally {
-      setSavingPin(false);
+      setSubmittingPin(false);
     }
   };
 
@@ -165,11 +180,11 @@ export function SecurityPanel({ host, connected }: SecurityPanelProps) {
           <div className="flex items-center gap-2">
             <Button
               size="sm"
-              variant="secondary"
-              disabled={!connected || savingPin || rotatingPin}
+              variant={pinMode === "set" ? "default" : "secondary"}
+              disabled={!connected || submittingPin}
               onClick={() => {
                 setError(null);
-                setEditingPin((prev) => !prev);
+                setPinMode((prev) => (prev === "set" ? "none" : "set"));
               }}
             >
               <Pencil className="h-3.5 w-3.5" />
@@ -177,15 +192,14 @@ export function SecurityPanel({ host, connected }: SecurityPanelProps) {
             </Button>
             <Button
               size="sm"
-              variant="secondary"
-              disabled={!connected || rotatingPin || savingPin}
-              onClick={() => void handleRotatePin()}
+              variant={pinMode === "rotate" ? "default" : "secondary"}
+              disabled={!connected || submittingPin}
+              onClick={() => {
+                setError(null);
+                setPinMode((prev) => (prev === "rotate" ? "none" : "rotate"));
+              }}
             >
-              {rotatingPin ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <KeyRound className="h-3.5 w-3.5" />
-              )}
+              <KeyRound className="h-3.5 w-3.5" />
               Rotate PIN
             </Button>
             <Button
@@ -215,54 +229,90 @@ export function SecurityPanel({ host, connected }: SecurityPanelProps) {
             </div>
           )}
 
-          {editingPin && (
+          {pinMode !== "none" && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] px-3.5 py-2.5">
               <div className="min-w-0">
                 <p className="text-xs font-medium text-[var(--text-primary)]">
-                  Set Custom 6-Digit PIN
+                  {pinMode === "set"
+                    ? "Set Custom 6-Digit PIN"
+                    : "Confirm PIN Rotation"}
                 </p>
                 <p className="text-[11px] text-[var(--text-muted)]">
-                  Persists in <code className="font-mono">config.toml</code>{" "}
-                  across reboots.
+                  Enter your current PIN to authorize this change.
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Input
-                  value={customPin}
+                  type="password"
+                  value={currentPinInput}
                   onChange={(e) =>
-                    setCustomPin(e.target.value.replace(/\D/g, "").slice(0, 6))
+                    setCurrentPinInput(
+                      e.target.value.replace(/\D/g, "").slice(0, 6),
+                    )
                   }
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" && customPin.length === 6) {
-                      void handleSaveCustomPin();
+                    if (
+                      e.key === "Enter" &&
+                      pinMode === "rotate" &&
+                      currentPinInput.length === 6
+                    ) {
+                      void handleRotatePin();
                     }
                   }}
                   inputMode="numeric"
-                  placeholder="000000"
+                  placeholder="Current PIN"
                   maxLength={6}
-                  className="h-8 w-28 text-center font-mono text-sm tracking-[0.25em]"
+                  className="h-8 w-28 text-center font-mono text-xs tracking-[0.2em]"
                   autoFocus
                 />
+                {pinMode === "set" && (
+                  <Input
+                    value={customPin}
+                    onChange={(e) =>
+                      setCustomPin(
+                        e.target.value.replace(/\D/g, "").slice(0, 6),
+                      )
+                    }
+                    onKeyDown={(e) => {
+                      if (
+                        e.key === "Enter" &&
+                        currentPinInput.length === 6 &&
+                        customPin.length === 6
+                      ) {
+                        void handleSaveCustomPin();
+                      }
+                    }}
+                    inputMode="numeric"
+                    placeholder="New PIN"
+                    maxLength={6}
+                    className="h-8 w-28 text-center font-mono text-xs tracking-[0.2em]"
+                  />
+                )}
                 <Button
                   size="sm"
-                  disabled={savingPin || customPin.length !== 6}
-                  onClick={() => void handleSaveCustomPin()}
+                  disabled={
+                    submittingPin ||
+                    currentPinInput.length !== 6 ||
+                    (pinMode === "set" && customPin.length !== 6)
+                  }
+                  onClick={() =>
+                    void (pinMode === "set"
+                      ? handleSaveCustomPin()
+                      : handleRotatePin())
+                  }
                 >
-                  {savingPin ? (
+                  {submittingPin ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
                     <Check className="h-3.5 w-3.5" />
                   )}
-                  Save
+                  {pinMode === "set" ? "Save" : "Confirm Rotate"}
                 </Button>
                 <Button
                   size="sm"
                   variant="ghost"
-                  disabled={savingPin}
-                  onClick={() => {
-                    setEditingPin(false);
-                    setCustomPin("");
-                  }}
+                  disabled={submittingPin}
+                  onClick={closePinForm}
                 >
                   Cancel
                 </Button>
