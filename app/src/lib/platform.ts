@@ -26,7 +26,19 @@ export function getDefaultDeckHost(): string {
 }
 
 export function getDefaultClientName(): string {
-  return isTauri() ? "Desktop-Client" : "Web-Client";
+  const mode = isTauri() ? "Desktop" : "Web";
+  if (typeof navigator === "undefined") {
+    return `${mode}-Client`;
+  }
+  const ua = navigator.userAgent || "";
+  let device = "Device";
+  if (/iPhone/i.test(ua)) device = "iPhone";
+  else if (/iPad/i.test(ua)) device = "iPad";
+  else if (/Android/i.test(ua)) device = "Android";
+  else if (/Macintosh|Mac OS X/i.test(ua)) device = "macOS";
+  else if (/Windows/i.test(ua)) device = "Windows";
+  else if (/Linux/i.test(ua)) device = "Linux";
+  return `${device} (${mode})`;
 }
 
 /**

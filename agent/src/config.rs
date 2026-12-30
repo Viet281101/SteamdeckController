@@ -107,7 +107,9 @@ impl AgentConfig {
                 .with_context(|| format!("failed to read config at {}", path.display()))?;
             let mut cfg: Self = toml::from_str(&raw)
                 .with_context(|| format!("failed to parse config at {}", path.display()))?;
-            cfg.normalize_entries();
+            if cfg.normalize_entries() {
+                let _ = cfg.save(path);
+            }
             return Ok(cfg);
         }
 
@@ -117,10 +119,16 @@ impl AgentConfig {
     }
 
     /// Upgrade any legacy string entries into `Detailed` records in memory.
-    fn normalize_entries(&mut self) {
+    /// Returns `true` if at least one entry was migrated.
+    fn normalize_entries(&mut self) -> bool {
+        let mut migrated = false;
         for entry in self.paired_clients.values_mut() {
+            if matches!(entry, PairedClientEntry::Legacy(_)) {
+                migrated = true;
+            }
             let _ = entry.as_detailed_mut();
         }
+        migrated
     }
 
     pub fn save(&self, path: &Path) -> Result<()> {

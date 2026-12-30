@@ -125,6 +125,8 @@ jobs:
 
       - name: Build Tauri desktop bundle
         working-directory: app
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
         run: npm run tauri build
 
       - name: Collect desktop installers
