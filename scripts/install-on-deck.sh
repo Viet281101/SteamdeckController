@@ -12,6 +12,7 @@ VERSION="${DECK_AGENT_VERSION:-latest}"
 ASSET_NAME="deck-agent-linux-x86_64-musl"
 BIN_DIR="${HOME}/.local/bin"
 BIN_PATH="${BIN_DIR}/deck-agent"
+INFO_UI_PATH="${BIN_DIR}/deck-agent-info-ui"
 SERVICE_DIR="${HOME}/.config/systemd/user"
 SERVICE_PATH="${SERVICE_DIR}/deck-agent.service"
 CONFIG_DIR="${HOME}/.config/deck-agent"
@@ -21,7 +22,7 @@ UDEV_RULE_PATH="/etc/udev/rules.d/99-uinput-deck.rules"
 if [[ "${1:-}" == "--uninstall" ]]; then
   echo "==> Stopping and removing deck-agent..."
   systemctl --user disable --now deck-agent.service 2>/dev/null || true
-  rm -f "$SERVICE_PATH" "$BIN_PATH"
+  rm -f "$SERVICE_PATH" "$BIN_PATH" "$INFO_UI_PATH"
   systemctl --user daemon-reload 2>/dev/null || true
   echo "==> Removed binary and systemd user service."
   echo "    Config & mod backups were preserved under:"
@@ -68,6 +69,48 @@ mkdir -p "$BIN_DIR" "$SERVICE_DIR" "$CONFIG_DIR"
 install -m 0755 "${TMP_DIR}/${ASSET_NAME}" "${BIN_PATH}.new"
 mv -f "${BIN_PATH}.new" "$BIN_PATH"
 
+# Install Gaming Mode friendly PIN/URL viewer shortcut script
+cat > "$INFO_UI_PATH" <<'EOF'
+#!/usr/bin/env bash
+INFO="$("$HOME/.local/bin/deck-agent" info 2>&1)"
+if command -v kdialog >/dev/null 2>&1; then
+  kdialog --title "DeckController — Pairing Info" --msgbox "$INFO"
+elif command -v zenity >/dev/null 2>&1; then
+  zenity --info --title="DeckController — Pairing Info" --no-markup --text="$INFO"
+else
+  printf '%s\n\nPress Enter to close...' "$INFO"
+  read -r _
+fi
+EOF
+chmod 0755 "$INFO_UI_PATH"
+
+# First-time setup: let the user pick a memorable 6-digit PIN (works even over `curl | bash`)
+if [[ ! -f "$CONFIG_PATH" ]]; then
+  CHOSEN_PIN="${DECK_AGENT_PIN:-}"
+  if [[ -z "$CHOSEN_PIN" && -r /dev/tty ]]; then
+    echo ""
+    echo "==> First-time Pairing PIN setup"
+    for _ in 1 2 3; do
+      printf "    Choose a 6-digit Pairing PIN (or press Enter for random): " > /dev/tty
+      IFS= read -r CHOSEN_PIN < /dev/tty || CHOSEN_PIN=""
+      if [[ -z "$CHOSEN_PIN" ]]; then
+        break
+      fi
+      if [[ "$CHOSEN_PIN" =~ ^[0-9]{6}$ ]]; then
+        break
+      fi
+      echo "    PIN must be exactly 6 digits (e.g. 123456). Please try again." > /dev/tty
+      CHOSEN_PIN=""
+    done
+  fi
+  if [[ -n "$CHOSEN_PIN" && "$CHOSEN_PIN" =~ ^[0-9]{6}$ ]]; then
+    "$BIN_PATH" set-pin "$CHOSEN_PIN" >/dev/null
+  fi
+fi
+
+# Register "DeckController Info" Non-Steam shortcut so gamers can view PIN inside Gaming Mode
+"$BIN_PATH" register-info-shortcut "$INFO_UI_PATH" >/dev/null 2>&1 || true
+
 echo "==> Writing systemd --user service (${SERVICE_PATH})..."
 cat > "$SERVICE_PATH" <<'EOF'
 [Unit]
@@ -112,23 +155,17 @@ systemctl --user restart deck-agent.service
 
 sleep 1
 
-HOSTNAME_LOCAL="$(hostname 2>/dev/null || echo steamdeck)"
+echo ""
+"$BIN_PATH" info
+echo ""
+echo "Tip: Open 'DeckController Info' in Steam Gaming Mode (after restarting Steam)"
+echo "     or run '~/.local/bin/deck-agent info' anytime if you forget your PIN."
+
 LAN_IP="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
 PORT="$(grep -E '^port\s*=' "$CONFIG_PATH" 2>/dev/null | awk -F= '{gsub(/[[:space:]]/, "", $2); print $2}' || true)"
 PORT="${PORT:-39420}"
-PIN="$(grep -E '^pairing_pin\s*=' "$CONFIG_PATH" 2>/dev/null | awk -F'"' '{print $2}' || true)"
-
-echo ""
-echo "============================================================"
-echo " SteamDeck Controller Agent is running!"
-echo "============================================================"
-echo " Embedded LAN Web UI (zero client install):"
-echo "   http://${HOSTNAME_LOCAL}.local:${PORT}/"
-if [[ -n "$LAN_IP" ]]; then
-  echo "   http://${LAN_IP}:${PORT}/"
-fi
-if [[ -n "$PIN" ]]; then
+if [[ -n "$LAN_IP" ]] && command -v qrencode >/dev/null 2>&1; then
   echo ""
-  echo " 6-digit Pairing PIN: ${PIN}"
+  echo "Scan with your phone to open the Web UI:"
+  qrencode -t ANSIUTF8 "http://${LAN_IP}:${PORT}/" || true
 fi
-echo "============================================================"

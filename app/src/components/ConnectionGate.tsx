@@ -3,8 +3,10 @@ import { invoke } from "@tauri-apps/api/core";
 import {
   AlertCircle,
   ArrowRight,
+  Check,
   ChevronDown,
   ChevronRight,
+  Copy,
   HelpCircle,
   KeyRound,
   Loader2,
@@ -16,7 +18,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { isEmbeddedWebUi, isTauri } from "@/lib/platform";
+import { copyTextToClipboard, isEmbeddedWebUi, isTauri } from "@/lib/platform";
 import {
   type ConnectionState,
   type ConnectOptions,
@@ -61,8 +63,12 @@ export function ConnectionGate({
   const [pinInput, setPinInput] = useState("");
   const [showManual, setShowManual] = useState(!tauriRuntime && !embeddedWeb);
   const [showSetupHelp, setShowSetupHelp] = useState(false);
+  const [copiedCmd, setCopiedCmd] = useState(false);
   const [lockoutSecs, setLockoutSecs] = useState(0);
   const initialScanRanRef = useRef(false);
+
+  const installCmd =
+    "curl -fsSL https://raw.githubusercontent.com/Viet281101/SteamdeckController/main/scripts/install-on-deck.sh | bash";
 
   useEffect(() => {
     if (!rateLimitUntil) {
@@ -245,10 +251,15 @@ export function ConnectionGate({
                     Pair with Steam Deck
                   </h2>
                   <p className="text-xs text-[var(--text-muted)]">
-                    Enter the 6-digit PIN from{" "}
+                    Enter the 6-digit PIN from Deck setup. Forgot it? Open{" "}
+                    <span className="font-medium text-[var(--text-primary)]">
+                      DeckController Info
+                    </span>{" "}
+                    in Gaming Mode or run{" "}
                     <code className="text-[var(--text-primary)]">
-                      ~/.config/deck-agent/config.toml
-                    </code>
+                      deck-agent info
+                    </code>{" "}
+                    on your Deck.
                   </p>
                 </div>
               </div>
@@ -463,20 +474,44 @@ export function ConnectionGate({
 
                 {showSetupHelp && (
                   <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-base)] p-3 text-xs text-[var(--text-muted)] space-y-2">
-                    <div className="flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
-                      <Terminal className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                      First-time Steam Deck setup
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
+                        <Terminal className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                        First-time Steam Deck setup
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 px-2 text-[11px]"
+                        onClick={async () => {
+                          const ok = await copyTextToClipboard(installCmd);
+                          if (ok) {
+                            setCopiedCmd(true);
+                            window.setTimeout(() => setCopiedCmd(false), 2000);
+                          }
+                        }}
+                      >
+                        {copiedCmd ? (
+                          <>
+                            <Check className="h-3 w-3 text-[var(--state-success)]" />
+                            Copied
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3 w-3" />
+                            Copy
+                          </>
+                        )}
+                      </Button>
                     </div>
                     <p>
-                      Install{" "}
-                      <code className="text-[var(--text-primary)]">
-                        deck-agent
-                      </code>{" "}
-                      over SSH from your laptop (both devices on the same
-                      Wi-Fi/LAN):
+                      Open <strong>Konsole</strong> on your Steam Deck (Desktop
+                      Mode) and run this 1-line installer. You can pick your own
+                      6-digit PIN during setup:
                     </p>
                     <pre className="overflow-x-auto rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--text-primary)]">
-                      make install-agent
+                      {installCmd}
                     </pre>
                   </div>
                 )}

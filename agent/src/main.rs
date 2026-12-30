@@ -39,6 +39,10 @@ use ws::{ws_handler, AppState};
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    if handle_cli_command()? {
+        return Ok(());
+    }
+
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
@@ -168,4 +172,97 @@ async fn main() -> Result<()> {
     )
     .await?;
     Ok(())
+}
+
+fn detect_lan_ip() -> Option<String> {
+    let sock = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    sock.connect("8.8.8.8:80").ok()?;
+    let ip = sock.local_addr().ok()?.ip();
+    if ip.is_loopback() || ip.is_unspecified() {
+        None
+    } else {
+        Some(ip.to_string())
+    }
+}
+
+fn handle_cli_command() -> Result<bool> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let Some(cmd) = args.first().map(String::as_str) else {
+        return Ok(false);
+    };
+
+    match cmd {
+        "info" | "pin" => {
+            let config_path = AgentConfig::config_path();
+            let cfg = AgentConfig::load_or_create(&config_path)?;
+            let lan_ip = detect_lan_ip();
+            println!("SteamDeck Controller — Connection Info");
+            println!("======================================");
+            println!("  Pairing PIN : {}", cfg.pairing_pin);
+            println!(
+                "  Web UI (LAN): http://{}.local:{}/",
+                cfg.device_name, cfg.port
+            );
+            if let Some(ip) = lan_ip {
+                println!("  Direct IP   : http://{ip}:{}/", cfg.port);
+            }
+            println!("  Paired      : {} device(s)", cfg.paired_clients.len());
+            Ok(true)
+        }
+        "set-pin" => {
+            let Some(pin) = args.get(1) else {
+                anyhow::bail!("usage: deck-agent set-pin <6-digit-pin>");
+            };
+            let config_path = AgentConfig::config_path();
+            let mut cfg = AgentConfig::load_or_create(&config_path)?;
+            let saved = cfg.set_pin(pin, &config_path)?;
+            let _ = std::process::Command::new("systemctl")
+                .args(["--user", "try-restart", "deck-agent.service"])
+                .status();
+            println!("Pairing PIN updated to {saved}");
+            Ok(true)
+        }
+        "register-info-shortcut" => {
+            let home = std::env::var_os("HOME")
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|| std::path::PathBuf::from("/home/deck"));
+            let script_path = args
+                .get(1)
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|| home.join(".local/bin/deck-agent-info-ui"));
+            let start_dir = script_path
+                .parent()
+                .map(|p| p.display().to_string())
+                .unwrap_or_else(|| home.display().to_string());
+            let spec = shortcuts::ShortcutSpec {
+                app_name: "DeckController Info".to_string(),
+                exe: script_path.display().to_string(),
+                start_dir,
+                launch_options: String::new(),
+            };
+            let res = shortcuts::upsert_shortcut_for_all_users(
+                &shortcuts::steam_root_dir(),
+                &shortcuts::backups_dir(),
+                &spec,
+            )?;
+            println!(
+                "Registered 'DeckController Info' shortcut for {} Steam user(s).",
+                res.users_updated
+            );
+            Ok(true)
+        }
+        "-h" | "--help" | "help" => {
+            println!("deck-agent — SteamDeck Controller background agent");
+            println!();
+            println!("USAGE:");
+            println!("  deck-agent                          Start the background agent daemon");
+            println!("  deck-agent info | pin               Show Pairing PIN and LAN Web UI URLs");
+            println!("  deck-agent set-pin <6-digits>       Set a custom 6-digit Pairing PIN");
+            println!("  deck-agent register-info-shortcut   Add 'DeckController Info' to Steam");
+            Ok(true)
+        }
+        other => {
+            anyhow::bail!("unknown subcommand '{other}'. Run 'deck-agent --help' for usage.");
+        }
+    }
 }

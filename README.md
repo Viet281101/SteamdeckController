@@ -25,7 +25,9 @@ Open **Konsole** on your Steam Deck (or SSH into it) and run:
 curl -fsSL https://raw.githubusercontent.com/Viet281101/SteamdeckController/main/scripts/install-on-deck.sh | bash
 ```
 
-The installer downloads the prebuilt static binary from GitHub Releases, verifies its SHA-256 checksum, sets up `/dev/uinput` permissions and the `systemd --user` service under `/home/deck/` (survives SteamOS updates), and prints your **LAN Web UI URL** and **6-digit Pairing PIN**.
+The installer downloads the prebuilt static binary from GitHub Releases, verifies its SHA-256 checksum, lets you **choose your own 6-digit Pairing PIN** during first-time setup, sets up `/dev/uinput` permissions and the `systemd --user` service under `/home/deck/` (survives SteamOS updates), adds a **DeckController Info** shortcut inside Steam Gaming Mode so you can view your PIN & LAN URL anytime without switching to Desktop Mode, and prints your connection info (plus a QR code if `qrencode` is available).
+
+Forgot your PIN later? Open **DeckController Info** in Gaming Mode, or run `~/.local/bin/deck-agent info` in Konsole.
 
 To uninstall later (preserving config and mod backups):
 
