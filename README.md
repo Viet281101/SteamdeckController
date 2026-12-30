@@ -1,35 +1,36 @@
 # SteamDeck Controller
 
-A lightweight desktop companion app and SteamOS background agent to control, configure, mod, and maintain your Steam Deck from a nearby laptop—without ever leaving **Gaming Mode**.
+[![CI](https://img.shields.io/github/actions/workflow/status/Viet281101/SteamdeckController/ci.yml?branch=main&label=CI)](https://github.com/Viet281101/SteamdeckController/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Viet281101/SteamdeckController?include_prereleases)](https://github.com/Viet281101/SteamdeckController/releases)
+[![License](https://img.shields.io/github/license/Viet281101/SteamdeckController)](LICENSE)
+![Code Size](https://img.shields.io/github/languages/code-size/Viet281101/SteamdeckController)
+![Languages](https://img.shields.io/github/languages/count/Viet281101/SteamdeckController)
+![Created At](https://img.shields.io/github/created-at/Viet281101/SteamdeckController)
 
-<!-- TODO: Replace placeholder with actual demo screenshot or GIF once MVP is built -->
-<!-- ![SteamDeck Controller Demo](docs/assets/demo.png) -->
-> *Demo screenshots coming soon.*
+Control, mod, and maintain your Steam Deck from any laptop, phone, or tablet on your LAN — **without ever leaving Gaming Mode**.
 
-## Features
+<!-- Demo Showcase: Drop your GIF, video link, or screenshots below -->
+<!-- ![SteamDeck Controller Demo](docs/assets/demo.gif) -->
+> *Demo video & screenshots coming soon.*
 
-- **Remote Input in Gaming Mode:** Low-latency virtual keyboard, touchpad, clipboard paste-and-send, and Steam Deck buttons (`Steam`, `...`, `D-Pad`, `A/B/X/Y`) powered by Linux `/dev/uinput`.
-- **Apps & VPN Management:** One-click Flathub app install/update (e.g., Vesktop, ProtonUp-Qt), drag-and-drop `.AppImage` / custom launcher deployment directly into Steam (`shortcuts.vdf`), and quick VPN toggling.
-- **Game Mods & Localization:** Automatically maps Steam `AppID`s to human-readable game titles for drag-and-drop mod/patch installation with automatic file backups and Launch Options editing.
-- **Deck Maintenance & Diagnostics:** Storage breakdown across internal SSD and microSD, orphaned `compatdata` / `shadercache` cleanup, live system telemetry, and an embedded mini terminal.
+## Highlights
 
-## How It Works
+- **Remote Input in Gaming Mode:** Type, paste, use mouse Pointer Lock, and press Steam / `...` buttons via `/dev/uinput`.
+- **Games, Mods & Localization:** Drag-and-drop mod/patch `.zip`s with automatic backups, 1-click rollback, ModEngine2/DLL toggles, and Launch Options editing.
+- **Apps & VPN:** 1-click Flathub installs, `.AppImage` → Steam shortcut deployment, and OpenVPN / VPN Gate switching.
+- **Deck Health & Maintenance:** Live battery/thermal diagnostics, orphaned `compatdata` / `shadercache` cleanup, and an embedded mini terminal.
+- **Desktop App + Zero-Install Web UI:** Lightweight Tauri v2 desktop app or open `http://steamdeck.local:39420/` directly from any browser on LAN.
 
-```text
-┌──────────────────────────┐        mDNS + WebSocket / HTTP        ┌──────────────────────────┐
-│   Laptop Desktop App     │ ◄───────────────────────────────────► │  Steam Deck (Gaming Mode)│
-│  (Tauri v2 + React UI)   │         Local Network (LAN)           │  deck-agent (Rust)       │
-└──────────────────────────┘                                       │  /dev/uinput · VDF · CLI │
-                                                                   └──────────────────────────┘
+## Quick Install
+
+Run once in Steam Deck **Konsole** (survives SteamOS updates):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Viet281101/SteamdeckController/main/scripts/install-on-deck.sh | bash
 ```
 
-- **Desktop Client (`app/`):** Built with **Tauri v2**, **React**, **TypeScript**, and **Tailwind CSS** for a fast, minimal footprint.
-- **Deck Agent (`agent/`):** A single static **Rust** binary running as a `systemd --user` service under `/home/deck/`—no runtime dependencies, and survives SteamOS updates.
+Then open **`http://steamdeck.local:39420/`** on your phone/browser or download the Desktop App from [Releases](https://github.com/Viet281101/SteamdeckController/releases).
 
-## Project Status
+---
 
-**Phase 1 (MVP — Remote Control)**, **Phase 2 (Apps, VPN & File Transfer)**, **Phase 3 (Games, Mods & Maintenance)**, and **Phase 4 (Onboarding Flow, Home Dashboard & Deck Health Foundation)** are complete. See [`context/progress-tracker.md`](context/progress-tracker.md) for the roadmap and current milestones.
-
-## License
-
-[MIT](LICENSE)
+**More Docs:** [Setup & User Guide](docs/GUIDE.md) · [Protocol Spec](protocol/protocol.md) · [Roadmap](context/progress-tracker.md) · [MIT License](LICENSE)

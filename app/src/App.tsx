@@ -1,11 +1,15 @@
-import { memo, useCallback, useEffect, useState } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useState } from "react";
 import {
   Battery,
   BatteryCharging,
   Cpu,
   Gamepad2,
   HardDrive,
+  HelpCircle,
   Home,
+  Loader2,
+  Lock,
+  Menu,
   Package,
   RefreshCw,
   Shield,
@@ -15,20 +19,15 @@ import {
   Wifi,
   WifiOff,
   Wrench,
+  X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConnectionGate } from "@/components/ConnectionGate";
-import { HomeView } from "@/components/HomeView";
-import { RemoteInputView } from "@/components/RemoteInputView";
-import { AppsView } from "@/components/AppsView";
-import { VpnView } from "@/components/VpnView";
-import { GamesModsView } from "@/components/GamesModsView";
-import { MaintenanceView } from "@/components/MaintenanceView";
-import { TerminalView } from "@/components/TerminalView";
 import { useDeckSocket } from "@/hooks/useDeckSocket";
 import { setCurrentActiveTab, type NavTab } from "@/lib/activeTabStore";
 import { getSystemTelemetry, type TelemetryResponse } from "@/lib/api";
+import { isEmbeddedWebUi } from "@/lib/platform";
 
 const NAV_ITEMS: { id: NavTab; label: string; icon: React.ElementType }[] = [
   { id: "home", label: "Home", icon: Home },
@@ -37,16 +36,76 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: React.ElementType }[] = [
   { id: "vpn", label: "VPN", icon: Shield },
   { id: "games", label: "Games & Mods", icon: Wrench },
   { id: "maintenance", label: "Maintenance", icon: HardDrive },
+  { id: "security", label: "Security", icon: Lock },
   { id: "terminal", label: "Terminal", icon: Terminal },
 ];
 
-const MemoHomeView = memo(HomeView);
-const MemoRemoteInputView = memo(RemoteInputView);
-const MemoAppsView = memo(AppsView);
-const MemoVpnView = memo(VpnView);
-const MemoGamesModsView = memo(GamesModsView);
-const MemoMaintenanceView = memo(MaintenanceView);
-const MemoTerminalView = memo(TerminalView);
+const MemoHomeView = memo(
+  lazy(() =>
+    import("@/components/HomeView").then((m) => ({ default: m.HomeView })),
+  ),
+);
+const MemoRemoteInputView = memo(
+  lazy(() =>
+    import("@/components/RemoteInputView").then((m) => ({
+      default: m.RemoteInputView,
+    })),
+  ),
+);
+const MemoAppsView = memo(
+  lazy(() =>
+    import("@/components/AppsView").then((m) => ({ default: m.AppsView })),
+  ),
+);
+const MemoVpnView = memo(
+  lazy(() =>
+    import("@/components/VpnView").then((m) => ({ default: m.VpnView })),
+  ),
+);
+const MemoGamesModsView = memo(
+  lazy(() =>
+    import("@/components/GamesModsView").then((m) => ({
+      default: m.GamesModsView,
+    })),
+  ),
+);
+const MemoMaintenanceView = memo(
+  lazy(() =>
+    import("@/components/MaintenanceView").then((m) => ({
+      default: m.MaintenanceView,
+    })),
+  ),
+);
+const MemoSecurityView = memo(
+  lazy(() =>
+    import("@/components/SecurityView").then((m) => ({
+      default: m.SecurityView,
+    })),
+  ),
+);
+const MemoTerminalView = memo(
+  lazy(() =>
+    import("@/components/TerminalView").then((m) => ({
+      default: m.TerminalView,
+    })),
+  ),
+);
+const MemoHelpView = memo(
+  lazy(() =>
+    import("@/components/HelpView").then((m) => ({
+      default: m.HelpView,
+    })),
+  ),
+);
+
+function TabLoadingFallback() {
+  return (
+    <div className="flex h-full items-center justify-center gap-2 text-xs text-[var(--text-muted)]">
+      <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-primary)]" />
+      Loading view...
+    </div>
+  );
+}
 
 const TelemetryPills = memo(function TelemetryPills({
   host,
@@ -149,6 +208,7 @@ const TelemetryPills = memo(function TelemetryPills({
 
 export function App() {
   const [enteredWorkspace, setEnteredWorkspace] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<NavTab>("home");
   const [visitedTabs, setVisitedTabs] = useState<Set<NavTab>>(
     () => new Set<NavTab>(["home"]),
@@ -166,6 +226,7 @@ export function App() {
         setSelectedGameAppId(options.gameAppId);
       }
       setActiveTab(tab);
+      setMobileNavOpen(false);
       setVisitedTabs((prev) => {
         if (prev.has(tab)) return prev;
         const next = new Set(prev);
@@ -176,23 +237,28 @@ export function App() {
     [],
   );
 
-  // Smart auto-connect on startup when a paired session exists
-  // (StrictMode-safe: re-runs on simulated remount after cleanup)
+  // Smart auto-connect on startup when a paired session exists OR when served
+  // directly by deck-agent (embedded Web UI skips the extra Connect click).
   useEffect(() => {
-    if (deck.hasSavedSession && deck.host.trim()) {
+    if ((deck.hasSavedSession || isEmbeddedWebUi()) && deck.host.trim()) {
       deck.connect(deck.host, { silentTimeout: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Enter workspace once connected; return to gate if re-pairing is required
+  // Enter workspace once connected; return to gate if re-pairing is required or session revoked
   useEffect(() => {
     if (deck.status === "connected") {
       setEnteredWorkspace(true);
-    } else if (deck.status === "pairing_required") {
+    } else if (
+      deck.status === "pairing_required" ||
+      (deck.status === "disconnected" &&
+        !deck.hasSavedSession &&
+        !deck.reconnecting)
+    ) {
       setEnteredWorkspace(false);
     }
-  }, [deck.status]);
+  }, [deck.hasSavedSession, deck.reconnecting, deck.status]);
 
   const handleDisconnect = () => {
     deck.disconnect();
@@ -207,6 +273,7 @@ export function App() {
         status={deck.status}
         hasSavedSession={deck.hasSavedSession}
         error={deck.error}
+        rateLimitUntil={deck.rateLimitUntil}
         clearError={deck.clearError}
         onConnect={deck.connect}
         onDisconnect={deck.disconnect}
@@ -243,8 +310,8 @@ export function App() {
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-[var(--bg-base)] text-[var(--text-primary)]">
-      {/* Left Navigation Sidebar */}
-      <aside className="flex w-52 shrink-0 flex-col border-r border-[var(--border-default)] bg-[var(--bg-surface)] p-3">
+      {/* Desktop Left Navigation Sidebar */}
+      <aside className="hidden md:flex w-52 shrink-0 flex-col border-r border-[var(--border-default)] bg-[var(--bg-surface)] p-3">
         <div className="mb-4 flex items-center gap-2.5 px-2 py-1">
           <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--accent-primary)]/20 bg-[var(--accent-primary)]/10 text-[var(--accent-primary)]">
             <svg
@@ -321,15 +388,101 @@ export function App() {
             );
           })}
         </nav>
+
+        <div className="mt-2 border-t border-[var(--border-default)] pt-2">
+          <button
+            type="button"
+            onClick={() => navigateToTab("help")}
+            className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors cursor-pointer ${
+              activeTab === "help"
+                ? "bg-[var(--bg-elevated)] text-[var(--accent-primary)] font-medium"
+                : "text-[var(--text-muted)] hover:bg-[var(--bg-elevated)]/60 hover:text-[var(--text-primary)]"
+            }`}
+          >
+            <HelpCircle className="h-4 w-4 shrink-0" />
+            Help & Guide
+          </button>
+        </div>
       </aside>
+
+      {/* Mobile Slide-Over Navigation Drawer */}
+      {mobileNavOpen && (
+        <div
+          className="fixed inset-0 z-50 flex md:hidden bg-black/60 backdrop-blur-xs"
+          onClick={() => setMobileNavOpen(false)}
+        >
+          <aside
+            className="flex h-full w-64 max-w-[80vw] flex-col border-r border-[var(--border-default)] bg-[var(--bg-surface)] p-3 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between px-2 py-1">
+              <span className="text-sm font-semibold tracking-tight">
+                DeckController
+              </span>
+              <button
+                type="button"
+                aria-label="Close navigation menu"
+                onClick={() => setMobileNavOpen(false)}
+                className="rounded-md p-1 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <nav className="flex flex-1 flex-col gap-1 overflow-y-auto">
+              {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+                const active = activeTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => navigateToTab(id)}
+                    className={`flex items-center gap-2.5 rounded-md px-2.5 py-2.5 text-left text-sm transition-colors cursor-pointer ${
+                      active
+                        ? "bg-[var(--bg-elevated)] text-[var(--accent-primary)] font-medium"
+                        : "text-[var(--text-muted)] hover:bg-[var(--bg-elevated)]/60 hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    {label}
+                  </button>
+                );
+              })}
+            </nav>
+            <div className="mt-2 border-t border-[var(--border-default)] pt-2">
+              <button
+                type="button"
+                onClick={() => navigateToTab("help")}
+                className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2.5 text-left text-sm transition-colors cursor-pointer ${
+                  activeTab === "help"
+                    ? "bg-[var(--bg-elevated)] text-[var(--accent-primary)] font-medium"
+                    : "text-[var(--text-muted)] hover:bg-[var(--bg-elevated)]/60 hover:text-[var(--text-primary)]"
+                }`}
+              >
+                <HelpCircle className="h-4 w-4 shrink-0" />
+                Help & Guide
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
 
       {/* Main Area */}
       <div className="flex flex-1 flex-col overflow-hidden">
         {/* Top Status Bar */}
-        <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b border-[var(--border-default)] bg-[var(--bg-surface)] px-4">
+        <header className="flex h-13 shrink-0 items-center justify-between gap-2 sm:gap-3 border-b border-[var(--border-default)] bg-[var(--bg-surface)] px-3 sm:px-4">
           <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              aria-label="Open navigation menu"
+              onClick={() => setMobileNavOpen(true)}
+              className="flex md:hidden h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
             {statusBadge}
-            <TelemetryPills host={deck.host} connected={isConnected} />
+            <div className="hidden lg:flex items-center gap-1.5">
+              <TelemetryPills host={deck.host} connected={isConnected} />
+            </div>
             {deck.error && (
               <span className="truncate text-xs text-[var(--state-error)]">
                 {deck.error}
@@ -358,7 +511,7 @@ export function App() {
             )}
             <Button size="sm" variant="ghost" onClick={handleDisconnect}>
               <Unplug className="h-3.5 w-3.5" />
-              Disconnect
+              <span className="hidden sm:inline">Disconnect</span>
             </Button>
           </div>
         </header>
@@ -406,11 +559,13 @@ export function App() {
                   : "invisible pointer-events-none z-0"
               }`}
             >
-              <MemoHomeView
-                host={deck.host}
-                connected={isConnected}
-                onNavigate={navigateToTab}
-              />
+              <Suspense fallback={<TabLoadingFallback />}>
+                <MemoHomeView
+                  host={deck.host}
+                  connected={isConnected}
+                  onNavigate={navigateToTab}
+                />
+              </Suspense>
             </div>
           )}
 
@@ -423,7 +578,9 @@ export function App() {
                   : "invisible pointer-events-none z-0"
               }`}
             >
-              <MemoRemoteInputView connected={isConnected} send={deck.send} />
+              <Suspense fallback={<TabLoadingFallback />}>
+                <MemoRemoteInputView connected={isConnected} send={deck.send} />
+              </Suspense>
             </div>
           )}
 
@@ -436,11 +593,13 @@ export function App() {
                   : "invisible pointer-events-none z-0"
               }`}
             >
-              <MemoAppsView
-                host={deck.host}
-                connected={isConnected}
-                lastTaskEvent={deck.lastTaskEvent}
-              />
+              <Suspense fallback={<TabLoadingFallback />}>
+                <MemoAppsView
+                  host={deck.host}
+                  connected={isConnected}
+                  lastTaskEvent={deck.lastTaskEvent}
+                />
+              </Suspense>
             </div>
           )}
 
@@ -453,7 +612,9 @@ export function App() {
                   : "invisible pointer-events-none z-0"
               }`}
             >
-              <MemoVpnView host={deck.host} connected={isConnected} />
+              <Suspense fallback={<TabLoadingFallback />}>
+                <MemoVpnView host={deck.host} connected={isConnected} />
+              </Suspense>
             </div>
           )}
 
@@ -466,11 +627,13 @@ export function App() {
                   : "invisible pointer-events-none z-0"
               }`}
             >
-              <MemoGamesModsView
-                host={deck.host}
-                connected={isConnected}
-                initialSelectedAppId={selectedGameAppId}
-              />
+              <Suspense fallback={<TabLoadingFallback />}>
+                <MemoGamesModsView
+                  host={deck.host}
+                  connected={isConnected}
+                  initialSelectedAppId={selectedGameAppId}
+                />
+              </Suspense>
             </div>
           )}
 
@@ -483,7 +646,24 @@ export function App() {
                   : "invisible pointer-events-none z-0"
               }`}
             >
-              <MemoMaintenanceView host={deck.host} connected={isConnected} />
+              <Suspense fallback={<TabLoadingFallback />}>
+                <MemoMaintenanceView host={deck.host} connected={isConnected} />
+              </Suspense>
+            </div>
+          )}
+
+          {visitedTabs.has("security") && (
+            <div
+              aria-hidden={activeTab !== "security"}
+              className={`absolute inset-0 overflow-y-auto p-4 [contain:strict] ${
+                activeTab === "security"
+                  ? "visible z-10"
+                  : "invisible pointer-events-none z-0"
+              }`}
+            >
+              <Suspense fallback={<TabLoadingFallback />}>
+                <MemoSecurityView host={deck.host} connected={isConnected} />
+              </Suspense>
             </div>
           )}
 
@@ -496,11 +676,28 @@ export function App() {
                   : "invisible pointer-events-none z-0"
               }`}
             >
-              <MemoTerminalView
-                host={deck.host}
-                connected={isConnected}
-                active={activeTab === "terminal"}
-              />
+              <Suspense fallback={<TabLoadingFallback />}>
+                <MemoTerminalView
+                  host={deck.host}
+                  connected={isConnected}
+                  active={activeTab === "terminal"}
+                />
+              </Suspense>
+            </div>
+          )}
+
+          {visitedTabs.has("help") && (
+            <div
+              aria-hidden={activeTab !== "help"}
+              className={`absolute inset-0 overflow-y-auto p-4 [contain:strict] ${
+                activeTab === "help"
+                  ? "visible z-10"
+                  : "invisible pointer-events-none z-0"
+              }`}
+            >
+              <Suspense fallback={<TabLoadingFallback />}>
+                <MemoHelpView host={deck.host} onNavigate={navigateToTab} />
+              </Suspense>
             </div>
           )}
         </main>

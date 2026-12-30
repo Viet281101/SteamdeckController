@@ -9,8 +9,11 @@ ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 TARGET="x86_64-unknown-linux-musl"
 BINARY_PATH="$ROOT_DIR/agent/target/$TARGET/release/deck-agent"
 
-echo "==> Building deck-agent (static release for SteamOS)..."
-cargo build --release --target "$TARGET" --manifest-path "$ROOT_DIR/agent/Cargo.toml"
+echo "==> Building frontend bundle for embedded LAN Web UI..."
+(cd "$ROOT_DIR/app" && npm run build)
+
+echo "==> Building deck-agent (static release + embedded Web UI for SteamOS)..."
+cargo build --release --target "$TARGET" --features embed-web --manifest-path "$ROOT_DIR/agent/Cargo.toml"
 
 if [[ ! -f "$BINARY_PATH" ]]; then
   echo "Error: Binary not found at $BINARY_PATH" >&2
@@ -41,12 +44,18 @@ RestartSec=3
 WantedBy=default.target
 EOF"
 
-echo "==> Configuring /dev/uinput udev rule (may prompt for Steam Deck sudo password)..."
-ssh -t "$DECK_HOST" "echo 'KERNEL==\"uinput\", MODE=\"0660\", GROUP=\"input\", TAG+=\"uaccess\", OPTIONS+=\"static_node=uinput\"' | sudo tee /etc/udev/rules.d/99-uinput-deck.rules >/dev/null && sudo usermod -aG input deck && sudo udevadm control --reload-rules && sudo udevadm trigger /dev/uinput"
+echo "==> Checking /dev/uinput udev rule..."
+if ssh "$DECK_HOST" 'test -f /etc/udev/rules.d/99-uinput-deck.rules && id -nG "$USER" | tr " " "\n" | grep -qx input'; then
+  echo "==> /dev/uinput udev rule & input group already configured (skipping sudo)."
+else
+  echo "==> Configuring /dev/uinput udev rule (may prompt for Steam Deck sudo password)..."
+  ssh -t "$DECK_HOST" "echo 'KERNEL==\"uinput\", MODE=\"0660\", GROUP=\"input\", TAG+=\"uaccess\", OPTIONS+=\"static_node=uinput\"' | sudo tee /etc/udev/rules.d/99-uinput-deck.rules >/dev/null && sudo usermod -aG input deck && sudo udevadm control --reload-rules && sudo udevadm trigger /dev/uinput"
+fi
 
 echo "==> Enabling and restarting deck-agent.service..."
 ssh "$DECK_HOST" "systemctl --user daemon-reload && systemctl --user enable --now deck-agent.service && systemctl --user restart deck-agent.service"
 
 sleep 1
-echo "==> Done! Current config & pairing PIN on $DECK_HOST:"
+echo "==> Done! Embedded Web UI is available on LAN at: http://steamdeck.local:39420/ (or http://<deck-ip>:39420/)"
+echo "==> Current config & pairing PIN on $DECK_HOST:"
 ssh "$DECK_HOST" "cat ~/.config/deck-agent/config.toml || true"

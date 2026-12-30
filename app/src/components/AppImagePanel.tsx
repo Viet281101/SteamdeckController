@@ -15,6 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { getCurrentActiveTab } from "@/lib/activeTabStore";
+import { isTauri } from "@/lib/platform";
 import {
   AppImageEntry,
   deleteAppImage,
@@ -80,7 +81,7 @@ export function AppImagePanel({ host, connected }: AppImagePanelProps) {
   }, [connected, refresh]);
 
   useEffect(() => {
-    if (!connected) return;
+    if (!connected || !isTauri()) return;
     let unlisten: (() => void) | null = null;
     let cancelled = false;
 

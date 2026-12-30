@@ -10,12 +10,15 @@ mod mod_config;
 mod mods;
 mod overview;
 mod protocol;
+mod security;
 mod shortcuts;
 mod steam_vdf;
 mod telemetry;
 mod terminal;
 mod uinput;
 mod vpn;
+#[cfg(feature = "embed-web")]
+mod web_ui;
 mod ws;
 
 use anyhow::Result;
@@ -26,16 +29,20 @@ use axum::{
 };
 use config::AgentConfig;
 use mdns::MdnsAdvertiser;
+use security::PairingGuard;
 use std::net::SocketAddr;
 use std::sync::Arc;
-use tokio::sync::{broadcast, RwLock};
-use tower_http::cors::CorsLayer;
+use tokio::sync::{broadcast, Mutex, RwLock};
 use tracing::info;
 use uinput::InputHandle;
 use ws::{ws_handler, AppState};
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    if handle_cli_command()? {
+        return Ok(());
+    }
+
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
@@ -57,11 +64,15 @@ async fn main() -> Result<()> {
     let _mdns = MdnsAdvertiser::start(&device_name, port)?;
 
     let (events, _) = broadcast::channel(128);
+    let (revoked_tokens, _) = broadcast::channel(32);
     let state = AppState {
+        port,
         config: Arc::new(RwLock::new(cfg)),
         config_path,
         input,
         events,
+        pairing_guard: Arc::new(Mutex::new(PairingGuard::default())),
+        revoked_tokens,
     };
 
     let app = Router::new()
@@ -137,12 +148,121 @@ async fn main() -> Result<()> {
             "/api/maintenance/orphans/clean",
             post(maintenance::clean_orphans),
         )
-        .layer(CorsLayer::permissive())
+        .route("/api/security/clients", get(security::list_clients))
+        .route(
+            "/api/security/clients/{client_id}",
+            delete(security::revoke_client),
+        )
+        .route("/api/security/pin", put(security::set_pin))
+        .route("/api/security/pin/rotate", post(security::rotate_pin))
+        .layer(security::cors_layer(port))
         .with_state(state);
+
+    #[cfg(feature = "embed-web")]
+    let app = app.fallback(web_ui::static_handler);
 
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
     let listener = tokio::net::TcpListener::bind(addr).await?;
     info!("deck-agent listening on ws://{addr}/ws");
-    axum::serve(listener, app).await?;
+    #[cfg(feature = "embed-web")]
+    info!("embedded LAN Web UI enabled at http://{addr}/");
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await?;
     Ok(())
+}
+
+fn detect_lan_ip() -> Option<String> {
+    let sock = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    sock.connect("8.8.8.8:80").ok()?;
+    let ip = sock.local_addr().ok()?.ip();
+    if ip.is_loopback() || ip.is_unspecified() {
+        None
+    } else {
+        Some(ip.to_string())
+    }
+}
+
+fn handle_cli_command() -> Result<bool> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let Some(cmd) = args.first().map(String::as_str) else {
+        return Ok(false);
+    };
+
+    match cmd {
+        "info" | "pin" => {
+            let config_path = AgentConfig::config_path();
+            let cfg = AgentConfig::load_or_create(&config_path)?;
+            let lan_ip = detect_lan_ip();
+            println!("SteamDeck Controller — Connection Info");
+            println!("======================================");
+            println!("  Pairing PIN : {}", cfg.pairing_pin);
+            println!(
+                "  Web UI (LAN): http://{}.local:{}/",
+                cfg.device_name, cfg.port
+            );
+            if let Some(ip) = lan_ip {
+                println!("  Direct IP   : http://{ip}:{}/", cfg.port);
+            }
+            println!("  Paired      : {} device(s)", cfg.paired_clients.len());
+            Ok(true)
+        }
+        "set-pin" => {
+            let Some(pin) = args.get(1) else {
+                anyhow::bail!("usage: deck-agent set-pin <6-digit-pin>");
+            };
+            let config_path = AgentConfig::config_path();
+            let mut cfg = AgentConfig::load_or_create(&config_path)?;
+            let saved = cfg.set_pin(pin, &config_path)?;
+            let _ = std::process::Command::new("systemctl")
+                .args(["--user", "try-restart", "deck-agent.service"])
+                .status();
+            println!("Pairing PIN updated to {saved}");
+            Ok(true)
+        }
+        "register-info-shortcut" => {
+            let home = std::env::var_os("HOME")
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|| std::path::PathBuf::from("/home/deck"));
+            let script_path = args
+                .get(1)
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|| home.join(".local/bin/deck-agent-info-ui"));
+            let start_dir = script_path
+                .parent()
+                .map(|p| p.display().to_string())
+                .unwrap_or_else(|| home.display().to_string());
+            let spec = shortcuts::ShortcutSpec {
+                app_name: "DeckController Info".to_string(),
+                exe: script_path.display().to_string(),
+                start_dir,
+                launch_options: String::new(),
+            };
+            let res = shortcuts::upsert_shortcut_for_all_users(
+                &shortcuts::steam_root_dir(),
+                &shortcuts::backups_dir(),
+                &spec,
+            )?;
+            println!(
+                "Registered 'DeckController Info' shortcut for {} Steam user(s).",
+                res.users_updated
+            );
+            Ok(true)
+        }
+        "-h" | "--help" | "help" => {
+            println!("deck-agent — SteamDeck Controller background agent");
+            println!();
+            println!("USAGE:");
+            println!("  deck-agent                          Start the background agent daemon");
+            println!("  deck-agent info | pin               Show Pairing PIN and LAN Web UI URLs");
+            println!("  deck-agent set-pin <6-digits>       Set a custom 6-digit Pairing PIN");
+            println!("  deck-agent register-info-shortcut   Add 'DeckController Info' to Steam");
+            Ok(true)
+        }
+        other => {
+            anyhow::bail!("unknown subcommand '{other}'. Run 'deck-agent --help' for usage.");
+        }
+    }
 }

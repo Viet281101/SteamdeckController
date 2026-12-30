@@ -27,6 +27,30 @@ impl HttpApiError {
         }
     }
 
+    pub fn forbidden(msg: impl Into<String>) -> Self {
+        Self {
+            status: StatusCode::FORBIDDEN,
+            code: "FORBIDDEN",
+            message: msg.into(),
+        }
+    }
+
+    pub fn not_found(msg: impl Into<String>) -> Self {
+        Self {
+            status: StatusCode::NOT_FOUND,
+            code: "NOT_FOUND",
+            message: msg.into(),
+        }
+    }
+
+    pub fn too_many_requests(msg: impl Into<String>) -> Self {
+        Self {
+            status: StatusCode::TOO_MANY_REQUESTS,
+            code: "RATE_LIMITED",
+            message: msg.into(),
+        }
+    }
+
     pub fn bad_request(msg: impl Into<String>) -> Self {
         Self {
             status: StatusCode::BAD_REQUEST,
@@ -56,6 +80,14 @@ impl IntoResponse for HttpApiError {
 }
 
 pub async fn require_bearer(headers: &HeaderMap, state: &AppState) -> Result<(), HttpApiError> {
+    let _ = require_bearer_token(headers, state).await?;
+    Ok(())
+}
+
+pub async fn require_bearer_token(
+    headers: &HeaderMap,
+    state: &AppState,
+) -> Result<String, HttpApiError> {
     let raw = headers
         .get(axum::http::header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
@@ -69,5 +101,5 @@ pub async fn require_bearer(headers: &HeaderMap, state: &AppState) -> Result<(),
     if !cfg.is_valid_token(token) {
         return Err(HttpApiError::unauthorized("invalid bearer token"));
     }
-    Ok(())
+    Ok(token.to_string())
 }

@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { getCurrentActiveTab } from "@/lib/activeTabStore";
+import { isTauri } from "@/lib/platform";
 import {
   connectVpnGate,
   connectVpnProfile,
@@ -103,7 +104,7 @@ export function VpnView({ host, connected }: VpnViewProps) {
   }, [connected, refreshProfiles, refreshVpnGate]);
 
   useEffect(() => {
-    if (!connected) return;
+    if (!connected || !isTauri()) return;
     let unlisten: (() => void) | null = null;
     let cancelled = false;
 

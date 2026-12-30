@@ -16,21 +16,24 @@ dev-sw: ## Run Tauri desktop app in software-rendering fallback mode
 dev-web: ## Run React/Vite frontend only
 	cd app && npm run dev
 
-build: ## Build release binaries (static deck-agent + Tauri desktop app)
-	cargo build --release --target $(AGENT_TARGET) --manifest-path agent/Cargo.toml
+build: ## Build release binaries (static deck-agent with embedded Web UI + Tauri desktop app)
+	cd app && npm run build
+	cargo build --release --target $(AGENT_TARGET) --features embed-web --manifest-path agent/Cargo.toml
 	cd app && npm run tauri build
 
-check: ## Run cargo check (agent & Tauri) and frontend TypeScript/Vite build
-	cargo check --manifest-path agent/Cargo.toml
-	cargo check --manifest-path app/src-tauri/Cargo.toml
+check: ## Run cargo check (agent & Tauri, including embed-web) and frontend TypeScript/Vite build
 	cd app && npm run build
+	cargo check --manifest-path agent/Cargo.toml
+	cargo check --features embed-web --manifest-path agent/Cargo.toml
+	cargo check --manifest-path app/src-tauri/Cargo.toml
 
-test: ## Run Rust unit tests
-	cargo test --manifest-path agent/Cargo.toml
+test: ## Run Rust unit tests (including embed-web)
+	cargo test --features embed-web --manifest-path agent/Cargo.toml
 	cargo test --manifest-path app/src-tauri/Cargo.toml
 
 lint: ## Run cargo clippy (-D warnings) and TypeScript typecheck
 	cargo clippy --manifest-path agent/Cargo.toml --all-targets -- -D warnings
+	cargo clippy --features embed-web --manifest-path agent/Cargo.toml --all-targets -- -D warnings
 	cargo clippy --manifest-path app/src-tauri/Cargo.toml --all-targets -- -D warnings
 	cd app && npx tsc --noEmit
 

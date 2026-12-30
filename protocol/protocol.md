@@ -101,3 +101,12 @@ All `/api/*` endpoints require `Authorization: Bearer <token>`.
 
 - `GET /api/telemetry` -> reads Linux `/sys/class/power_supply/BAT*`, `/sys/class/hwmon/*`, `/proc/meminfo`, `/proc/loadavg`, `/proc/uptime`; returns `{"battery_percent":85,"battery_status":"Discharging","cpu_temp_c":58.5,"gpu_temp_c":55.0,"ram_used_mb":5120,"ram_total_mb":16000,"load_1m":0.85,"uptime_secs":3600}`.
 - `GET /ws/terminal` (WebSocket PTY) -> first frame must be `{"type":"auth","token":"...","cols":100,"rows":28}`; spawns `$SHELL` inside a real Linux PTY (`portable-pty`) and streams `{"type":"ready","shell":"/bin/bash"}`, `{"type":"output","data":"..."}`, and `{"type":"exit","code":0}`. Client sends `{"type":"input","data":"..."}` and `{"type":"resize","cols":120,"rows":32}`. Child shell is killed on disconnect.
+
+### Security & Paired Devices (Phase 5 — `/api/security`)
+
+- **PIN Rate Limiting:** 5 consecutive failed `pair` attempts from the same IP trigger a temporary lockout (`60s` → `180s` → `300s`), returning WebSocket error `{"type":"error","code":"RATE_LIMITED","message":"...","details":{"retry_after_secs":60}}`.
+- **Origin & CORS Policy:** HTTP CORS and WebSocket `Origin` checks permit only Tauri origins, local Vite dev origins, and LAN HTTP origins targeting the agent port.
+- `GET /api/security/clients` -> lists paired clients without exposing raw bearer tokens: `{"clients":[{"id","name","paired_at","last_seen_at","last_ip","is_current"}]}`.
+- `DELETE /api/security/clients/{client_id}` -> revokes a paired client token in `config.toml` and immediately disconnects its active `/ws` and `/ws/terminal` sessions (releasing held virtual inputs): `{"revoked":true,"client_id":"..."}`.
+- `PUT /api/security/pin` (`{"current_pin":"273696","new_pin":"123456"}`) -> verifies `current_pin` (rate-limited via `PairingGuard`), then sets and persists a custom 6-digit numeric pairing PIN in `config.toml` without disconnecting existing paired clients: `{"pairing_pin":"123456"}`.
+- `POST /api/security/pin/rotate` (`{"current_pin":"273696"}`) -> verifies `current_pin` (rate-limited via `PairingGuard`), then generates and persists a fresh 6-digit pairing PIN without disconnecting existing paired clients: `{"pairing_pin":"123456"}`.

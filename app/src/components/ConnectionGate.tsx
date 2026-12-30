@@ -3,8 +3,10 @@ import { invoke } from "@tauri-apps/api/core";
 import {
   AlertCircle,
   ArrowRight,
+  Check,
   ChevronDown,
   ChevronRight,
+  Copy,
   HelpCircle,
   KeyRound,
   Loader2,
@@ -16,6 +18,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { copyTextToClipboard, isEmbeddedWebUi, isTauri } from "@/lib/platform";
 import {
   type ConnectionState,
   type ConnectOptions,
@@ -33,6 +36,7 @@ interface ConnectionGateProps {
   status: ConnectionState;
   hasSavedSession: boolean;
   error: string | null;
+  rateLimitUntil: number | null;
   clearError: () => void;
   onConnect: (targetHost?: string, options?: ConnectOptions) => void;
   onDisconnect: () => void;
@@ -45,18 +49,49 @@ export function ConnectionGate({
   status,
   hasSavedSession,
   error,
+  rateLimitUntil,
   clearError,
   onConnect,
   onDisconnect,
   onPair,
 }: ConnectionGateProps) {
+  const tauriRuntime = isTauri();
+  const embeddedWeb = isEmbeddedWebUi();
   const [scanning, setScanning] = useState(false);
   const [discovered, setDiscovered] = useState<DiscoveredDeck[]>([]);
   const [scanNote, setScanNote] = useState<string | null>(null);
   const [pinInput, setPinInput] = useState("");
-  const [showManual, setShowManual] = useState(false);
+  const [showManual, setShowManual] = useState(!tauriRuntime && !embeddedWeb);
   const [showSetupHelp, setShowSetupHelp] = useState(false);
+  const [copiedCmd, setCopiedCmd] = useState(false);
+  const [lockoutSecs, setLockoutSecs] = useState(0);
   const initialScanRanRef = useRef(false);
+
+  const installCmd =
+    "curl -fsSL https://raw.githubusercontent.com/Viet281101/SteamdeckController/main/scripts/install-on-deck.sh | bash";
+
+  useEffect(() => {
+    if (!rateLimitUntil) {
+      setLockoutSecs(0);
+      return;
+    }
+    const update = () => {
+      const remaining = Math.ceil((rateLimitUntil - Date.now()) / 1000);
+      if (remaining <= 0) {
+        setLockoutSecs(0);
+        return false;
+      }
+      setLockoutSecs(remaining);
+      return true;
+    };
+    if (!update()) return;
+    const timer = window.setInterval(() => {
+      if (!update()) {
+        window.clearInterval(timer);
+      }
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [rateLimitUntil]);
 
   const scanDecks = useCallback(
     async (autoConnectSingle: boolean) => {
@@ -96,14 +131,14 @@ export function ConnectionGate({
     [clearError, onConnect, setHost],
   );
 
-  // Passive background mDNS scan on first mount if not already auto-connecting
+  // Passive background mDNS scan on first mount (Tauri desktop only)
   useEffect(() => {
-    if (initialScanRanRef.current) return;
+    if (!tauriRuntime || initialScanRanRef.current) return;
     if (status === "disconnected" && !hasSavedSession) {
       initialScanRanRef.current = true;
       void scanDecks(false);
     }
-  }, [hasSavedSession, scanDecks, status]);
+  }, [hasSavedSession, scanDecks, status, tauriRuntime]);
 
   useEffect(() => {
     if (status === "pairing_required") {
@@ -112,7 +147,7 @@ export function ConnectionGate({
   }, [status]);
 
   const handleSubmitPin = () => {
-    if (pinInput.trim().length < 4) return;
+    if (lockoutSecs > 0 || pinInput.trim().length < 4) return;
     onPair(pinInput);
   };
 
@@ -216,10 +251,15 @@ export function ConnectionGate({
                     Pair with Steam Deck
                   </h2>
                   <p className="text-xs text-[var(--text-muted)]">
-                    Enter the 6-digit PIN from{" "}
+                    Enter the 6-digit PIN from Deck setup. Forgot it? Open{" "}
+                    <span className="font-medium text-[var(--text-primary)]">
+                      DeckController Info
+                    </span>{" "}
+                    in Gaming Mode or run{" "}
                     <code className="text-[var(--text-primary)]">
-                      ~/.config/deck-agent/config.toml
-                    </code>
+                      deck-agent info
+                    </code>{" "}
+                    on your Deck.
                   </p>
                 </div>
               </div>
@@ -263,30 +303,49 @@ export function ConnectionGate({
                   type="button"
                   className="flex-[2]"
                   onClick={handleSubmitPin}
-                  disabled={pinInput.trim().length < 4}
+                  disabled={lockoutSecs > 0 || pinInput.trim().length < 4}
                 >
-                  Pair & Connect
-                  <ArrowRight className="h-4 w-4" />
+                  {lockoutSecs > 0 ? (
+                    `Locked out (${lockoutSecs}s)`
+                  ) : (
+                    <>
+                      Pair & Connect
+                      <ArrowRight className="h-4 w-4" />
+                    </>
+                  )}
                 </Button>
               </div>
             </div>
           ) : (
             <div className="space-y-4">
               {/* Primary Single Big CTA */}
-              <Button
-                type="button"
-                size="lg"
-                className="h-12 w-full text-sm font-semibold"
-                onClick={() => void scanDecks(true)}
-                disabled={scanning}
-              >
-                <Radar
-                  className={`h-5 w-5 ${scanning ? "animate-spin" : ""}`}
-                />
-                {scanning
-                  ? "Scanning LAN for Steam Deck..."
-                  : "Connect to Steam Deck"}
-              </Button>
+              {tauriRuntime ? (
+                <Button
+                  type="button"
+                  size="lg"
+                  className="h-12 w-full text-sm font-semibold"
+                  onClick={() => void scanDecks(true)}
+                  disabled={scanning}
+                >
+                  <Radar
+                    className={`h-5 w-5 ${scanning ? "animate-spin" : ""}`}
+                  />
+                  {scanning
+                    ? "Scanning LAN for Steam Deck..."
+                    : "Connect to Steam Deck"}
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="lg"
+                  className="h-12 w-full text-sm font-semibold"
+                  onClick={() => onConnect(host)}
+                  disabled={!host.trim()}
+                >
+                  <Plug className="h-5 w-5" />
+                  {embeddedWeb ? `Connect to ${host}` : "Connect to Steam Deck"}
+                </Button>
+              )}
 
               {/* Quick reconnect to last saved host if available */}
               {hasSavedSession && host && discovered.length === 0 && (
@@ -415,20 +474,44 @@ export function ConnectionGate({
 
                 {showSetupHelp && (
                   <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-base)] p-3 text-xs text-[var(--text-muted)] space-y-2">
-                    <div className="flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
-                      <Terminal className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                      First-time Steam Deck setup
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
+                        <Terminal className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                        First-time Steam Deck setup
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 px-2 text-[11px]"
+                        onClick={async () => {
+                          const ok = await copyTextToClipboard(installCmd);
+                          if (ok) {
+                            setCopiedCmd(true);
+                            window.setTimeout(() => setCopiedCmd(false), 2000);
+                          }
+                        }}
+                      >
+                        {copiedCmd ? (
+                          <>
+                            <Check className="h-3 w-3 text-[var(--state-success)]" />
+                            Copied
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3 w-3" />
+                            Copy
+                          </>
+                        )}
+                      </Button>
                     </div>
                     <p>
-                      Install{" "}
-                      <code className="text-[var(--text-primary)]">
-                        deck-agent
-                      </code>{" "}
-                      over SSH from your laptop (both devices on the same
-                      Wi-Fi/LAN):
+                      Open <strong>Konsole</strong> on your Steam Deck (Desktop
+                      Mode) and run this 1-line installer. You can pick your own
+                      6-digit PIN during setup:
                     </p>
                     <pre className="overflow-x-auto rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--text-primary)]">
-                      make install-agent
+                      {installCmd}
                     </pre>
                   </div>
                 )}

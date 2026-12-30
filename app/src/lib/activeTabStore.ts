@@ -1,5 +1,13 @@
 export type NavTab =
-  "home" | "remote" | "apps" | "vpn" | "games" | "maintenance" | "terminal";
+  | "home"
+  | "remote"
+  | "apps"
+  | "vpn"
+  | "games"
+  | "maintenance"
+  | "security"
+  | "terminal"
+  | "help";
 
 let currentActiveTab: NavTab = "home";
 

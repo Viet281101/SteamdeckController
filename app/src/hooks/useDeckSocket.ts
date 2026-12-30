@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getDefaultClientName, getDefaultDeckHost } from "@/lib/platform";
 import {
   ClientMessage,
   parseServerMessage,
@@ -18,9 +19,7 @@ export interface ConnectOptions {
 }
 
 export function useDeckSocket() {
-  const [host, setHost] = useState<string>(
-    () => localStorage.getItem(STORAGE_HOST_KEY) ?? "steamdeck.local:39420",
-  );
+  const [host, setHost] = useState<string>(() => getDefaultDeckHost());
   const [status, setStatus] = useState<ConnectionState>("disconnected");
   const [reconnecting, setReconnecting] = useState(false);
   const [hasSavedSession, setHasSavedSession] = useState<boolean>(() =>
@@ -29,6 +28,7 @@ export function useDeckSocket() {
   const [deviceName, setDeviceName] = useState<string | null>(null);
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [rateLimitUntil, setRateLimitUntil] = useState<number | null>(null);
   const [lastTaskEvent, setLastTaskEvent] =
     useState<TaskProgressMessage | null>(null);
 
@@ -87,6 +87,7 @@ export function useDeckSocket() {
     setStatus("disconnected");
     setLatencyMs(null);
     setError(null);
+    setRateLimitUntil(null);
   }, [closeSocketOnly]);
 
   const connect = useCallback(
@@ -179,6 +180,7 @@ export function useDeckSocket() {
             setDeviceName(msg.device_name);
             setStatus("connected");
             setError(null);
+            setRateLimitUntil(null);
             break;
           case "auth_ok":
             if (connectTimeoutRef.current !== null) {
@@ -190,6 +192,7 @@ export function useDeckSocket() {
             setDeviceName(msg.device_name);
             setStatus("connected");
             setError(null);
+            setRateLimitUntil(null);
             break;
           case "task_progress":
             setLastTaskEvent(msg);
@@ -200,6 +203,16 @@ export function useDeckSocket() {
               connectTimeoutRef.current = null;
             }
             setError(`${msg.code}: ${msg.message}`);
+            if (msg.code === "RATE_LIMITED") {
+              const details = msg.details as
+                { retry_after_secs?: unknown } | undefined;
+              const secs =
+                typeof details?.retry_after_secs === "number" &&
+                details.retry_after_secs > 0
+                  ? details.retry_after_secs
+                  : 60;
+              setRateLimitUntil(Date.now() + secs * 1000);
+            }
             if (msg.code === "UNAUTHORIZED") {
               localStorage.removeItem(STORAGE_TOKEN_KEY);
               setHasSavedSession(false);
@@ -243,7 +256,7 @@ export function useDeckSocket() {
       send({
         type: "pair",
         pin: pin.trim(),
-        client_name: "Desktop-Client",
+        client_name: getDefaultClientName(),
       });
     },
     [send],
@@ -266,6 +279,7 @@ export function useDeckSocket() {
     deviceName,
     latencyMs,
     error,
+    rateLimitUntil,
     clearError,
     lastTaskEvent,
     connect,
