@@ -149,6 +149,7 @@ async fn main() -> Result<()> {
             "/api/security/clients/{client_id}",
             delete(security::revoke_client),
         )
+        .route("/api/security/pin", put(security::set_pin))
         .route("/api/security/pin/rotate", post(security::rotate_pin))
         .layer(security::cors_layer(port))
         .with_state(state);

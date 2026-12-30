@@ -6,6 +6,7 @@ import {
   KeyRound,
   Laptop,
   Loader2,
+  Pencil,
   RefreshCw,
   Shield,
   UserX,
@@ -13,11 +14,13 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { copyTextToClipboard } from "@/lib/platform";
 import {
   listPairedClients,
   revokePairedClient,
   rotatePairingPin,
+  setCustomPairingPin,
   type PairedClientEntry,
 } from "@/lib/api";
 
@@ -39,6 +42,9 @@ export function SecurityPanel({ host, connected }: SecurityPanelProps) {
   const [clients, setClients] = useState<PairedClientEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [rotatingPin, setRotatingPin] = useState(false);
+  const [editingPin, setEditingPin] = useState(false);
+  const [customPin, setCustomPin] = useState("");
+  const [savingPin, setSavingPin] = useState(false);
   const [newPin, setNewPin] = useState<string | null>(null);
   const [copiedPin, setCopiedPin] = useState(false);
   const [revokingId, setRevokingId] = useState<string | null>(null);
@@ -78,6 +84,7 @@ export function SecurityPanel({ host, connected }: SecurityPanelProps) {
       const res = await rotatePairingPin(host);
       setNewPin(res.pairing_pin);
       setCopiedPin(false);
+      setEditingPin(false);
       setFeedback(
         "Generated a new 6-digit pairing PIN. Existing paired devices remain connected.",
       );
@@ -87,6 +94,33 @@ export function SecurityPanel({ host, connected }: SecurityPanelProps) {
       );
     } finally {
       setRotatingPin(false);
+    }
+  };
+
+  const handleSaveCustomPin = async () => {
+    const cleaned = customPin.trim();
+    if (!/^\d{6}$/.test(cleaned)) {
+      setError("Pairing PIN must be exactly 6 numeric digits.");
+      return;
+    }
+    setSavingPin(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await setCustomPairingPin(host, cleaned);
+      setNewPin(res.pairing_pin);
+      setCopiedPin(false);
+      setEditingPin(false);
+      setCustomPin("");
+      setFeedback(
+        "Saved custom 6-digit pairing PIN. Existing paired devices remain connected.",
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to save custom PIN",
+      );
+    } finally {
+      setSavingPin(false);
     }
   };
 
@@ -132,7 +166,19 @@ export function SecurityPanel({ host, connected }: SecurityPanelProps) {
             <Button
               size="sm"
               variant="secondary"
-              disabled={!connected || rotatingPin}
+              disabled={!connected || savingPin || rotatingPin}
+              onClick={() => {
+                setError(null);
+                setEditingPin((prev) => !prev);
+              }}
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Set PIN
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!connected || rotatingPin || savingPin}
               onClick={() => void handleRotatePin()}
             >
               {rotatingPin ? (
@@ -166,6 +212,61 @@ export function SecurityPanel({ host, connected }: SecurityPanelProps) {
           {feedback && (
             <div className="rounded-md border border-[var(--state-success)]/40 bg-[var(--state-success)]/10 px-3 py-2 text-xs text-[var(--state-success)]">
               {feedback}
+            </div>
+          )}
+
+          {editingPin && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] px-3.5 py-2.5">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-[var(--text-primary)]">
+                  Set Custom 6-Digit PIN
+                </p>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Persists in <code className="font-mono">config.toml</code>{" "}
+                  across reboots.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Input
+                  value={customPin}
+                  onChange={(e) =>
+                    setCustomPin(e.target.value.replace(/\D/g, "").slice(0, 6))
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && customPin.length === 6) {
+                      void handleSaveCustomPin();
+                    }
+                  }}
+                  inputMode="numeric"
+                  placeholder="000000"
+                  maxLength={6}
+                  className="h-8 w-28 text-center font-mono text-sm tracking-[0.25em]"
+                  autoFocus
+                />
+                <Button
+                  size="sm"
+                  disabled={savingPin || customPin.length !== 6}
+                  onClick={() => void handleSaveCustomPin()}
+                >
+                  {savingPin ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Check className="h-3.5 w-3.5" />
+                  )}
+                  Save
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={savingPin}
+                  onClick={() => {
+                    setEditingPin(false);
+                    setCustomPin("");
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
             </div>
           )}
 

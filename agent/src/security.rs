@@ -4,7 +4,7 @@ use crate::ws::AppState;
 use axum::extract::{Path, State};
 use axum::http::{header, HeaderMap, Method};
 use axum::Json;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::net::IpAddr;
 use std::time::{Duration, Instant};
@@ -182,6 +182,11 @@ pub struct RotatePinResponse {
     pub pairing_pin: String,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct SetPinRequest {
+    pub pin: String,
+}
+
 pub async fn list_clients(
     headers: HeaderMap,
     State(state): State<AppState>,
@@ -232,6 +237,30 @@ pub async fn rotate_pin(
     };
 
     info!("rotated pairing PIN");
+    Ok(Json(RotatePinResponse { pairing_pin }))
+}
+
+pub async fn set_pin(
+    headers: HeaderMap,
+    State(state): State<AppState>,
+    Json(req): Json<SetPinRequest>,
+) -> Result<Json<RotatePinResponse>, HttpApiError> {
+    let _caller = require_bearer_token(&headers, &state).await?;
+
+    let trimmed = req.pin.trim();
+    if trimmed.len() != 6 || !trimmed.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(HttpApiError::bad_request(
+            "pairing PIN must be exactly 6 numeric digits",
+        ));
+    }
+
+    let pairing_pin = {
+        let mut cfg = state.config.write().await;
+        cfg.set_pin(trimmed, &state.config_path)
+            .map_err(|e| HttpApiError::internal(format!("failed to save custom PIN: {e}")))?
+    };
+
+    info!("updated custom pairing PIN");
     Ok(Json(RotatePinResponse { pairing_pin }))
 }
 

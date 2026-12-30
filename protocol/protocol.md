@@ -108,4 +108,5 @@ All `/api/*` endpoints require `Authorization: Bearer <token>`.
 - **Origin & CORS Policy:** HTTP CORS and WebSocket `Origin` checks permit only Tauri origins, local Vite dev origins, and LAN HTTP origins targeting the agent port.
 - `GET /api/security/clients` -> lists paired clients without exposing raw bearer tokens: `{"clients":[{"id","name","paired_at","last_seen_at","last_ip","is_current"}]}`.
 - `DELETE /api/security/clients/{client_id}` -> revokes a paired client token in `config.toml` and immediately disconnects its active `/ws` and `/ws/terminal` sessions (releasing held virtual inputs): `{"revoked":true,"client_id":"..."}`.
+- `PUT /api/security/pin` (`{"pin":"123456"}`) -> sets and persists a custom 6-digit numeric pairing PIN in `config.toml` without disconnecting existing paired clients: `{"pairing_pin":"123456"}`.
 - `POST /api/security/pin/rotate` -> generates and persists a fresh 6-digit pairing PIN without disconnecting existing paired clients: `{"pairing_pin":"123456"}`.

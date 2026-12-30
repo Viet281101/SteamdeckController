@@ -941,3 +941,13 @@ export function rotatePairingPin(host: string): Promise<RotatePinResponse> {
     method: "POST",
   });
 }
+
+export function setCustomPairingPin(
+  host: string,
+  pin: string,
+): Promise<RotatePinResponse> {
+  return apiRequest<RotatePinResponse>(host, "/api/security/pin", {
+    method: "PUT",
+    body: JSON.stringify({ pin }),
+  });
+}

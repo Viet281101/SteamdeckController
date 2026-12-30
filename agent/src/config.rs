@@ -240,6 +240,16 @@ impl AgentConfig {
         self.save(path)?;
         Ok(new_pin)
     }
+
+    pub fn set_pin(&mut self, pin: &str, path: &Path) -> Result<String> {
+        let trimmed = pin.trim();
+        if trimmed.len() != 6 || !trimmed.bytes().all(|b| b.is_ascii_digit()) {
+            anyhow::bail!("pairing PIN must be exactly 6 digits");
+        }
+        self.pairing_pin = trimmed.to_string();
+        self.save(path)?;
+        Ok(self.pairing_pin.clone())
+    }
 }
 
 pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
@@ -330,6 +340,12 @@ pairing_pin = "654321"
         let revoked = cfg.revoke_client_by_id(&client_id, &tmp).unwrap();
         assert_eq!(revoked.as_deref(), Some("abcdef123456"));
         assert!(!cfg.is_valid_token("abcdef123456"));
+
+        // Custom PIN validation
+        assert!(cfg.set_pin("12345", &tmp).is_err());
+        assert!(cfg.set_pin("12345a", &tmp).is_err());
+        assert_eq!(cfg.set_pin("888888", &tmp).unwrap(), "888888");
+        assert!(cfg.verify_pin("888888"));
 
         let _ = fs::remove_file(&tmp);
     }
