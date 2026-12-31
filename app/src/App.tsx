@@ -608,15 +608,13 @@ export function App() {
           </div>
         )}
 
-        {/* Workspace Content: stacked visibility-hidden layers preserve layout & scroll with zero reflow */}
-        <main className="relative flex-1 overflow-hidden">
+        {/* Workspace Content: kept-alive panes with opaque background & stable scrollbar gutter (prevents WebKitGTK ghosting & horizontal shift) */}
+        <main className="relative flex-1 overflow-hidden bg-[var(--bg-base)]">
           {visitedTabs.has("home") && (
             <div
               aria-hidden={activeTab !== "home"}
-              className={`absolute inset-0 overflow-y-auto p-4 [contain:strict] ${
-                activeTab === "home"
-                  ? "visible z-10"
-                  : "invisible pointer-events-none z-0"
+              className={`absolute inset-0 overflow-y-auto bg-[var(--bg-base)] p-4 [scrollbar-gutter:stable] ${
+                activeTab === "home" ? "block z-10" : "hidden"
               }`}
             >
               <Suspense fallback={<TabLoadingFallback />}>
@@ -632,10 +630,8 @@ export function App() {
           {visitedTabs.has("remote") && (
             <div
               aria-hidden={activeTab !== "remote"}
-              className={`absolute inset-0 overflow-y-auto p-4 [contain:strict] ${
-                activeTab === "remote"
-                  ? "visible z-10"
-                  : "invisible pointer-events-none z-0"
+              className={`absolute inset-0 overflow-y-auto bg-[var(--bg-base)] p-4 [scrollbar-gutter:stable] ${
+                activeTab === "remote" ? "block z-10" : "hidden"
               }`}
             >
               <Suspense fallback={<TabLoadingFallback />}>
@@ -647,10 +643,8 @@ export function App() {
           {visitedTabs.has("apps") && (
             <div
               aria-hidden={activeTab !== "apps"}
-              className={`absolute inset-0 overflow-y-auto p-4 [contain:strict] ${
-                activeTab === "apps"
-                  ? "visible z-10"
-                  : "invisible pointer-events-none z-0"
+              className={`absolute inset-0 overflow-y-auto bg-[var(--bg-base)] p-4 [scrollbar-gutter:stable] ${
+                activeTab === "apps" ? "block z-10" : "hidden"
               }`}
             >
               <Suspense fallback={<TabLoadingFallback />}>
@@ -666,10 +660,8 @@ export function App() {
           {visitedTabs.has("vpn") && (
             <div
               aria-hidden={activeTab !== "vpn"}
-              className={`absolute inset-0 overflow-y-auto p-4 [contain:strict] ${
-                activeTab === "vpn"
-                  ? "visible z-10"
-                  : "invisible pointer-events-none z-0"
+              className={`absolute inset-0 overflow-y-auto bg-[var(--bg-base)] p-4 [scrollbar-gutter:stable] ${
+                activeTab === "vpn" ? "block z-10" : "hidden"
               }`}
             >
               <Suspense fallback={<TabLoadingFallback />}>
@@ -681,10 +673,8 @@ export function App() {
           {visitedTabs.has("games") && (
             <div
               aria-hidden={activeTab !== "games"}
-              className={`absolute inset-0 overflow-y-auto p-4 [contain:strict] ${
-                activeTab === "games"
-                  ? "visible z-10"
-                  : "invisible pointer-events-none z-0"
+              className={`absolute inset-0 overflow-y-auto bg-[var(--bg-base)] p-4 [scrollbar-gutter:stable] ${
+                activeTab === "games" ? "block z-10" : "hidden"
               }`}
             >
               <Suspense fallback={<TabLoadingFallback />}>
@@ -700,10 +690,8 @@ export function App() {
           {visitedTabs.has("recordings") && (
             <div
               aria-hidden={activeTab !== "recordings"}
-              className={`absolute inset-0 overflow-y-auto p-4 [contain:strict] ${
-                activeTab === "recordings"
-                  ? "visible z-10"
-                  : "invisible pointer-events-none z-0"
+              className={`absolute inset-0 overflow-y-auto bg-[var(--bg-base)] p-4 [scrollbar-gutter:stable] ${
+                activeTab === "recordings" ? "block z-10" : "hidden"
               }`}
             >
               <Suspense fallback={<TabLoadingFallback />}>
@@ -715,10 +703,8 @@ export function App() {
           {visitedTabs.has("maintenance") && (
             <div
               aria-hidden={activeTab !== "maintenance"}
-              className={`absolute inset-0 overflow-y-auto p-4 [contain:strict] ${
-                activeTab === "maintenance"
-                  ? "visible z-10"
-                  : "invisible pointer-events-none z-0"
+              className={`absolute inset-0 overflow-y-auto bg-[var(--bg-base)] p-4 [scrollbar-gutter:stable] ${
+                activeTab === "maintenance" ? "block z-10" : "hidden"
               }`}
             >
               <Suspense fallback={<TabLoadingFallback />}>
@@ -730,10 +716,8 @@ export function App() {
           {visitedTabs.has("security") && (
             <div
               aria-hidden={activeTab !== "security"}
-              className={`absolute inset-0 overflow-y-auto p-4 [contain:strict] ${
-                activeTab === "security"
-                  ? "visible z-10"
-                  : "invisible pointer-events-none z-0"
+              className={`absolute inset-0 overflow-y-auto bg-[var(--bg-base)] p-4 [scrollbar-gutter:stable] ${
+                activeTab === "security" ? "block z-10" : "hidden"
               }`}
             >
               <Suspense fallback={<TabLoadingFallback />}>
@@ -745,7 +729,7 @@ export function App() {
           {visitedTabs.has("terminal") && (
             <div
               aria-hidden={activeTab !== "terminal"}
-              className={`absolute inset-0 overflow-y-auto p-4 [contain:strict] ${
+              className={`absolute inset-0 overflow-y-auto bg-[var(--bg-base)] p-4 [scrollbar-gutter:stable] ${
                 activeTab === "terminal"
                   ? "visible z-10"
                   : "invisible pointer-events-none z-0"
@@ -764,10 +748,8 @@ export function App() {
           {visitedTabs.has("settings") && (
             <div
               aria-hidden={activeTab !== "settings"}
-              className={`absolute inset-0 overflow-y-auto p-4 [contain:strict] ${
-                activeTab === "settings"
-                  ? "visible z-10"
-                  : "invisible pointer-events-none z-0"
+              className={`absolute inset-0 overflow-y-auto bg-[var(--bg-base)] p-4 [scrollbar-gutter:stable] ${
+                activeTab === "settings" ? "block z-10" : "hidden"
               }`}
             >
               <Suspense fallback={<TabLoadingFallback />}>
@@ -779,10 +761,8 @@ export function App() {
           {visitedTabs.has("help") && (
             <div
               aria-hidden={activeTab !== "help"}
-              className={`absolute inset-0 overflow-y-auto p-4 [contain:strict] ${
-                activeTab === "help"
-                  ? "visible z-10"
-                  : "invisible pointer-events-none z-0"
+              className={`absolute inset-0 overflow-y-auto bg-[var(--bg-base)] p-4 [scrollbar-gutter:stable] ${
+                activeTab === "help" ? "block z-10" : "hidden"
               }`}
             >
               <Suspense fallback={<TabLoadingFallback />}>

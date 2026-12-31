@@ -111,7 +111,7 @@ export function HelpView({ host, onNavigate }: HelpViewProps) {
   };
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-5 pb-8">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 pb-8">
       {/* Gamer-Friendly Support Hero */}
       <div className="rounded-xl border border-[var(--border-default)] bg-gradient-to-br from-[var(--accent-primary)]/12 via-[var(--bg-surface)] to-[var(--bg-surface)] p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
