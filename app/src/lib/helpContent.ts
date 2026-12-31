@@ -41,9 +41,9 @@ export const GITHUB_ISSUES_URL =
 const MISSIONS_EN: GamerMission[] = [
   {
     id: "remote-type",
-    title: "Type Passwords & Use Mouse in Game",
+    title: "Type Passwords & Use Touchpad / Mouse in Game",
     subtitle:
-      "Paste long logins, type with your laptop keyboard, or press Steam / (...) buttons without leaving Gaming Mode.",
+      "Paste long logins, use Touchpad & soft keyboard on your phone or Pointer Lock on laptop, and press Steam / (...) / OSK without leaving Gaming Mode.",
     badge: "Controls",
     actionLabel: "Open Remote",
     tab: "remote",
@@ -52,7 +52,7 @@ const MISSIONS_EN: GamerMission[] = [
     id: "install-mods",
     title: "Install Mods, Localization & Backup Saves",
     subtitle:
-      "Drag & drop .zip mods onto any Steam or Non-Steam game with 1-click rollback, plus .zip backup & restore for Proton game saves.",
+      "Drag & drop .zip mods (with smart root-folder detection & 1-click rollback), edit Launch Options with 1-click Restart Steam, and back up Proton saves.",
     badge: "Mods & Saves",
     actionLabel: "Open Games & Mods",
     tab: "games",
@@ -116,9 +116,9 @@ const MISSIONS_EN: GamerMission[] = [
 const MISSIONS_VI: GamerMission[] = [
   {
     id: "remote-type",
-    title: "Gõ mật khẩu & Dùng chuột ngay trong game",
+    title: "Gõ mật khẩu & Dùng Touchpad / Chuột trong game",
     subtitle:
-      "Dán tài khoản/mật khẩu dài, gõ bằng bàn phím laptop hoặc bấm nút Steam / (...) mà không cần thoát Gaming Mode.",
+      "Dán tài khoản/mật khẩu dài, dùng bàn rê cảm ứng & bàn phím trên điện thoại hoặc khóa chuột laptop, bấm nút Steam / (...) / OSK ngay trong Gaming Mode.",
     badge: "Điều khiển",
     actionLabel: "Mở Điều khiển",
     tab: "remote",
@@ -127,7 +127,7 @@ const MISSIONS_VI: GamerMission[] = [
     id: "install-mods",
     title: "Cài Mod, Việt hóa & Sao lưu Save Game",
     subtitle:
-      "Kéo thả file .zip mod cho game Steam & Non-Steam có sao lưu hoàn tác 1-click, kèm backup/restore save game Proton ra file .zip.",
+      "Kéo thả file .zip mod (tự nhận diện thư mục bọc ngoài & hoàn tác 1-click), sửa Launch Options kèm nút Khởi động lại Steam 1 chạm và backup save Proton.",
     badge: "Mod & Save",
     actionLabel: "Mở Game & Mod",
     tab: "games",
@@ -230,9 +230,19 @@ const FAQS_EN: HelpFaqItem[] = [
     id: "ge-proton-restart",
     tag: "Steam",
     question:
-      "I installed GE-Proton or added an AppImage — why isn't it in Steam?",
+      "I installed GE-Proton, added an AppImage, or edited Launch Options — why isn't it in Steam?",
     answer:
-      "Steam only reloads compatibility tools, Non-Steam shortcuts, and launch options on restart. Go to Power → Restart Steam on your Deck and they will appear immediately.",
+      "Steam only reloads compatibility tools, Non-Steam shortcuts, and launch options on restart. Click the 1-click 'Restart Steam' button shown right in the banner (or use Power → Restart Steam on your Deck).",
+  },
+  {
+    id: "power-user-mode",
+    tag: "Settings",
+    question:
+      "Where are Terminal, Notable System Logs, AI Advisor, and Deck Exposure?",
+    answer:
+      "To keep the default interface clean for everyday gaming, sysadmin tools are tucked behind Power User / Advanced Mode. Open Settings → General & Language, turn on 'Power User / Advanced Mode', and click Apply Changes.",
+    actionTab: "settings",
+    actionLabel: "Open Settings",
   },
   {
     id: "ui-font-theme",
@@ -308,9 +318,19 @@ const FAQS_VI: HelpFaqItem[] = [
     id: "ge-proton-restart",
     tag: "Steam",
     question:
-      "Đã cài GE-Proton hoặc thêm AppImage nhưng chưa thấy trong Steam?",
+      "Đã cài GE-Proton, thêm AppImage hoặc lưu Launch Options nhưng chưa thấy trong Steam?",
     answer:
-      "Steam chỉ đọc lại danh sách GE-Proton, Non-Steam shortcut và Launch Options sau khi khởi động lại. Chọn Power → Restart Steam trên Deck là sẽ thấy ngay.",
+      "Steam chỉ đọc lại GE-Proton, lối tắt Non-Steam và Launch Options sau khi khởi động lại. Hãy bấm trực tiếp nút 'Khởi động lại Steam' 1 chạm ngay trên thanh thông báo (hoặc Power → Restart Steam trên Deck).",
+  },
+  {
+    id: "power-user-mode",
+    tag: "Settings",
+    question:
+      "Terminal, Nhật ký hệ thống (System Logs), Cố vấn AI và Deck Exposure nằm ở đâu?",
+    answer:
+      "Để giao diện mặc định gọn gàng cho việc chơi game, các công cụ kỹ thuật được ẩn sau Chế độ Nâng cao. Vào Cài đặt → Chung & Ngôn ngữ, bật 'Chế độ Nâng cao (Power User)' rồi bấm Áp dụng thay đổi.",
+    actionTab: "settings",
+    actionLabel: "Mở Cài đặt",
   },
   {
     id: "ui-font-theme",
