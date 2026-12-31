@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { GameThumbnail } from "@/components/GameThumbnail";
 import { ModDeployPanel } from "@/components/ModDeployPanel";
 import { ModManagerPanel } from "@/components/ModManagerPanel";
+import { SaveBackupPanel } from "@/components/SaveBackupPanel";
 import { copyTextToClipboard } from "@/lib/platform";
 import {
   listSteamGames,
@@ -653,6 +654,14 @@ export function GamesModsView({
                 host={host}
                 connected={connected}
                 game={selectedGame}
+              />
+
+              {/* Non-Steam & Proton Save Game Backup / Restore (Unit 6.3b) */}
+              <SaveBackupPanel
+                host={host}
+                connected={connected}
+                appId={selectedGame.app_id}
+                gameName={selectedGame.name}
               />
             </>
           ) : (

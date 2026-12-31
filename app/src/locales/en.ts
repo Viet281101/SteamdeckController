@@ -302,6 +302,26 @@ export const en = {
   "games.title": "Games & Mods",
   "games.subtitle":
     "Manage Steam & Non-Steam games, launch options, mod configs, and localization patches with automatic backups.",
+  "saves.title": "Save Game Backup & Restore",
+  "saves.subtitle":
+    "Back up Proton prefix save folders (Documents, Saved Games, AppData) as .zip archives — ideal for Non-Steam or patched games without Steam Cloud.",
+  "saves.backupNow": "Backup Saves",
+  "saves.noPrefix":
+    "No Proton prefix (compatdata) found for this game yet. Launch the game at least once.",
+  "saves.noBackups": "No save backups created for this game yet.",
+  "saves.restore": "Restore",
+  "saves.download": "Download .zip",
+  "advisor.title": "AI Maintenance Advisor",
+  "advisor.subtitle":
+    "Analyze your live Diagnostics Snapshot and notable logs with any OpenAI-compatible API or local Ollama.",
+  "advisor.configure": "Configure LLM",
+  "advisor.analyzeBtn": "Analyze Deck Health",
+  "advisor.analyzing": "Analyzing diagnostics...",
+  "advisor.endpointLabel": "API Endpoint (OpenAI-compatible / Ollama)",
+  "advisor.modelLabel": "Model",
+  "advisor.apiKeyLabel": "API Key (optional for local Ollama)",
+  "advisor.localHint":
+    "Runs directly from your client — zero Steam Deck RAM overhead. Credentials stay in localStorage on this device.",
 
   // Maintenance View
   "maintenance.title": "Storage & Maintenance",

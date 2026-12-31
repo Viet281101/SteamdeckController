@@ -306,6 +306,26 @@ export const vi: Record<TranslationKey, string> = {
   "games.title": "Game & Mod",
   "games.subtitle":
     "Quản lý game Steam & Non-Steam, Launch Options, cấu hình mod và bản Việt hóa có sao lưu tự động.",
+  "saves.title": "Sao lưu & Khôi phục Save Game",
+  "saves.subtitle":
+    "Sao lưu các thư mục save trong Proton prefix (Documents, Saved Games, AppData) thành file .zip — rất hữu ích cho game Non-Steam hoặc không có Steam Cloud.",
+  "saves.backupNow": "Sao lưu Save",
+  "saves.noPrefix":
+    "Chưa tìm thấy Proton prefix (compatdata) cho game này. Hãy mở game ít nhất 1 lần.",
+  "saves.noBackups": "Chưa có bản sao lưu save nào cho game này.",
+  "saves.restore": "Khôi phục",
+  "saves.download": "Tải .zip",
+  "advisor.title": "Trợ lý AI chẩn đoán bảo trì",
+  "advisor.subtitle":
+    "Phân tích Diagnostics Snapshot và nhật ký lỗi bằng API chuẩn OpenAI hoặc Ollama chạy cục bộ.",
+  "advisor.configure": "Cấu hình LLM",
+  "advisor.analyzeBtn": "Phân tích sức khỏe Deck",
+  "advisor.analyzing": "Đang phân tích chẩn đoán...",
+  "advisor.endpointLabel": "API Endpoint (OpenAI-compatible / Ollama)",
+  "advisor.modelLabel": "Tên Model",
+  "advisor.apiKeyLabel": "API Key (để trống nếu dùng Ollama cục bộ)",
+  "advisor.localHint":
+    "Gọi trực tiếp từ máy của bạn — không tốn RAM trên Steam Deck. Cấu hình lưu cục bộ trên thiết bị này.",
 
   // Maintenance View
   "maintenance.title": "Bộ nhớ & Bảo trì",

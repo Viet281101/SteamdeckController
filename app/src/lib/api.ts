@@ -1203,3 +1203,96 @@ export function deleteProtonTool(
     { method: "DELETE" },
   );
 }
+
+export interface SaveLocationInfo {
+  label: string;
+  relative_path: string;
+  file_count: number;
+  size_bytes: number;
+}
+
+export interface SaveBackupEntry {
+  filename: string;
+  created_at: number;
+  size_bytes: number;
+}
+
+export interface GameSavesOverviewResponse {
+  app_id: string;
+  prefix_found: boolean;
+  prefix_user_dir: string | null;
+  locations: SaveLocationInfo[];
+  total_save_bytes: number;
+  backups: SaveBackupEntry[];
+}
+
+export function getGameSaves(
+  host: string,
+  appId: string,
+): Promise<GameSavesOverviewResponse> {
+  return apiRequest<GameSavesOverviewResponse>(
+    host,
+    `/api/games/${encodeURIComponent(appId)}/saves`,
+  );
+}
+
+export function createGameSaveBackup(
+  host: string,
+  appId: string,
+): Promise<{ backup: SaveBackupEntry; file_count: number }> {
+  return apiRequest<{ backup: SaveBackupEntry; file_count: number }>(
+    host,
+    `/api/games/${encodeURIComponent(appId)}/saves/backup`,
+    { method: "POST" },
+  );
+}
+
+export function restoreGameSaveBackup(
+  host: string,
+  appId: string,
+  filename: string,
+): Promise<{ restored_files: number; filename: string }> {
+  return apiRequest<{ restored_files: number; filename: string }>(
+    host,
+    `/api/games/${encodeURIComponent(appId)}/saves/backups/${encodeURIComponent(filename)}/restore`,
+    { method: "POST" },
+  );
+}
+
+export function deleteGameSaveBackup(
+  host: string,
+  appId: string,
+  filename: string,
+): Promise<{ deleted: boolean; filename: string }> {
+  return apiRequest<{ deleted: boolean; filename: string }>(
+    host,
+    `/api/games/${encodeURIComponent(appId)}/saves/backups/${encodeURIComponent(filename)}`,
+    { method: "DELETE" },
+  );
+}
+
+export async function downloadGameSaveBackup(
+  host: string,
+  appId: string,
+  filename: string,
+): Promise<void> {
+  const token = getSavedToken();
+  const res = await fetch(
+    `http://${host}/api/games/${encodeURIComponent(appId)}/saves/backups/${encodeURIComponent(filename)}/download`,
+    {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`Download failed (HTTP ${res.status})`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}

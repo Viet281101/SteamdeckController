@@ -26,6 +26,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { AiAdvisorPanel } from "@/components/AiAdvisorPanel";
 import { GameThumbnail } from "@/components/GameThumbnail";
 import { getCurrentActiveTab } from "@/lib/activeTabStore";
 import {
@@ -407,50 +408,54 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
             </Badge>
           </div>
         </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-          {insights.map((item) => (
-            <div
-              key={item.id}
-              className={`flex flex-col justify-between gap-2 rounded-lg border p-3 ${insightAccentClasses(item.severity)}`}
-            >
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  {item.severity === "critical" ? (
-                    <AlertCircle className="h-4 w-4 shrink-0 text-[var(--state-error)]" />
-                  ) : item.severity === "warning" ? (
-                    <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--state-warning)]" />
-                  ) : (
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--state-success)]" />
-                  )}
-                  <span className="text-xs font-semibold text-[var(--text-primary)]">
-                    {item.title}
-                  </span>
+        <CardContent className="space-y-3">
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+            {insights.map((item) => (
+              <div
+                key={item.id}
+                className={`flex flex-col justify-between gap-2 rounded-lg border p-3 ${insightAccentClasses(item.severity)}`}
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    {item.severity === "critical" ? (
+                      <AlertCircle className="h-4 w-4 shrink-0 text-[var(--state-error)]" />
+                    ) : item.severity === "warning" ? (
+                      <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--state-warning)]" />
+                    ) : (
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--state-success)]" />
+                    )}
+                    <span className="text-xs font-semibold text-[var(--text-primary)]">
+                      {item.title}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    {item.summary}
+                  </p>
+                  <p className="text-[11px] text-[var(--text-primary)]/85">
+                    <span className="text-[var(--text-muted)]">
+                      {t("home.tipPrefix")}
+                    </span>
+                    {item.recommended_action}
+                  </p>
                 </div>
-                <p className="text-xs text-[var(--text-muted)]">
-                  {item.summary}
-                </p>
-                <p className="text-[11px] text-[var(--text-primary)]/85">
-                  <span className="text-[var(--text-muted)]">
-                    {t("home.tipPrefix")}
-                  </span>
-                  {item.recommended_action}
-                </p>
+                {item.target_tab && (
+                  <div className="flex justify-end">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="h-7 text-[11px]"
+                      onClick={() => onNavigate(item.target_tab!)}
+                    >
+                      {item.action_label ?? t("home.inspect")}
+                      <ArrowUpRight className="h-3 w-3" />
+                    </Button>
+                  </div>
+                )}
               </div>
-              {item.target_tab && (
-                <div className="flex justify-end">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    className="h-7 text-[11px]"
-                    onClick={() => onNavigate(item.target_tab!)}
-                  >
-                    {item.action_label ?? t("home.inspect")}
-                    <ArrowUpRight className="h-3 w-3" />
-                  </Button>
-                </div>
-              )}
-            </div>
-          ))}
+            ))}
+          </div>
+
+          <AiAdvisorPanel overview={overview} insights={insights} />
         </CardContent>
       </Card>
 

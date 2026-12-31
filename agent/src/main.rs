@@ -11,6 +11,7 @@ mod mods;
 mod overview;
 mod protocol;
 mod proton;
+mod saves;
 mod scanner;
 mod security;
 mod shortcuts;
@@ -146,6 +147,23 @@ async fn main() -> Result<()> {
         .route(
             "/api/games/{app_id}/backups/{backup_id}/restore",
             post(mods::restore_backup),
+        )
+        .route("/api/games/{app_id}/saves", get(saves::get_game_saves))
+        .route(
+            "/api/games/{app_id}/saves/backup",
+            post(saves::backup_game_saves),
+        )
+        .route(
+            "/api/games/{app_id}/saves/backups/{filename}/download",
+            get(saves::download_save_backup),
+        )
+        .route(
+            "/api/games/{app_id}/saves/backups/{filename}/restore",
+            post(saves::restore_save_backup),
+        )
+        .route(
+            "/api/games/{app_id}/saves/backups/{filename}",
+            delete(saves::delete_save_backup),
         )
         .route(
             "/api/maintenance/storage",
