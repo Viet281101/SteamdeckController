@@ -1408,3 +1408,16 @@ export async function downloadExportedMp4(
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
+
+export interface RestartSteamResponse {
+  ok: boolean;
+  message: string;
+}
+
+export async function restartSteam(
+  host: string,
+): Promise<RestartSteamResponse> {
+  return apiRequest<RestartSteamResponse>(host, "/api/steam/restart", {
+    method: "POST",
+  });
+}

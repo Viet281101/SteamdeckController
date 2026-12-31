@@ -583,6 +583,57 @@ pub async fn get_game_artwork(
         .map_err(|e| HttpApiError::internal(format!("failed to build artwork response: {e}")))
 }
 
+#[derive(Debug, Serialize)]
+pub struct RestartSteamResponse {
+    pub ok: bool,
+    pub message: String,
+}
+
+/// Gracefully shuts down Steam (`steam -shutdown`) so SteamOS Gaming Mode
+/// (`gamescope-session`) automatically relaunches it and reloads updated
+/// `localconfig.vdf`, `shortcuts.vdf`, and `compatibilitytools.d`.
+pub async fn restart_steam(
+    headers: HeaderMap,
+    State(state): State<AppState>,
+) -> Result<Json<RestartSteamResponse>, HttpApiError> {
+    require_bearer(&headers, &state).await?;
+
+    let spawn_res = tokio::task::spawn_blocking(|| {
+        let steam_bin = if Path::new("/usr/bin/steam").is_file() {
+            "/usr/bin/steam"
+        } else {
+            "steam"
+        };
+        std::process::Command::new(steam_bin)
+            .arg("-shutdown")
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .map_err(|e| format!("failed to launch `{steam_bin} -shutdown`: {e}"))
+    })
+    .await
+    .map_err(|e| HttpApiError::internal(format!("steam restart task failed: {e}")))?;
+
+    if let Err(err) = spawn_res {
+        return Err(HttpApiError::bad_request(err));
+    }
+
+    state.audit_log.lock().await.record(
+        "info",
+        "steam",
+        "steam_restart",
+        None,
+        "Triggered graceful Steam restart (steam -shutdown)".to_string(),
+    );
+
+    Ok(Json(RestartSteamResponse {
+        ok: true,
+        message: "Steam restart triggered — Gaming Mode will reload Steam in a few seconds."
+            .to_string(),
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -48,6 +48,10 @@ export const vi: Record<TranslationKey, string> = {
   "common.disabled": "Đang tắt",
   "common.open": "Mở",
   "common.back": "Quay lại",
+  "common.restartSteam": "Khởi động lại Steam",
+  "common.confirmRestartSteam": "Xác nhận khởi động lại Steam?",
+  "common.restartingSteam": "Đang khởi động lại...",
+  "common.steamRestarted": "Đang mở lại Steam",
   "common.reset": "Đặt lại",
 
   // Connection Gate

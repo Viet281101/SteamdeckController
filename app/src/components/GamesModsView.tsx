@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { GameThumbnail } from "@/components/GameThumbnail";
 import { ModDeployPanel } from "@/components/ModDeployPanel";
 import { ModManagerPanel } from "@/components/ModManagerPanel";
+import { RestartSteamButton } from "@/components/RestartSteamButton";
 import { SaveBackupPanel } from "@/components/SaveBackupPanel";
 import { copyTextToClipboard } from "@/lib/platform";
 import {
@@ -311,8 +312,9 @@ export function GamesModsView({
       )}
 
       {notice && (
-        <div className="shrink-0 rounded-md border border-[var(--state-success)]/40 bg-[var(--state-success)]/10 px-3 py-2 text-xs text-[var(--state-success)]">
-          {notice}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--state-success)]/40 bg-[var(--state-success)]/10 px-3 py-2 text-xs text-[var(--state-success)]">
+          <span>{notice}</span>
+          <RestartSteamButton host={host} connected={connected} />
         </div>
       )}
 

@@ -46,6 +46,10 @@ export const en = {
   "common.disabled": "Disabled",
   "common.open": "Open",
   "common.back": "Back",
+  "common.restartSteam": "Restart Steam",
+  "common.confirmRestartSteam": "Confirm Restart Steam?",
+  "common.restartingSteam": "Restarting Steam...",
+  "common.steamRestarted": "Steam restarting",
   "common.reset": "Reset",
 
   // Connection Gate

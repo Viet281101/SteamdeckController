@@ -122,6 +122,7 @@ async fn main() -> Result<()> {
             get(recordings::stream_exported_mp4).delete(recordings::delete_exported_mp4),
         )
         .route("/api/games", get(games::list_games))
+        .route("/api/steam/restart", post(games::restart_steam))
         .route("/api/games/{app_id}/artwork", get(games::get_game_artwork))
         .route(
             "/api/games/{app_id}/launch-options",

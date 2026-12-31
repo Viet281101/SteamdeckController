@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
+  AlertTriangle,
   Archive,
   FileUp,
   FolderSearch,
@@ -9,6 +10,7 @@ import {
   Layers,
   RotateCcw,
   ShieldCheck,
+  Sparkles,
   Upload,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +20,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { getCurrentActiveTab } from "@/lib/activeTabStore";
 import { isTauri } from "@/lib/platform";
+import { inspectZipTopDir } from "@/lib/zipInspect";
 import {
   deployGameMod,
   detectInstalledMods,
@@ -56,6 +59,7 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
   const [stripTopDir, setStripTopDir] = useState(false);
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [detectedZipRoot, setDetectedZipRoot] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -68,6 +72,7 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
   const [loadingDetected, setLoadingDetected] = useState(false);
 
   const [notice, setNotice] = useState<string | null>(null);
+  const [zeroOverwriteWarning, setZeroOverwriteWarning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -117,12 +122,36 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
     setTarget("game");
     setSubpath("");
     setSelectedFile(null);
+    setDetectedZipRoot(null);
     setProgress(0);
     setNotice(null);
+    setZeroOverwriteWarning(false);
     setError(null);
     void refreshBackups();
     void refreshDetectedMods();
   }, [game.app_id, refreshBackups, refreshDetectedMods]);
+
+  // Smart .zip inspection: auto-detect single wrapping root folder
+  useEffect(() => {
+    if (!selectedFile || !selectedFile.name.toLowerCase().endsWith(".zip")) {
+      setDetectedZipRoot(null);
+      return;
+    }
+    let cancelled = false;
+    void inspectZipTopDir(selectedFile).then((info) => {
+      if (cancelled) return;
+      if (info?.singleRootDir) {
+        setDetectedZipRoot(info.singleRootDir);
+        setStripTopDir(true);
+      } else {
+        setDetectedZipRoot(null);
+        setStripTopDir(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedFile]);
 
   // Tauri native drag-and-drop (reliable on Linux WebKit)
   useEffect(() => {
@@ -192,6 +221,7 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
     setProgress(0);
     setError(null);
     setNotice(null);
+    setZeroOverwriteWarning(false);
     try {
       const res = await deployGameMod(host, game.app_id, selectedFile, {
         target,
@@ -203,7 +233,11 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
       setNotice(
         `Deployed ${res.files_deployed} file${res.files_deployed === 1 ? "" : "s"} (${res.files_overwritten} backed up & overwritten, ${res.files_added} added). Backup ID: ${res.backup_id}`,
       );
+      setZeroOverwriteWarning(
+        res.files_overwritten === 0 && res.files_added > 0,
+      );
       setSelectedFile(null);
+      setDetectedZipRoot(null);
       setProgress(0);
       await Promise.all([refreshBackups(), refreshDetectedMods()]);
     } catch (err) {
@@ -261,8 +295,21 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
           )}
 
           {notice && (
-            <div className="rounded-md border border-[var(--state-success)]/40 bg-[var(--state-success)]/10 px-3 py-2 text-xs text-[var(--state-success)]">
-              {notice}
+            <div className="space-y-1.5">
+              <div className="rounded-md border border-[var(--state-success)]/40 bg-[var(--state-success)]/10 px-3 py-2 text-xs text-[var(--state-success)]">
+                {notice}
+              </div>
+              {zeroOverwriteWarning && (
+                <div className="flex items-start gap-2 rounded-md border border-[var(--state-warning)]/40 bg-[var(--state-warning)]/10 px-3 py-2 text-xs text-[var(--state-warning)]">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    0 existing game files were overwritten. If this patch or
+                    localization does not appear in-game, restore the backup
+                    below and verify the subpath or &ldquo;Strip single
+                    top-level folder&rdquo; option.
+                  </span>
+                </div>
+              )}
             </div>
           )}
 
@@ -392,6 +439,19 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
           </div>
 
           {/* Zip Options & Deploy Action */}
+          {isZipSelected && extractZip && detectedZipRoot && (
+            <div className="flex items-start gap-2 rounded-md border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 px-3 py-2 text-xs text-[var(--text-primary)]">
+              <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
+              <span>
+                Detected wrapping folder{" "}
+                <code className="font-mono text-[var(--accent-primary)]">
+                  {detectedZipRoot}/
+                </code>{" "}
+                — auto-enabled &ldquo;Strip single top-level folder&rdquo; so
+                files extract directly into the target directory.
+              </span>
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-3">
               {isZipSelected && (

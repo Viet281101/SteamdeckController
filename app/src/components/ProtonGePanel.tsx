@@ -10,6 +10,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { RestartSteamButton } from "@/components/RestartSteamButton";
 import {
   deleteProtonTool,
   installGeProton,
@@ -369,9 +370,12 @@ export function ProtonGePanel({
           </div>
         )}
 
-        <p className="text-[11px] text-[var(--text-muted)]">
-          {t("proton.restartHint")}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <p className="text-[11px] text-[var(--text-muted)]">
+            {t("proton.restartHint")}
+          </p>
+          <RestartSteamButton host={host} connected={connected} />
+        </div>
       </CardContent>
     </Card>
   );

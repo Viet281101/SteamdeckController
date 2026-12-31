@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { RestartSteamButton } from "@/components/RestartSteamButton";
 import { getCurrentActiveTab } from "@/lib/activeTabStore";
 import { isTauri } from "@/lib/platform";
 import {
@@ -232,8 +233,9 @@ export function AppImagePanel({ host, connected }: AppImagePanelProps) {
         )}
 
         {notice && (
-          <div className="rounded-md border border-[var(--state-success)]/40 bg-[var(--state-success)]/10 px-3 py-2 text-xs text-[var(--state-success)]">
-            {notice}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--state-success)]/40 bg-[var(--state-success)]/10 px-3 py-2 text-xs text-[var(--state-success)]">
+            <span>{notice}</span>
+            <RestartSteamButton host={host} connected={connected} />
           </div>
         )}
 
