@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useI18n } from "@/lib/i18n";
 import { readTextFromClipboard } from "@/lib/platform";
 import { ClientMessage, GamepadButton, MouseButton } from "@/lib/protocol";
 
@@ -83,6 +84,7 @@ function DeckButton({
 }
 
 export function RemoteInputView({ connected, send }: RemoteInputViewProps) {
+  const { t } = useI18n();
   const [isTouchDevice] = useState<boolean>(() => detectTouchDevice());
   const [mouseMode, setMouseMode] = useState<MouseControlMode>(() =>
     detectTouchDevice() ? "touchpad" : "pointer_lock",
@@ -191,18 +193,14 @@ export function RemoteInputView({ connected, send }: RemoteInputViewProps) {
       if (result.text) {
         send({ type: "text_paste", text: result.text });
       } else {
-        setClipboardNotice("Clipboard is empty.");
+        setClipboardNotice(t("remote.clipboardEmpty"));
       }
       return;
     }
     if (result.reason === "insecure_context") {
-      setClipboardNotice(
-        "Direct clipboard read requires the Tauri desktop app or HTTPS — paste into the text box below and press Send.",
-      );
+      setClipboardNotice(t("remote.clipboardInsecure"));
     } else {
-      setClipboardNotice(
-        "Clipboard access blocked — paste into the box instead.",
-      );
+      setClipboardNotice(t("remote.clipboardBlocked"));
     }
   };
 
@@ -374,7 +372,7 @@ export function RemoteInputView({ connected, send }: RemoteInputViewProps) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Keyboard className="h-4 w-4 text-[var(--accent-primary)]" />
-            Live Keyboard & Paste
+            {t("remote.keyboardTitle")}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -391,7 +389,7 @@ export function RemoteInputView({ connected, send }: RemoteInputViewProps) {
                 autoCorrect="off"
                 autoCapitalize="none"
                 spellCheck={false}
-                placeholder="Tap here to type live on Steam Deck..."
+                placeholder={t("remote.mobileTypePlaceholder")}
                 disabled={!connected}
                 className={
                   keyboardActive
@@ -400,8 +398,7 @@ export function RemoteInputView({ connected, send }: RemoteInputViewProps) {
                 }
               />
               <p className="text-[11px] text-[var(--text-muted)]">
-                Characters, Backspace, and Enter are sent immediately as you
-                type.
+                {t("remote.mobileTypeHint")}
               </p>
             </div>
           ) : (
@@ -421,8 +418,8 @@ export function RemoteInputView({ connected, send }: RemoteInputViewProps) {
               }`}
             >
               {keyboardActive
-                ? "Keyboard capture active — type directly to send to Steam Deck"
-                : "Click here to capture laptop keyboard input"}
+                ? t("remote.keyboardActive")
+                : t("remote.keyboardClick")}
             </div>
           )}
 
@@ -433,7 +430,7 @@ export function RemoteInputView({ connected, send }: RemoteInputViewProps) {
               onKeyDown={(e) => {
                 if (e.key === "Enter") handlePasteAndSend();
               }}
-              placeholder="Type or paste URL, password, or command..."
+              placeholder={t("remote.pastePlaceholder")}
               disabled={!connected}
             />
             <Button
@@ -442,14 +439,14 @@ export function RemoteInputView({ connected, send }: RemoteInputViewProps) {
               disabled={!connected || !pasteText}
             >
               <Send className="h-4 w-4" />
-              Send
+              {t("remote.send")}
             </Button>
             <Button
               type="button"
               variant="secondary"
               onClick={handlePasteFromClipboard}
               disabled={!connected}
-              title="Paste from clipboard and send immediately"
+              title={t("remote.pasteClipboardTitle")}
             >
               <ClipboardPaste className="h-4 w-4" />
             </Button>
@@ -470,7 +467,7 @@ export function RemoteInputView({ connected, send }: RemoteInputViewProps) {
             ) : (
               <Mouse className="h-4 w-4 text-[var(--accent-primary)]" />
             )}
-            Mouse Control
+            {t("remote.mouseTitle")}
           </CardTitle>
           <div className="flex items-center gap-2">
             <div className="flex items-center rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] p-0.5 text-[11px]">
@@ -488,7 +485,7 @@ export function RemoteInputView({ connected, send }: RemoteInputViewProps) {
                     : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                 }`}
               >
-                Touchpad
+                {t("remote.touchpadTab")}
               </button>
               <button
                 type="button"
@@ -499,14 +496,14 @@ export function RemoteInputView({ connected, send }: RemoteInputViewProps) {
                     : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                 }`}
               >
-                Pointer Lock
+                {t("remote.pointerLockTab")}
               </button>
             </div>
             {mouseMode === "pointer_lock" &&
               (mouseLocked ? (
-                <Badge variant="success">Active · Esc to exit</Badge>
+                <Badge variant="success">{t("remote.activeEsc")}</Badge>
               ) : (
-                <Badge variant="default">Standby</Badge>
+                <Badge variant="default">{t("remote.standby")}</Badge>
               ))}
           </div>
         </CardHeader>
@@ -526,11 +523,10 @@ export function RemoteInputView({ connected, send }: RemoteInputViewProps) {
               >
                 <Hand className="h-5 w-5 text-[var(--accent-primary)]" />
                 <p className="text-sm font-medium text-[var(--text-primary)]">
-                  Touchpad Area
+                  {t("remote.touchpadArea")}
                 </p>
                 <p className="text-xs text-[var(--text-muted)]">
-                  1-finger drag to move · Tap = Left Click · 2-finger tap =
-                  Right Click · 2-finger drag = Scroll
+                  {t("remote.touchpadHint")}
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -564,7 +560,7 @@ export function RemoteInputView({ connected, send }: RemoteInputViewProps) {
                       });
                   }}
                 >
-                  Left Click
+                  {t("remote.leftClick")}
                 </Button>
                 <Button
                   type="button"
@@ -596,7 +592,7 @@ export function RemoteInputView({ connected, send }: RemoteInputViewProps) {
                       });
                   }}
                 >
-                  Right Click
+                  {t("remote.rightClick")}
                 </Button>
               </div>
             </div>
@@ -649,14 +645,10 @@ export function RemoteInputView({ connected, send }: RemoteInputViewProps) {
               {mouseLocked ? (
                 <>
                   <p className="text-sm font-medium text-[var(--text-primary)]">
-                    Controlling Steam Deck Mouse
+                    {t("remote.mouseControlling")}
                   </p>
                   <p className="text-xs text-[var(--text-muted)]">
-                    Move, click (Left / Right / Middle), or scroll freely. Press{" "}
-                    <kbd className="rounded border border-[var(--border-default)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-primary)]">
-                      Esc
-                    </kbd>{" "}
-                    to return mouse to your laptop.
+                    {t("remote.mouseActiveHint")}
                   </p>
                 </>
               ) : (
@@ -667,14 +659,10 @@ export function RemoteInputView({ connected, send }: RemoteInputViewProps) {
                     onClick={startMouseControl}
                   >
                     <Mouse className="h-4 w-4" />
-                    Mouse Control
+                    {t("remote.mouseTitle")}
                   </Button>
                   <p className="text-xs text-[var(--text-muted)]">
-                    Locks laptop mouse to control Steam Deck directly. Press{" "}
-                    <kbd className="rounded border border-[var(--border-default)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-primary)]">
-                      Esc
-                    </kbd>{" "}
-                    anytime to exit.
+                    {t("remote.mouseStandbyHint")}
                   </p>
                 </>
               )}
@@ -686,7 +674,7 @@ export function RemoteInputView({ connected, send }: RemoteInputViewProps) {
               htmlFor="mouse-sensitivity"
               className="text-xs text-[var(--text-muted)] shrink-0"
             >
-              Sensitivity:{" "}
+              {t("remote.sensitivity")}{" "}
               <span className="font-mono text-[var(--text-primary)]">
                 {sensitivity.toFixed(1)}x
               </span>
@@ -718,7 +706,7 @@ export function RemoteInputView({ connected, send }: RemoteInputViewProps) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Gamepad2 className="h-4 w-4 text-[var(--accent-primary)]" />
-            Virtual Deck Controls
+            {t("remote.virtualDeckTitle")}
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center justify-between gap-6">
@@ -805,7 +793,7 @@ export function RemoteInputView({ connected, send }: RemoteInputViewProps) {
               size="sm"
               disabled={!connected}
               onClick={triggerSteamKeyboard}
-              title="Toggle Steam On-Screen Keyboard (STEAM + X)"
+              title={t("remote.oskTitle")}
               className="px-3"
             >
               <Keyboard className="h-3.5 w-3.5" />

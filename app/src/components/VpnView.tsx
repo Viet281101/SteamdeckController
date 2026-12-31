@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { getCurrentActiveTab } from "@/lib/activeTabStore";
+import { useI18n } from "@/lib/i18n";
 import { isTauri } from "@/lib/platform";
 import {
   connectVpnGate,
@@ -38,6 +39,7 @@ interface VpnViewProps {
 }
 
 export function VpnView({ host, connected }: VpnViewProps) {
+  const { t } = useI18n();
   const [vpnStatus, setVpnStatus] = useState<VpnStatusResponse | null>(null);
   const [profiles, setProfiles] = useState<VpnProfile[]>([]);
   const [activeVpn, setActiveVpn] = useState<string | null>(null);
@@ -276,13 +278,13 @@ export function VpnView({ host, connected }: VpnViewProps) {
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Shield className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
-            <CardTitle className="truncate">
-              OpenVPN & VPN Gate Switcher
-            </CardTitle>
+            <CardTitle className="truncate">{t("vpn.title")}</CardTitle>
             {activeVpn ? (
-              <Badge variant="success">Active: {activeVpn}</Badge>
+              <Badge variant="success">
+                {t("vpn.activeBadge", { name: activeVpn })}
+              </Badge>
             ) : (
-              <Badge variant="default">VPN Off</Badge>
+              <Badge variant="default">{t("vpn.offBadge")}</Badge>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -291,10 +293,10 @@ export function VpnView({ host, connected }: VpnViewProps) {
                 size="sm"
                 variant="ghost"
                 onClick={() => setShowSetupCard((v) => !v)}
-                title="First-time VPN Gate setup guide"
+                title={t("vpn.setupBtn")}
               >
                 <Info className="h-3.5 w-3.5" />
-                Setup
+                {t("vpn.setupBtn")}
               </Button>
             )}
             <Button
@@ -305,10 +307,12 @@ export function VpnView({ host, connected }: VpnViewProps) {
                 (vpnStatus !== null && !vpnStatus.ready)
               }
               onClick={() => void handleConnectVpnGate()}
-              title="Automatically probe live VPN Gate servers and connect to the fastest one"
+              title={t("vpn.connectBest")}
             >
               <Zap className="h-3.5 w-3.5" />
-              {busyName === "__best__" ? "Connecting Best..." : "Connect Best"}
+              {busyName === "__best__"
+                ? t("vpn.connectingBest")
+                : t("vpn.connectBest")}
             </Button>
             {activeVpn && (
               <Button
@@ -318,7 +322,7 @@ export function VpnView({ host, connected }: VpnViewProps) {
                 onClick={() => void handleDisconnect()}
               >
                 <Unplug className="h-3.5 w-3.5" />
-                Disconnect
+                {t("common.disconnect")}
               </Button>
             )}
             <Button
@@ -439,11 +443,14 @@ export function VpnView({ host, connected }: VpnViewProps) {
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <Globe className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
                 <p className="text-xs font-medium text-[var(--text-primary)]">
-                  Live VPN Gate Servers (Verified Reachable from Deck)
+                  {t("vpn.liveServersTitle")}
                 </p>
                 {checkedCount > 0 && (
                   <span className="font-mono text-[11px] text-[var(--text-muted)]">
-                    {gateServers.length} reachable / {checkedCount} tested
+                    {t("vpn.reachableStats", {
+                      reachable: gateServers.length,
+                      tested: checkedCount,
+                    })}
                   </span>
                 )}
               </div>
@@ -457,7 +464,7 @@ export function VpnView({ host, connected }: VpnViewProps) {
                 <RefreshCw
                   className={`h-3 w-3 ${loadingGate ? "animate-spin" : ""}`}
                 />
-                {loadingGate ? "Probing..." : "Refresh Live List"}
+                {loadingGate ? t("common.loading") : t("vpn.refreshLive")}
               </Button>
             </div>
 
@@ -497,7 +504,9 @@ export function VpnView({ host, connected }: VpnViewProps) {
                             {srv.hostname}
                           </span>
                           {idx === 0 && (
-                            <Badge variant="success">#1 Fastest</Badge>
+                            <Badge variant="success">
+                              {t("vpn.fastestBadge")}
+                            </Badge>
                           )}
                         </div>
                         <p className="truncate font-mono text-[11px] text-[var(--text-muted)]">
@@ -516,10 +525,10 @@ export function VpnView({ host, connected }: VpnViewProps) {
                           }`}
                         >
                           {isConnecting
-                            ? "Connecting..."
+                            ? t("vpn.connectingBest")
                             : isActive
-                              ? "Connected"
-                              : "Off"}
+                              ? t("vpn.onLabel")
+                              : t("vpn.offLabel")}
                         </span>
                         <Switch
                           checked={isActive}
@@ -544,8 +553,7 @@ export function VpnView({ host, connected }: VpnViewProps) {
           {/* Saved Profiles & Manual .ovpn Import */}
           <div className="space-y-3 border-t border-[var(--border-default)] pt-3">
             <p className="text-xs font-medium text-[var(--text-muted)]">
-              Saved OpenVPN Profiles & Custom{" "}
-              <span className="font-mono">.ovpn</span> Import
+              {t("vpn.savedProfilesTitle")}
             </p>
 
             <div
@@ -567,10 +575,7 @@ export function VpnView({ host, connected }: VpnViewProps) {
               } ${!connected ? "pointer-events-none opacity-50" : ""}`}
             >
               <FileUp className="h-4 w-4 text-[var(--accent-primary)]" />
-              <p className="text-xs font-medium">
-                Drop custom <span className="font-mono">.ovpn</span> files here
-                or click to import
-              </p>
+              <p className="text-xs font-medium">{t("vpn.dropOvpn")}</p>
               <input
                 ref={fileInputRef}
                 type="file"

@@ -454,6 +454,144 @@ export const en = {
     "Uses SteamOS built-in hardware Game Recording (zero extra performance overhead).",
   "rec.ffmpegMissingHint":
     "ffmpeg was not found on your Deck — exporting .mp4 clips requires ffmpeg (included by default in SteamOS 3.6+, or install via Konsole/Flatpak).",
+
+  // Remote Input View
+  "remote.keyboardTitle": "Live Keyboard & Paste",
+  "remote.mobileTypePlaceholder": "Tap here to type live on Steam Deck...",
+  "remote.mobileTypeHint":
+    "Characters, Backspace, and Enter are sent immediately as you type.",
+  "remote.keyboardActive":
+    "Keyboard capture active — type directly to send to Steam Deck",
+  "remote.keyboardClick": "Click here to capture laptop keyboard input",
+  "remote.pastePlaceholder": "Type or paste URL, password, or command...",
+  "remote.send": "Send",
+  "remote.pasteClipboardTitle": "Paste from clipboard and send immediately",
+  "remote.clipboardEmpty": "Clipboard is empty.",
+  "remote.clipboardInsecure":
+    "Direct clipboard read requires the Tauri desktop app or HTTPS — paste into the text box below and press Send.",
+  "remote.clipboardBlocked":
+    "Clipboard access blocked — paste into the box instead.",
+  "remote.mouseTitle": "Mouse Control",
+  "remote.touchpadTab": "Touchpad",
+  "remote.pointerLockTab": "Pointer Lock",
+  "remote.activeEsc": "Active · Esc to exit",
+  "remote.standby": "Standby",
+  "remote.touchpadArea": "Touchpad Area",
+  "remote.touchpadHint":
+    "1-finger drag to move · Tap = Left Click · 2-finger tap = Right Click · 2-finger drag = Scroll",
+  "remote.leftClick": "Left Click",
+  "remote.rightClick": "Right Click",
+  "remote.mouseControlling": "Controlling Steam Deck Mouse",
+  "remote.mouseActiveHint":
+    "Move, click (Left / Right / Middle), or scroll freely. Press Esc to return mouse to your laptop.",
+  "remote.mouseStandbyHint":
+    "Locks laptop mouse to control Steam Deck directly. Press Esc anytime to exit.",
+  "remote.sensitivity": "Sensitivity:",
+  "remote.virtualDeckTitle": "Virtual Deck Controls",
+  "remote.oskTitle": "Toggle Steam On-Screen Keyboard (STEAM + X)",
+
+  // Games & Mods View
+  "games.connectPrompt":
+    "Connect to your Steam Deck to browse installed Steam games and edit Launch Options.",
+  "games.searchPlaceholder": "Search by game title or AppID...",
+  "games.filterAll": "All",
+  "games.filterSsd": "Internal SSD",
+  "games.filterSd": "microSD",
+  "games.filterNonSteam": "Non-Steam",
+  "games.showTools": "Show Proton / Runtimes",
+  "games.itemsSummary": "{shown} / {total} items · {libs} lib",
+  "games.installedTitle": "Installed Steam Games",
+  "games.scanning": "Scanning Steam libraries...",
+  "games.noMatches": "No matching Steam games found.",
+  "games.selectPrompt":
+    "Select a game from the list to inspect paths, launch options, mods, and saves.",
+  "games.installDir": "Game Install Directory",
+  "games.protonPrefix": "Proton Prefix (compatdata)",
+  "games.detected": "Detected",
+  "games.notCreated": "Not created yet",
+  "games.launchOptionsTitle": "Steam Launch Options",
+  "games.presetsLabel": "Presets:",
+  "games.launchOptionsHint":
+    "A timestamped backup of localconfig.vdf is saved under ~/.local/share/deck-agent/backups/ before every write.",
+  "games.nonSteamHint":
+    "Launch options for Non-Steam games are stored in shortcuts.vdf (auto-backed up before every write).",
+
+  // Mod Deploy & Mod Manager Panels
+  "mods.deployTitle": "Safe Mod & Localization Deployment",
+  "mods.autoBackupBadge": "Auto-Backup Enabled",
+  "mods.destRoot": "Destination Root",
+  "mods.gameDir": "Game Directory",
+  "mods.protonPfx": "Proton pfx",
+  "mods.optionalSubpath": "Optional Subpath (relative)",
+  "mods.dropPrompt": "Drop a .zip mod/Vietnamese patch or single file here",
+  "mods.dropHint":
+    "Any overwritten files are automatically backed up before writing",
+  "mods.replaceSelection": "Click or drop another file to replace selection",
+  "mods.extractZip": "Extract .zip archive",
+  "mods.stripTopDir": "Strip single top-level folder",
+  "mods.detectedRootHint":
+    'Detected wrapping folder {dir}/ — auto-enabled "Strip single top-level folder" so files extract directly into the target directory.',
+  "mods.zeroOverwriteHint":
+    '0 existing game files were overwritten. If this patch or localization does not appear in-game, restore the backup below and verify the subpath or "Strip single top-level folder" option.',
+  "mods.deployBtn": "Deploy to {target}",
+  "mods.deployingPct": "Deploying ({pct}%)...",
+  "mods.detectedTitle": "Detected Mods & Loaders",
+  "mods.backupsTitle": "Mod Deployment Backups",
+  "mods.noBackups": "No mod backups recorded for this game yet.",
+  "mods.restoreBtn": "Restore",
+  "mods.restoringBtn": "Restoring...",
+  "mods.controlsTitle": "Mod Controls & Quick Settings",
+  "mods.switchesSection": "1-Click Mod Switches",
+  "mods.workshopSection": "Steam Workshop Mods",
+  "mods.configsSection": "Mod Config Files",
+  "mods.configBtn": "Config",
+
+  // Flatpak Panel
+  "flatpak.title": "Flatpak Manager (Flathub)",
+  "flatpak.installedCount": "{count} installed",
+  "flatpak.updateAll": "Update All ({count})",
+  "flatpak.upToDate": "Up to date",
+  "flatpak.presetsLabel": "Popular Steam Deck Apps (1-click install)",
+  "flatpak.searchPlaceholder":
+    "Search Flathub (e.g. vesktop, protonup, firefox)...",
+  "flatpak.searching": "Searching...",
+  "flatpak.searchBtn": "Search",
+  "flatpak.clearBtn": "Clear",
+  "flatpak.resultsTitle": "Flathub Results ({count})",
+  "flatpak.noResults": "No matching Flatpak apps found.",
+  "flatpak.connectPrompt": "Connect to your Steam Deck to manage Flatpak apps.",
+  "flatpak.empty": "No user/system Flatpak apps reported yet.",
+  "flatpak.updateBtn": "Update",
+  "flatpak.installedBadge": "Installed",
+
+  // AppImage Panel
+  "appimage.title": "AppImage & Non-Steam Shortcuts",
+  "appimage.savedCount": "{count} saved",
+  "appimage.dropPrompt": "Drop a .AppImage file here or click to choose",
+  "appimage.dropDesc":
+    "Streams directly to {dir}, applies chmod +x, and registers in Steam shortcuts.vdf",
+  "appimage.shortcutName": "Steam Shortcut Name (optional)",
+  "appimage.registerCheckbox": "Register as Non-Steam Game in Gaming Mode",
+  "appimage.uploadBtn": "Upload & Install",
+  "appimage.uploadingPct": "Uploading ({pct}%)...",
+  "appimage.empty": "No .AppImage files found in {dir} yet.",
+
+  // VPN View
+  "vpn.activeBadge": "Active: {name}",
+  "vpn.offBadge": "VPN Off",
+  "vpn.setupBtn": "Setup",
+  "vpn.connectBest": "Connect Best",
+  "vpn.connectingBest": "Connecting Best...",
+  "vpn.liveServersTitle":
+    "Live VPN Gate Servers (Verified Reachable from Deck)",
+  "vpn.reachableStats": "{reachable} reachable / {tested} tested",
+  "vpn.refreshLive": "Refresh Live List",
+  "vpn.fastestBadge": "#1 Fastest",
+  "vpn.savedProfilesTitle": "Saved OpenVPN Profiles & Custom .ovpn Import",
+  "vpn.dropOvpn": "Drop custom .ovpn files here or click to import",
+  "vpn.noSavedProfiles": "No saved OpenVPN profiles yet.",
+  "vpn.onLabel": "On",
+  "vpn.offLabel": "Off",
 } as const;
 
 export type TranslationKey = keyof typeof en;

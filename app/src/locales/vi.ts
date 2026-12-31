@@ -460,4 +460,142 @@ export const vi: Record<TranslationKey, string> = {
     "Sử dụng tính năng quay game phần cứng tích hợp sẵn của SteamOS (không làm tụt FPS khi chơi).",
   "rec.ffmpegMissingHint":
     "Không tìm thấy ffmpeg trên Deck — cần có ffmpeg để xuất clip .mp4 (SteamOS 3.6+ đã tích hợp sẵn).",
+
+  // Remote Input View
+  "remote.keyboardTitle": "Bàn phím trực tiếp & Dán nhanh",
+  "remote.mobileTypePlaceholder":
+    "Chạm vào đây để gõ trực tiếp lên Steam Deck...",
+  "remote.mobileTypeHint":
+    "Ký tự, Backspace và Enter được gửi ngay lập tức khi bạn gõ.",
+  "remote.keyboardActive":
+    "Đang thu bàn phím — gõ trực tiếp để gửi tới Steam Deck",
+  "remote.keyboardClick": "Nhấn vào đây để nhập trực tiếp từ bàn phím laptop",
+  "remote.pastePlaceholder": "Nhập hoặc dán URL, mật khẩu, hoặc lệnh...",
+  "remote.send": "Gửi",
+  "remote.pasteClipboardTitle": "Dán từ bộ nhớ tạm và gửi ngay",
+  "remote.clipboardEmpty": "Bộ nhớ tạm đang trống.",
+  "remote.clipboardInsecure":
+    "Đọc clipboard trực tiếp cần ứng dụng Desktop (Tauri) hoặc HTTPS — hãy dán vào ô bên dưới rồi bấm Gửi.",
+  "remote.clipboardBlocked":
+    "Trình duyệt chặn đọc clipboard — hãy dán trực tiếp vào ô bên dưới.",
+  "remote.mouseTitle": "Điều khiển chuột",
+  "remote.touchpadTab": "Cảm ứng",
+  "remote.pointerLockTab": "Khóa chuột",
+  "remote.activeEsc": "Đang bật · Esc để thoát",
+  "remote.standby": "Chờ",
+  "remote.touchpadArea": "Bàn rê cảm ứng (Touchpad)",
+  "remote.touchpadHint":
+    "Vuốt 1 ngón để di chuyển · Chạm = Chuột trái · Chạm 2 ngón = Chuột phải · Vuốt 2 ngón = Cuộn",
+  "remote.leftClick": "Chuột trái",
+  "remote.rightClick": "Chuột phải",
+  "remote.mouseControlling": "Đang điều khiển chuột Steam Deck",
+  "remote.mouseActiveHint":
+    "Di chuyển, bấm chuột (Trái / Phải / Giữa) hoặc cuộn tự do. Nhấn Esc để trả chuột về máy tính.",
+  "remote.mouseStandbyHint":
+    "Khóa chuột máy tính để điều khiển trực tiếp Steam Deck. Nhấn Esc bất cứ lúc nào để thoát.",
+  "remote.sensitivity": "Độ nhạy:",
+  "remote.virtualDeckTitle": "Nút bấm Steam Deck ảo",
+  "remote.oskTitle": "Bật/tắt bàn phím ảo Steam (STEAM + X)",
+
+  // Games & Mods View
+  "games.connectPrompt":
+    "Kết nối với Steam Deck để xem thư viện game Steam và chỉnh Launch Options.",
+  "games.searchPlaceholder": "Tìm theo tên game hoặc AppID...",
+  "games.filterAll": "Tất cả",
+  "games.filterSsd": "SSD máy",
+  "games.filterSd": "Thẻ microSD",
+  "games.filterNonSteam": "Non-Steam",
+  "games.showTools": "Hiện Proton / Runtime",
+  "games.itemsSummary": "{shown} / {total} mục · {libs} thư viện",
+  "games.installedTitle": "Game Steam đã cài",
+  "games.scanning": "Đang quét thư viện Steam...",
+  "games.noMatches": "Không tìm thấy game phù hợp.",
+  "games.selectPrompt":
+    "Chọn một game trong danh sách để xem thư mục, launch options, mod và file save.",
+  "games.installDir": "Thư mục cài game",
+  "games.protonPrefix": "Proton Prefix (compatdata)",
+  "games.detected": "Đã nhận diện",
+  "games.notCreated": "Chưa tạo",
+  "games.launchOptionsTitle": "Steam Launch Options",
+  "games.presetsLabel": "Mẫu nhanh:",
+  "games.launchOptionsHint":
+    "Bản sao lưu localconfig.vdf tự động lưu tại ~/.local/share/deck-agent/backups/ trước mỗi lần ghi.",
+  "games.nonSteamHint":
+    "Launch Options của game Non-Steam được lưu trong shortcuts.vdf (tự động sao lưu trước khi ghi).",
+
+  // Mod Deploy & Mod Manager Panels
+  "mods.deployTitle": "Cài Mod & Việt hóa an toàn",
+  "mods.autoBackupBadge": "Tự động sao lưu",
+  "mods.destRoot": "Thư mục đích",
+  "mods.gameDir": "Thư mục game",
+  "mods.protonPfx": "Proton pfx",
+  "mods.optionalSubpath": "Thư mục con (tùy chọn)",
+  "mods.dropPrompt": "Kéo thả file .zip mod/Việt hóa hoặc file lẻ vào đây",
+  "mods.dropHint":
+    "Mọi file gốc bị ghi đè đều được tự động sao lưu trước khi cài",
+  "mods.replaceSelection": "Nhấn hoặc kéo thả file khác để thay thế",
+  "mods.extractZip": "Giải nén file .zip",
+  "mods.stripTopDir": "Bỏ 1 lớp thư mục bọc ngoài",
+  "mods.detectedRootHint":
+    'Phát hiện thư mục bọc ngoài {dir}/ — đã tự bật "Bỏ 1 lớp thư mục bọc ngoài" để giải nén thẳng vào thư mục game.',
+  "mods.zeroOverwriteHint":
+    "Không có file game gốc nào bị ghi đè (0 overwritten). Nếu vào game chưa thấy mod/Việt hóa, hãy bấm Khôi phục bản sao lưu bên dưới rồi kiểm tra lại thư mục con hoặc tùy chọn bỏ lớp thư mục ngoài.",
+  "mods.deployBtn": "Cài vào {target}",
+  "mods.deployingPct": "Đang cài ({pct}%)...",
+  "mods.detectedTitle": "Mod & Loader đã phát hiện",
+  "mods.backupsTitle": "Bản sao lưu cài Mod",
+  "mods.noBackups": "Chưa có bản sao lưu mod nào cho game này.",
+  "mods.restoreBtn": "Khôi phục",
+  "mods.restoringBtn": "Đang khôi phục...",
+  "mods.controlsTitle": "Bật/tắt Mod & Cài đặt nhanh",
+  "mods.switchesSection": "Công tắc Mod 1 chạm",
+  "mods.workshopSection": "Mod Steam Workshop",
+  "mods.configsSection": "File cấu hình Mod",
+  "mods.configBtn": "Cấu hình",
+
+  // Flatpak Panel
+  "flatpak.title": "Quản lý Flatpak (Flathub)",
+  "flatpak.installedCount": "{count} đã cài",
+  "flatpak.updateAll": "Cập nhật tất cả ({count})",
+  "flatpak.upToDate": "Đã mới nhất",
+  "flatpak.presetsLabel": "Ứng dụng phổ biến cho Steam Deck (cài 1 chạm)",
+  "flatpak.searchPlaceholder":
+    "Tìm trên Flathub (vd: vesktop, protonup, firefox)...",
+  "flatpak.searching": "Đang tìm...",
+  "flatpak.searchBtn": "Tìm kiếm",
+  "flatpak.clearBtn": "Xóa",
+  "flatpak.resultsTitle": "Kết quả Flathub ({count})",
+  "flatpak.noResults": "Không tìm thấy ứng dụng Flatpak nào.",
+  "flatpak.connectPrompt": "Kết nối Steam Deck để quản lý ứng dụng Flatpak.",
+  "flatpak.empty": "Chưa có ứng dụng Flatpak nào.",
+  "flatpak.updateBtn": "Cập nhật",
+  "flatpak.installedBadge": "Đã cài",
+
+  // AppImage Panel
+  "appimage.title": "AppImage & Lối tắt Non-Steam",
+  "appimage.savedCount": "{count} đã lưu",
+  "appimage.dropPrompt": "Kéo thả file .AppImage vào đây hoặc nhấn để chọn",
+  "appimage.dropDesc":
+    "Tải thẳng vào {dir}, tự cấp quyền chmod +x và thêm vào Steam shortcuts.vdf",
+  "appimage.shortcutName": "Tên lối tắt trong Steam (tùy chọn)",
+  "appimage.registerCheckbox": "Thêm vào thư viện Non-Steam trong Gaming Mode",
+  "appimage.uploadBtn": "Tải lên & Cài đặt",
+  "appimage.uploadingPct": "Đang tải ({pct}%)...",
+  "appimage.empty": "Chưa có file .AppImage nào trong {dir}.",
+
+  // VPN View
+  "vpn.activeBadge": "Đang bật: {name}",
+  "vpn.offBadge": "VPN Tắt",
+  "vpn.setupBtn": "Hướng dẫn",
+  "vpn.connectBest": "Kết nối nhanh nhất",
+  "vpn.connectingBest": "Đang kết nối...",
+  "vpn.liveServersTitle": "Máy chủ VPN Gate trực tiếp (Đã đo ping từ Deck)",
+  "vpn.reachableStats": "{reachable} kết nối được / {tested} đã thử",
+  "vpn.refreshLive": "Làm mới danh sách",
+  "vpn.fastestBadge": "#1 Nhanh nhất",
+  "vpn.savedProfilesTitle": "Hồ sơ OpenVPN đã lưu & Nhập file .ovpn",
+  "vpn.dropOvpn": "Kéo thả file .ovpn vào đây hoặc nhấn để nhập",
+  "vpn.noSavedProfiles": "Chưa có hồ sơ OpenVPN nào được lưu.",
+  "vpn.onLabel": "Bật",
+  "vpn.offLabel": "Tắt",
 };

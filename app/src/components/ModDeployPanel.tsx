@@ -19,6 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { getCurrentActiveTab } from "@/lib/activeTabStore";
+import { useI18n } from "@/lib/i18n";
 import { isTauri } from "@/lib/platform";
 import { inspectZipTopDir } from "@/lib/zipInspect";
 import {
@@ -53,6 +54,7 @@ function formatTimestamp(unixSecs: number): string {
 }
 
 export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
+  const { t } = useI18n();
   const [target, setTarget] = useState<ModTargetRoot>("game");
   const [subpath, setSubpath] = useState("");
   const [extractZip, setExtractZip] = useState(true);
@@ -280,10 +282,10 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
           <div className="flex items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2 text-sm">
               <ShieldCheck className="h-4 w-4 text-[var(--accent-primary)]" />
-              Safe Mod & Localization Deployment
+              {t("mods.deployTitle")}
             </CardTitle>
             <Badge variant="default" className="text-[10px]">
-              Auto-Backup Enabled
+              {t("mods.autoBackupBadge")}
             </Badge>
           </div>
         </CardHeader>
@@ -302,12 +304,7 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
               {zeroOverwriteWarning && (
                 <div className="flex items-start gap-2 rounded-md border border-[var(--state-warning)]/40 bg-[var(--state-warning)]/10 px-3 py-2 text-xs text-[var(--state-warning)]">
                   <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <span>
-                    0 existing game files were overwritten. If this patch or
-                    localization does not appear in-game, restore the backup
-                    below and verify the subpath or &ldquo;Strip single
-                    top-level folder&rdquo; option.
-                  </span>
+                  <span>{t("mods.zeroOverwriteHint")}</span>
                 </div>
               )}
             </div>
@@ -329,7 +326,7 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
                       : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                   }`}
                 >
-                  Game Directory
+                  {t("mods.gameDir")}
                 </button>
                 <button
                   type="button"
@@ -420,19 +417,17 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
                   </span>
                 </div>
                 <span className="text-[11px] text-[var(--text-muted)]">
-                  Click or drop another file to replace selection
+                  {t("mods.replaceSelection")}
                 </span>
               </>
             ) : (
               <>
                 <Upload className="h-6 w-6 text-[var(--text-muted)]" />
                 <div className="text-xs font-medium text-[var(--text-primary)]">
-                  Drop a <code className="font-mono">.zip</code> mod/Vietnamese
-                  patch or single file here
+                  {t("mods.dropPrompt")}
                 </div>
                 <span className="text-[11px] text-[var(--text-muted)]">
-                  Any overwritten files are automatically backed up before
-                  writing
+                  {t("mods.dropHint")}
                 </span>
               </>
             )}
@@ -443,12 +438,7 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
             <div className="flex items-start gap-2 rounded-md border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 px-3 py-2 text-xs text-[var(--text-primary)]">
               <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
               <span>
-                Detected wrapping folder{" "}
-                <code className="font-mono text-[var(--accent-primary)]">
-                  {detectedZipRoot}/
-                </code>{" "}
-                — auto-enabled &ldquo;Strip single top-level folder&rdquo; so
-                files extract directly into the target directory.
+                {t("mods.detectedRootHint", { dir: detectedZipRoot })}
               </span>
             </div>
           )}
@@ -461,7 +451,7 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
                       checked={extractZip}
                       onCheckedChange={setExtractZip}
                     />
-                    Extract .zip archive
+                    {t("mods.extractZip")}
                   </label>
                   {extractZip && (
                     <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors select-none">
@@ -469,7 +459,7 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
                         checked={stripTopDir}
                         onCheckedChange={setStripTopDir}
                       />
-                      Strip single top-level folder
+                      {t("mods.stripTopDir")}
                     </label>
                   )}
                 </>
@@ -483,8 +473,13 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
             >
               <Upload className="h-3.5 w-3.5" />
               {uploading
-                ? `Deploying (${progress}%)...`
-                : `Deploy to ${target === "game" ? "Game Dir" : "Proton pfx"}`}
+                ? t("mods.deployingPct", { pct: progress })
+                : t("mods.deployBtn", {
+                    target:
+                      target === "game"
+                        ? t("mods.gameDir")
+                        : t("mods.protonPfx"),
+                  })}
             </Button>
           </div>
 
@@ -505,7 +500,7 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
           <div className="flex items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2 text-sm">
               <FolderSearch className="h-4 w-4 text-[var(--accent-primary)]" />
-              Detected Mods & Loaders
+              {t("mods.detectedTitle")}
             </CardTitle>
             <Badge
               variant={detectedMods.length > 0 ? "success" : "default"}

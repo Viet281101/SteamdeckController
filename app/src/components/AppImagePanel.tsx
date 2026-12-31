@@ -16,6 +16,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { RestartSteamButton } from "@/components/RestartSteamButton";
 import { getCurrentActiveTab } from "@/lib/activeTabStore";
+import { useI18n } from "@/lib/i18n";
 import { isTauri } from "@/lib/platform";
 import { shortenHomePath } from "@/lib/utils";
 import {
@@ -44,6 +45,7 @@ function defaultAppName(filename: string): string {
 }
 
 export function AppImagePanel({ host, connected }: AppImagePanelProps) {
+  const { t } = useI18n();
   const [apps, setApps] = useState<AppImageEntry[]>([]);
   const [appsDir, setAppsDir] = useState<string>("/home/deck/Applications");
   const [loading, setLoading] = useState(false);
@@ -212,8 +214,10 @@ export function AppImagePanel({ host, connected }: AppImagePanelProps) {
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
         <div className="flex items-center gap-2">
           <HardDriveUpload className="h-4 w-4 text-[var(--accent-primary)]" />
-          <CardTitle>AppImage & Non-Steam Shortcuts</CardTitle>
-          <Badge variant="default">{apps.length} saved</Badge>
+          <CardTitle>{t("appimage.title")}</CardTitle>
+          <Badge variant="default">
+            {t("appimage.savedCount", { count: apps.length })}
+          </Badge>
         </div>
         <Button
           size="sm"
@@ -262,15 +266,10 @@ export function AppImagePanel({ host, connected }: AppImagePanelProps) {
           <p className="text-sm font-medium">
             {selectedFile
               ? `${selectedFile.name} (${formatBytes(selectedFile.size)})`
-              : "Drop a .AppImage file here or click to choose"}
+              : t("appimage.dropPrompt")}
           </p>
-          <p className="text-xs text-[var(--text-muted)]">
-            Streams directly to{" "}
-            <span className="font-mono" title={appsDir}>
-              {shortenHomePath(appsDir)}
-            </span>
-            , applies <span className="font-mono">chmod +x</span>, and registers
-            in Steam <span className="font-mono">shortcuts.vdf</span>
+          <p className="text-xs text-[var(--text-muted)]" title={appsDir}>
+            {t("appimage.dropDesc", { dir: shortenHomePath(appsDir) })}
           </p>
           <input
             ref={fileInputRef}
@@ -363,12 +362,8 @@ export function AppImagePanel({ host, connected }: AppImagePanelProps) {
             Connect to your Steam Deck to deploy AppImages.
           </p>
         ) : apps.length === 0 ? (
-          <p className="text-xs text-[var(--text-muted)]">
-            No <span className="font-mono">.AppImage</span> files found in{" "}
-            <span className="font-mono" title={appsDir}>
-              {shortenHomePath(appsDir)}
-            </span>{" "}
-            yet.
+          <p className="text-xs text-[var(--text-muted)]" title={appsDir}>
+            {t("appimage.empty", { dir: shortenHomePath(appsDir) })}
           </p>
         ) : (
           <div className="divide-y divide-[var(--border-default)] rounded-md border border-[var(--border-default)] bg-[var(--bg-base)]">

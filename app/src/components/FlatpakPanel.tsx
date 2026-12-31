@@ -21,6 +21,7 @@ import {
   uninstallFlatpak,
   updateFlatpak,
 } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 import { TaskProgressMessage } from "@/lib/protocol";
 
 interface FlatpakPanelProps {
@@ -62,6 +63,7 @@ export function FlatpakPanel({
   connected,
   lastTaskEvent,
 }: FlatpakPanelProps) {
+  const { t } = useI18n();
   const [apps, setApps] = useState<FlatpakApp[]>([]);
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState("");
@@ -193,8 +195,10 @@ export function FlatpakPanel({
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
         <div className="flex items-center gap-2">
           <Package className="h-4 w-4 text-[var(--accent-primary)]" />
-          <CardTitle>Flatpak Manager (Flathub)</CardTitle>
-          <Badge variant="default">{apps.length} installed</Badge>
+          <CardTitle>{t("flatpak.title")}</CardTitle>
+          <Badge variant="default">
+            {t("flatpak.installedCount", { count: apps.length })}
+          </Badge>
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -204,12 +208,14 @@ export function FlatpakPanel({
             onClick={() => void handleUpdate()}
             title={
               updatesCount > 0
-                ? `Update ${updatesCount} app(s)`
-                : "All Flatpak apps are up to date"
+                ? t("flatpak.updateAll", { count: updatesCount })
+                : t("flatpak.upToDate")
             }
           >
             <ArrowUpCircle className="h-3.5 w-3.5" />
-            {updatesCount > 0 ? `Update All (${updatesCount})` : "Up to date"}
+            {updatesCount > 0
+              ? t("flatpak.updateAll", { count: updatesCount })
+              : t("flatpak.upToDate")}
           </Button>
           <Button
             size="sm"
@@ -252,7 +258,7 @@ export function FlatpakPanel({
         {/* Quick Install Presets */}
         <div className="space-y-2">
           <p className="text-xs font-medium text-[var(--text-muted)]">
-            Popular Steam Deck Apps (1-click install)
+            {t("flatpak.presetsLabel")}
           </p>
           <div className="flex flex-wrap gap-2">
             {DECK_PRESETS.map((preset) => {
@@ -287,7 +293,7 @@ export function FlatpakPanel({
             onKeyDown={(e) => {
               if (e.key === "Enter") void handleSearch();
             }}
-            placeholder="Search Flathub (e.g. vesktop, protonup, firefox)..."
+            placeholder={t("flatpak.searchPlaceholder")}
             disabled={!connected || searching}
           />
           <Button
@@ -297,7 +303,7 @@ export function FlatpakPanel({
             onClick={() => void handleSearch()}
           >
             <Search className="h-4 w-4" />
-            {searching ? "Searching..." : "Search"}
+            {searching ? t("flatpak.searching") : t("flatpak.searchBtn")}
           </Button>
           {searchResults !== null && (
             <Button
@@ -308,7 +314,7 @@ export function FlatpakPanel({
                 setQuery("");
               }}
             >
-              Clear
+              {t("flatpak.clearBtn")}
             </Button>
           )}
         </div>
@@ -316,11 +322,11 @@ export function FlatpakPanel({
         {searchResults !== null && (
           <div className="space-y-2">
             <p className="text-xs font-medium text-[var(--text-muted)]">
-              Flathub Results ({searchResults.length})
+              {t("flatpak.resultsTitle", { count: searchResults.length })}
             </p>
             {searchResults.length === 0 ? (
               <p className="text-xs text-[var(--text-muted)]">
-                No matching Flatpak apps found.
+                {t("flatpak.noResults")}
               </p>
             ) : (
               <div className="max-h-60 overflow-y-auto divide-y divide-[var(--border-default)] rounded-md border border-[var(--border-default)] bg-[var(--bg-base)]">
@@ -348,7 +354,9 @@ export function FlatpakPanel({
                       </div>
                       <div className="shrink-0">
                         {installed ? (
-                          <Badge variant="success">Installed</Badge>
+                          <Badge variant="success">
+                            {t("flatpak.installedBadge")}
+                          </Badge>
                         ) : (
                           <Button
                             size="sm"
@@ -356,7 +364,7 @@ export function FlatpakPanel({
                             onClick={() => void handleInstall(item.app_id)}
                           >
                             <Download className="h-3.5 w-3.5" />
-                            Install
+                            {t("common.install")}
                           </Button>
                         )}
                       </div>
@@ -371,11 +379,11 @@ export function FlatpakPanel({
         {/* Installed Apps List */}
         {!connected ? (
           <p className="text-xs text-[var(--text-muted)]">
-            Connect to your Steam Deck to manage Flatpak apps.
+            {t("flatpak.connectPrompt")}
           </p>
         ) : apps.length === 0 ? (
           <p className="text-xs text-[var(--text-muted)]">
-            No user/system Flatpak apps reported yet.
+            {t("flatpak.empty")}
           </p>
         ) : (
           <div className="max-h-72 overflow-y-auto divide-y divide-[var(--border-default)] rounded-md border border-[var(--border-default)] bg-[var(--bg-base)]">
@@ -407,12 +415,12 @@ export function FlatpakPanel({
                       onClick={() => void handleUpdate(app.app_id)}
                     >
                       <ArrowUpCircle className="h-3.5 w-3.5" />
-                      Update
+                      {t("flatpak.updateBtn")}
                     </Button>
                   ) : (
                     <Badge variant="success">
                       <Check className="h-3 w-3" />
-                      Up to date
+                      {t("flatpak.upToDate")}
                     </Badge>
                   )}
                   <Button

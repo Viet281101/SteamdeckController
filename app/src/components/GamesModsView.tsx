@@ -22,6 +22,7 @@ import { ModDeployPanel } from "@/components/ModDeployPanel";
 import { ModManagerPanel } from "@/components/ModManagerPanel";
 import { RestartSteamButton } from "@/components/RestartSteamButton";
 import { SaveBackupPanel } from "@/components/SaveBackupPanel";
+import { useI18n } from "@/lib/i18n";
 import { copyTextToClipboard } from "@/lib/platform";
 import {
   listSteamGames,
@@ -74,6 +75,7 @@ export function GamesModsView({
   connected,
   initialSelectedAppId = null,
 }: GamesModsViewProps) {
+  const { t } = useI18n();
   const [games, setGames] = useState<SteamGame[]>([]);
   const [libraries, setLibraries] = useState<SteamLibrary[]>([]);
   const [loading, setLoading] = useState(false);
@@ -249,7 +251,7 @@ export function GamesModsView({
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by game title or AppID..."
+                placeholder={t("games.searchPlaceholder")}
                 className="pl-8"
               />
             </div>
@@ -257,10 +259,10 @@ export function GamesModsView({
             <div className="flex flex-wrap items-center gap-1 rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] p-0.5">
               {(
                 [
-                  { id: "all", label: "All" },
-                  { id: "ssd", label: "Internal SSD" },
-                  { id: "sd", label: "microSD" },
-                  { id: "non_steam", label: "Non-Steam" },
+                  { id: "all", label: t("games.filterAll") },
+                  { id: "ssd", label: t("games.filterSsd") },
+                  { id: "sd", label: t("games.filterSd") },
+                  { id: "non_steam", label: t("games.filterNonSteam") },
                 ] as const
               ).map((tab) => (
                 <button
@@ -282,12 +284,15 @@ export function GamesModsView({
           <div className="flex flex-wrap items-center gap-2">
             <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors select-none">
               <Checkbox checked={showTools} onCheckedChange={setShowTools} />
-              Show Proton / Runtimes
+              {t("games.showTools")}
             </label>
 
             <Badge variant="default">
-              {filteredGames.length} / {games.length} items · {libraries.length}{" "}
-              {libraries.length === 1 ? "library" : "libraries"}
+              {t("games.itemsSummary", {
+                shown: filteredGames.length,
+                total: games.length,
+                libs: libraries.length,
+              })}
             </Badge>
 
             <Button
@@ -299,7 +304,7 @@ export function GamesModsView({
               <RefreshCw
                 className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
               />
-              Refresh
+              {t("common.refresh")}
             </Button>
           </div>
         </CardContent>
@@ -325,17 +330,17 @@ export function GamesModsView({
           <CardHeader className="shrink-0 pb-2">
             <CardTitle className="flex items-center gap-2 text-sm">
               <Gamepad2 className="h-4 w-4 text-[var(--accent-primary)]" />
-              Installed Steam Games
+              {t("games.installedTitle")}
             </CardTitle>
           </CardHeader>
           <CardContent className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain pr-1">
             {loading && games.length === 0 ? (
               <div className="py-8 text-center text-xs text-[var(--text-muted)]">
-                Scanning Steam libraries...
+                {t("games.scanning")}
               </div>
             ) : filteredGames.length === 0 ? (
               <div className="py-8 text-center text-xs text-[var(--text-muted)]">
-                No matching Steam games found.
+                {t("games.noMatches")}
               </div>
             ) : (
               filteredGames.map((game) => {
@@ -501,7 +506,7 @@ export function GamesModsView({
                   {/* Install Dir */}
                   <div className="flex flex-col gap-1">
                     <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
-                      Game Install Directory
+                      {t("games.installDir")}
                     </span>
                     <div className="flex items-center gap-2 rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] px-2.5 py-1.5">
                       <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
@@ -529,7 +534,7 @@ export function GamesModsView({
                   <div className="flex flex-col gap-1">
                     <div className="flex items-center justify-between">
                       <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
-                        Proton Prefix (compatdata)
+                        {t("games.protonPrefix")}
                       </span>
                       <Badge
                         variant={
@@ -538,8 +543,8 @@ export function GamesModsView({
                         className="text-[10px]"
                       >
                         {selectedGame.has_compatdata
-                          ? "Detected"
-                          : "Not Created Yet"}
+                          ? t("games.detected")
+                          : t("games.notCreated")}
                       </Badge>
                     </div>
                     <div className="flex items-center gap-2 rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] px-2.5 py-1.5">
@@ -574,7 +579,7 @@ export function GamesModsView({
                 <CardHeader className="pb-2">
                   <CardTitle className="flex items-center gap-2 text-sm">
                     <Sparkles className="h-4 w-4 text-[var(--accent-primary)]" />
-                    Steam Launch Options
+                    {t("games.launchOptionsTitle")}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-3">
@@ -599,7 +604,7 @@ export function GamesModsView({
                       }
                     >
                       <Save className="h-3.5 w-3.5" />
-                      Save
+                      {t("common.save")}
                     </Button>
                     <Button
                       size="sm"
@@ -618,7 +623,7 @@ export function GamesModsView({
                   {/* Quick Presets */}
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-[11px] text-[var(--text-muted)]">
-                      Presets:
+                      {t("games.presetsLabel")}
                     </span>
                     {LAUNCH_OPTION_PRESETS.map((preset) => (
                       <button
@@ -633,13 +638,9 @@ export function GamesModsView({
                   </div>
 
                   <p className="text-[11px] text-[var(--text-muted)]">
-                    A timestamped backup of{" "}
-                    <code className="font-mono">localconfig.vdf</code> is saved
-                    under{" "}
-                    <code className="font-mono">
-                      ~/.local/share/deck-agent/backups/
-                    </code>{" "}
-                    before every write.
+                    {selectedGame.is_non_steam
+                      ? t("games.nonSteamHint")
+                      : t("games.launchOptionsHint")}
                   </p>
                 </CardContent>
               </Card>
