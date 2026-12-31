@@ -561,11 +561,14 @@ pub async fn get_game_artwork(
     .map_err(|e| HttpApiError::internal(format!("artwork lookup failed: {e}")))?;
 
     let Some((bytes, is_png)) = found else {
-        return Err(HttpApiError {
-            status: StatusCode::NOT_FOUND,
-            code: "NOT_FOUND",
-            message: "cached artwork not found".to_string(),
-        });
+        return Response::builder()
+            .status(StatusCode::NO_CONTENT)
+            .header(
+                header::CACHE_CONTROL,
+                HeaderValue::from_static("public, max-age=300"),
+            )
+            .body(Body::empty())
+            .map_err(|e| HttpApiError::internal(format!("failed to build artwork response: {e}")));
     };
 
     let content_type = if is_png { "image/png" } else { "image/jpeg" };

@@ -68,7 +68,7 @@ async function fetchDeckArtwork(
           headers: { Authorization: `Bearer ${token}` },
         },
       );
-      if (!res.ok) {
+      if (res.status === 204 || !res.ok) {
         artworkCache.set(key, null);
         return null;
       }

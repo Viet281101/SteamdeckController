@@ -69,6 +69,7 @@ export function ConnectionGate({
   const [copiedCmd, setCopiedCmd] = useState(false);
   const [lockoutSecs, setLockoutSecs] = useState(0);
   const initialScanRanRef = useRef(false);
+  const pinInputRef = useRef<HTMLInputElement | null>(null);
 
   const installCmd =
     "curl -fsSL https://raw.githubusercontent.com/Viet281101/SteamdeckController/main/scripts/install-on-deck.sh | bash";
@@ -144,6 +145,23 @@ export function ConnectionGate({
       setPinInput("");
     }
   }, [status]);
+
+  // Auto-focus and select PIN text when a pairing attempt fails so user can retype immediately
+  useEffect(() => {
+    if (status === "pairing_required" && error && pinInputRef.current) {
+      pinInputRef.current.focus();
+      pinInputRef.current.select();
+    }
+  }, [error, status]);
+
+  const friendlyError = (() => {
+    if (!error) return null;
+    if (error.startsWith("INVALID_PIN:")) return t("gate.errInvalidPin");
+    if (error.startsWith("PAIRING_LOCKED:")) return t("gate.errPairingLocked");
+    if (error.startsWith("RATE_LIMITED:")) return t("gate.errRateLimited");
+    if (error.startsWith("UNAUTHORIZED:")) return t("gate.errSessionExpired");
+    return error;
+  })();
 
   const handleSubmitPin = () => {
     if (lockoutSecs > 0 || pinInput.trim().length < 4) return;
@@ -270,8 +288,17 @@ export function ConnectionGate({
               </div>
 
               <Input
+                ref={pinInputRef}
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                autoComplete="one-time-code"
                 value={pinInput}
-                onChange={(e) => setPinInput(e.target.value)}
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/\D/g, "").slice(0, 6);
+                  setPinInput(digits);
+                  if (error) clearError();
+                }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") handleSubmitPin();
                 }}
@@ -281,10 +308,10 @@ export function ConnectionGate({
                 autoFocus
               />
 
-              {error && (
+              {friendlyError && (
                 <div className="flex items-start gap-2 rounded-md border border-[var(--state-error)]/40 bg-[var(--state-error)]/10 px-3 py-2 text-xs text-[var(--state-error)]">
                   <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <span>{error}</span>
+                  <span>{friendlyError}</span>
                 </div>
               )}
 
@@ -403,13 +430,13 @@ export function ConnectionGate({
               )}
 
               {/* Error or Scan Note */}
-              {error && (
+              {friendlyError && (
                 <div className="flex items-start gap-2 rounded-md border border-[var(--state-error)]/40 bg-[var(--state-error)]/10 px-3 py-2 text-xs text-[var(--state-error)]">
                   <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <span>{error}</span>
+                  <span>{friendlyError}</span>
                 </div>
               )}
-              {!error && scanNote && (
+              {!friendlyError && scanNote && (
                 <p className="text-center text-xs text-[var(--text-muted)]">
                   {scanNote}
                 </p>

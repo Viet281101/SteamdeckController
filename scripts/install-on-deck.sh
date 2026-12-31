@@ -145,11 +145,22 @@ if [[ "$NEED_UDEV" -eq 1 ]]; then
     echo " One-time password needed on your Steam Deck!"
     echo "============================================================"
     echo " SteamOS does not set a sudo password by default."
-    echo " To allow Remote Input (/dev/uinput), please run:"
-    echo "   passwd"
-    echo " in Konsole to create a password, then re-run this installer."
-    echo "============================================================"
-    exit 1
+    echo " Remote Input (/dev/uinput) needs a one-time sudo permission."
+    if [[ -r /dev/tty ]]; then
+      echo ""
+      echo "==> Let's set your Steam Deck password right now (type it twice):"
+      if passwd < /dev/tty; then
+        PASSWD_STATUS="$(passwd -S "$USER" 2>/dev/null | awk '{print $2}' || true)"
+      fi
+    fi
+    if [[ "$PASSWD_STATUS" == "NP" || "$PASSWD_STATUS" == "L" ]]; then
+      echo ""
+      echo " To allow Remote Input (/dev/uinput), please run:"
+      echo "   passwd"
+      echo " in Konsole to create a password, then re-run this installer."
+      echo "============================================================"
+      exit 1
+    fi
   fi
   echo "==> Configuring /dev/uinput udev rule (may prompt for your Steam Deck sudo password)..."
   echo 'KERNEL=="uinput", MODE="0660", GROUP="input", TAG+="uaccess", OPTIONS+="static_node=uinput"' \

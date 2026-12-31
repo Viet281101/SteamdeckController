@@ -89,6 +89,14 @@ export const vi: Record<TranslationKey, string> = {
     "Tự động quét LAN chỉ hỗ trợ trên ứng dụng Desktop (Tauri). Hãy nhập địa chỉ Deck bên dưới.",
   "gate.pairHint":
     "Nhập mã PIN 6 số đã thiết lập trên Deck. Quên mã PIN? Mở DeckController Info trong Gaming Mode hoặc chạy `deck-agent info` trên Deck.",
+  "gate.errInvalidPin":
+    "Mã PIN không đúng — mở DeckController Info trong Gaming Mode để kiểm tra lại mã 6 số rồi thử lại.",
+  "gate.errPairingLocked":
+    "Steam Deck đang bật Khóa ghép đôi (Chế độ Wi-Fi công cộng). Hãy mở khóa từ một thiết bị đã kết nối trước đó.",
+  "gate.errRateLimited":
+    "Nhập sai mã PIN quá nhiều lần. Vui lòng đợi hết thời gian tạm khóa rồi thử lại.",
+  "gate.errSessionExpired":
+    "Phiên kết nối của thiết bị này đã hết hạn hoặc bị thu hồi. Nhập mã PIN 6 số để ghép đôi lại.",
 
   // Settings View
   "settings.title": "Cài đặt",

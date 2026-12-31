@@ -86,6 +86,14 @@ export const en = {
     "Auto-discovery requires the Tauri desktop app. Enter your Deck address below.",
   "gate.pairHint":
     "Enter the 6-digit PIN from Deck setup. Forgot it? Open DeckController Info in Gaming Mode or run `deck-agent info` on your Deck.",
+  "gate.errInvalidPin":
+    "Incorrect PIN — open DeckController Info in Gaming Mode to check your 6-digit PIN and try again.",
+  "gate.errPairingLocked":
+    "Pairing is locked on this Steam Deck (Public Wi-Fi Mode). Unlock it from an already-paired device.",
+  "gate.errRateLimited":
+    "Too many incorrect PIN attempts. Please wait until the lockout timer finishes.",
+  "gate.errSessionExpired":
+    "This device's session expired or was revoked. Enter the 6-digit PIN to pair again.",
 
   // Settings View
   "settings.title": "Settings",
