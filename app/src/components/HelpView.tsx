@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Copy,
   ExternalLink,
+  Film,
   Gamepad2,
   HardDrive,
   HelpCircle,
@@ -16,6 +17,8 @@ import {
   Package,
   Puzzle,
   Search,
+  Settings,
+  ShieldCheck,
   Smartphone,
   Terminal,
 } from "lucide-react";
@@ -24,13 +27,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { NavTab } from "@/lib/activeTabStore";
 import {
-  GAMER_MISSIONS,
+  getGamerMissions,
+  getHelpFaqs,
   GITHUB_ISSUES_URL,
-  HELP_FAQS,
   QUICK_COMMANDS,
   type GamerMission,
 } from "@/lib/helpContent";
 import { copyTextToClipboard } from "@/lib/platform";
+import { useI18n } from "@/lib/i18n";
 
 interface HelpViewProps {
   host: string;
@@ -42,17 +46,23 @@ type HelpSection = "missions" | "faq" | "setup";
 const MISSION_ICONS: Record<string, React.ElementType> = {
   "remote-type": Gamepad2,
   "install-mods": Puzzle,
+  "gameplay-clips": Film,
+  "scan-protect": ShieldCheck,
   "use-phone": Smartphone,
   "free-space": HardDrive,
   "apps-vpn": Package,
+  "customize-app": Settings,
   "pin-devices": Lock,
 };
 
 export function HelpView({ host, onNavigate }: HelpViewProps) {
+  const { lang, t } = useI18n();
+  const missions = useMemo(() => getGamerMissions(lang), [lang]);
+  const faqs = useMemo(() => getHelpFaqs(lang), [lang]);
   const [section, setSection] = useState<HelpSection>("missions");
   const [query, setQuery] = useState("");
   const [openFaqId, setOpenFaqId] = useState<string | null>(
-    HELP_FAQS[0]?.id ?? null,
+    faqs[0]?.id ?? null,
   );
   const [showAdvancedCmds, setShowAdvancedCmds] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -61,24 +71,24 @@ export function HelpView({ host, onNavigate }: HelpViewProps) {
   const normalizedQuery = query.trim().toLowerCase();
 
   const filteredMissions = useMemo(() => {
-    if (!normalizedQuery) return GAMER_MISSIONS;
-    return GAMER_MISSIONS.filter(
+    if (!normalizedQuery) return missions;
+    return missions.filter(
       (m) =>
         m.title.toLowerCase().includes(normalizedQuery) ||
         m.subtitle.toLowerCase().includes(normalizedQuery) ||
         m.badge.toLowerCase().includes(normalizedQuery),
     );
-  }, [normalizedQuery]);
+  }, [missions, normalizedQuery]);
 
   const filteredFaqs = useMemo(() => {
-    if (!normalizedQuery) return HELP_FAQS;
-    return HELP_FAQS.filter(
+    if (!normalizedQuery) return faqs;
+    return faqs.filter(
       (f) =>
         f.question.toLowerCase().includes(normalizedQuery) ||
         f.answer.toLowerCase().includes(normalizedQuery) ||
         f.tag.toLowerCase().includes(normalizedQuery),
     );
-  }, [normalizedQuery]);
+  }, [faqs, normalizedQuery]);
 
   const handleCopy = async (id: string, text: string) => {
     const ok = await copyTextToClipboard(text);
@@ -101,7 +111,7 @@ export function HelpView({ host, onNavigate }: HelpViewProps) {
   };
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-5 pb-8">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 pb-8">
       {/* Gamer-Friendly Support Hero */}
       <div className="rounded-xl border border-[var(--border-default)] bg-gradient-to-br from-[var(--accent-primary)]/12 via-[var(--bg-surface)] to-[var(--bg-surface)] p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -111,12 +121,11 @@ export function HelpView({ host, onNavigate }: HelpViewProps) {
                 <LifeBuoy className="h-4 w-4" />
               </div>
               <h2 className="text-lg font-semibold tracking-tight text-[var(--text-primary)]">
-                How can we help?
+                {t("help.title")}
               </h2>
             </div>
             <p className="text-xs text-[var(--text-muted)]">
-              Pick what you want to do, search a quick fix, or grab the phone
-              link — stay in Gaming Mode.
+              {t("help.subtitle")}
             </p>
           </div>
 
@@ -169,7 +178,7 @@ export function HelpView({ host, onNavigate }: HelpViewProps) {
             }`}
           >
             <HelpCircle className="h-3.5 w-3.5" />
-            Quick Fixes ({HELP_FAQS.length})
+            Quick Fixes ({faqs.length})
           </button>
           <button
             type="button"

@@ -1,8 +1,8 @@
-use crate::games::{scan_steam_games, SteamGame};
-use crate::http_auth::{require_bearer, HttpApiError};
-use crate::shortcuts::{backups_dir, steam_root_dir};
-use crate::steam_vdf::parse_text_vdf;
-use crate::ws::AppState;
+use crate::core::http_auth::{require_bearer, HttpApiError};
+use crate::core::ws::AppState;
+use crate::steam::games::{scan_steam_games, SteamGame};
+use crate::steam::shortcuts::{backups_dir, steam_root_dir};
+use crate::steam::steam_vdf::parse_text_vdf;
 use anyhow::{anyhow, Context, Result};
 use axum::extract::{Path as AxumPath, Query, State};
 use axum::http::HeaderMap;

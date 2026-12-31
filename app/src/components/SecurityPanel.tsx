@@ -6,27 +6,34 @@ import {
   KeyRound,
   Laptop,
   Loader2,
+  Lock,
   Pencil,
   RefreshCw,
   Shield,
+  Unlock,
   UserX,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { useI18n } from "@/lib/i18n";
 import { copyTextToClipboard } from "@/lib/platform";
 import {
   listPairedClients,
+  revokeOtherClients,
   revokePairedClient,
   rotatePairingPin,
   setCustomPairingPin,
+  setPairingLock,
   type PairedClientEntry,
 } from "@/lib/api";
 
 interface SecurityPanelProps {
   host: string;
   connected: boolean;
+  onSecurityChanged?: () => void;
 }
 
 function formatRelativeTime(unixSecs: number): string {
@@ -38,8 +45,15 @@ function formatRelativeTime(unixSecs: number): string {
   return `${Math.floor(diff / 86400)}d ago`;
 }
 
-export function SecurityPanel({ host, connected }: SecurityPanelProps) {
+export function SecurityPanel({
+  host,
+  connected,
+  onSecurityChanged,
+}: SecurityPanelProps) {
+  const { t } = useI18n();
   const [clients, setClients] = useState<PairedClientEntry[]>([]);
+  const [pairingLocked, setPairingLocked] = useState(false);
+  const [togglingLock, setTogglingLock] = useState(false);
   const [loading, setLoading] = useState(false);
   const [pinMode, setPinMode] = useState<"none" | "set" | "rotate">("none");
   const [currentPinInput, setCurrentPinInput] = useState("");
@@ -48,11 +62,15 @@ export function SecurityPanel({ host, connected }: SecurityPanelProps) {
   const [newPin, setNewPin] = useState<string | null>(null);
   const [copiedPin, setCopiedPin] = useState(false);
   const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [revokingOthers, setRevokingOthers] = useState(false);
+  const [confirmRevokeOthers, setConfirmRevokeOthers] = useState(false);
   const [confirmTarget, setConfirmTarget] = useState<PairedClientEntry | null>(
     null,
   );
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  const otherClientsCount = clients.filter((c) => !c.is_current).length;
 
   const loadClients = useCallback(async () => {
     if (!connected) return;
@@ -61,6 +79,9 @@ export function SecurityPanel({ host, connected }: SecurityPanelProps) {
     try {
       const res = await listPairedClients(host);
       setClients(res.clients);
+      if (typeof res.pairing_locked === "boolean") {
+        setPairingLocked(res.pairing_locked);
+      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load paired devices",
@@ -99,6 +120,7 @@ export function SecurityPanel({ host, connected }: SecurityPanelProps) {
       setFeedback(
         "Generated a new 6-digit pairing PIN. Existing paired devices remain connected.",
       );
+      onSecurityChanged?.();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to rotate pairing PIN",
@@ -134,6 +156,7 @@ export function SecurityPanel({ host, connected }: SecurityPanelProps) {
       setFeedback(
         "Saved custom 6-digit pairing PIN. Existing paired devices remain connected.",
       );
+      onSecurityChanged?.();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to save custom PIN",
@@ -161,12 +184,53 @@ export function SecurityPanel({ host, connected }: SecurityPanelProps) {
       setConfirmTarget(null);
       setClients((prev) => prev.filter((c) => c.id !== client.id));
       setFeedback(`Revoked access for "${client.name}".`);
+      onSecurityChanged?.();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to revoke paired device",
       );
     } finally {
       setRevokingId(null);
+    }
+  };
+
+  const handleTogglePairingLock = async (locked: boolean) => {
+    setTogglingLock(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await setPairingLock(host, locked);
+      setPairingLocked(res.pairing_locked);
+      onSecurityChanged?.();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to update Pairing Lock",
+      );
+    } finally {
+      setTogglingLock(false);
+    }
+  };
+
+  const executeRevokeOthers = async () => {
+    setRevokingOthers(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await revokeOtherClients(host);
+      setConfirmRevokeOthers(false);
+      setClients((prev) => prev.filter((c) => c.is_current));
+      setFeedback(
+        t("security.revokeOthersSuccess", { count: res.revoked_count }),
+      );
+      onSecurityChanged?.();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to revoke other paired devices",
+      );
+    } finally {
+      setRevokingOthers(false);
     }
   };
 
@@ -221,6 +285,43 @@ export function SecurityPanel({ host, connected }: SecurityPanelProps) {
         </CardHeader>
 
         <CardContent className="flex flex-col gap-3">
+          {/* Pairing Lock Toggle (Public Wi-Fi Mode) */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border-default)] bg-[var(--bg-base)] px-3.5 py-2.5">
+            <div className="flex min-w-0 flex-1 items-start gap-2.5">
+              {pairingLocked ? (
+                <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--state-warning)]" />
+              ) : (
+                <Unlock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+              )}
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-semibold text-[var(--text-primary)]">
+                    {t("security.pairingLockTitle")}
+                  </span>
+                  <Badge
+                    variant={pairingLocked ? "warning" : "default"}
+                    className="px-1.5 py-0 text-[10px]"
+                  >
+                    {pairingLocked
+                      ? t("security.pairingLockedBadge")
+                      : t("security.pairingOpenBadge")}
+                  </Badge>
+                </div>
+                <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                  {t("security.pairingLockDesc")}
+                </p>
+              </div>
+            </div>
+            <Switch
+              checked={pairingLocked}
+              disabled={!connected || togglingLock}
+              onCheckedChange={(checked) =>
+                void handleTogglePairingLock(checked)
+              }
+              aria-label={t("security.pairingLockTitle")}
+            />
+          </div>
+
           {error && (
             <div className="rounded-md border border-[var(--state-error)]/40 bg-[var(--state-error)]/10 px-3 py-2 text-xs text-[var(--state-error)]">
               {error}
@@ -388,6 +489,19 @@ export function SecurityPanel({ host, connected }: SecurityPanelProps) {
             </p>
           ) : (
             <div className="flex flex-col gap-1.5">
+              {otherClientsCount > 0 && (
+                <div className="flex justify-end pb-1">
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    disabled={!connected || revokingOthers}
+                    onClick={() => setConfirmRevokeOthers(true)}
+                  >
+                    <UserX className="h-3.5 w-3.5" />
+                    {t("security.revokeOthersBtn")} ({otherClientsCount})
+                  </Button>
+                </div>
+              )}
               {clients.map((client) => (
                 <div
                   key={client.id}
@@ -448,6 +562,52 @@ export function SecurityPanel({ host, connected }: SecurityPanelProps) {
           </p>
         </CardContent>
       </Card>
+
+      {confirmRevokeOthers && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 shadow-2xl">
+            <div className="flex items-start gap-3">
+              <div className="rounded-lg bg-[var(--state-error)]/15 p-2 text-[var(--state-error)]">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div className="flex-1">
+                <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                  {t("security.revokeOthersConfirmTitle")}
+                </h3>
+                <p className="mt-1 text-xs text-[var(--text-muted)]">
+                  {t("security.revokeOthersConfirmDesc", {
+                    count: otherClientsCount,
+                  })}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 flex items-center justify-end gap-2">
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={revokingOthers}
+                onClick={() => setConfirmRevokeOthers(false)}
+              >
+                {t("common.cancel")}
+              </Button>
+              <Button
+                size="sm"
+                variant="destructive"
+                disabled={revokingOthers}
+                onClick={() => void executeRevokeOthers()}
+              >
+                {revokingOthers ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <UserX className="h-3.5 w-3.5" />
+                )}
+                {t("security.revokeOthersBtn")}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {confirmTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">

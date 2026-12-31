@@ -1,15 +1,16 @@
-use crate::config::constant_time_eq;
-use crate::http_auth::HttpApiError;
-use crate::security::validate_ws_origin;
-use crate::ws::AppState;
+use crate::core::config::constant_time_eq;
+use crate::core::http_auth::HttpApiError;
+use crate::core::ws::AppState;
+use crate::security::access::validate_ws_origin;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::State;
+use axum::extract::{ConnectInfo, State};
 use axum::http::HeaderMap;
 use axum::response::IntoResponse;
 use futures_util::{SinkExt, StreamExt};
 use portable_pty::{native_pty_system, CommandBuilder, PtySize};
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
+use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
 use std::time::Duration;
 use tokio::sync::{broadcast, mpsc};
@@ -77,14 +78,15 @@ async fn send_json(
 
 pub async fn terminal_ws_handler(
     headers: HeaderMap,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     ws: WebSocketUpgrade,
     State(state): State<AppState>,
 ) -> Result<impl IntoResponse, HttpApiError> {
     validate_ws_origin(&headers, state.port)?;
-    Ok(ws.on_upgrade(move |socket| handle_terminal_socket(socket, state)))
+    Ok(ws.on_upgrade(move |socket| handle_terminal_socket(socket, state, peer_addr.ip())))
 }
 
-async fn handle_terminal_socket(socket: WebSocket, state: AppState) {
+async fn handle_terminal_socket(socket: WebSocket, state: AppState, peer_ip: IpAddr) {
     let (mut ws_tx, mut ws_rx) = socket.split();
     let mut revoked_rx = state.revoked_tokens.subscribe();
 
@@ -125,6 +127,13 @@ async fn handle_terminal_socket(socket: WebSocket, state: AppState) {
                 .await;
                 return;
             }
+            state.audit_log.lock().await.record(
+                "info",
+                "terminal",
+                "terminal_opened",
+                Some(peer_ip.to_string()),
+                "Opened interactive PTY terminal session",
+            );
             (token, cols.unwrap_or(100), rows.unwrap_or(28))
         }
         _ => {

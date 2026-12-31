@@ -4,9 +4,11 @@ export type NavTab =
   | "apps"
   | "vpn"
   | "games"
+  | "recordings"
   | "maintenance"
   | "security"
   | "terminal"
+  | "settings"
   | "help";
 
 let currentActiveTab: NavTab = "home";

@@ -1,12 +1,12 @@
-use crate::http_auth::{require_bearer, HttpApiError};
-use crate::shortcuts::{
+use crate::core::http_auth::{require_bearer, HttpApiError};
+use crate::core::ws::AppState;
+use crate::steam::shortcuts::{
     backups_dir, find_steam_userdata_dirs, list_non_steam_shortcuts, steam_root_dir,
     update_shortcut_launch_options_for_all_users,
 };
-use crate::steam_vdf::{
+use crate::steam::steam_vdf::{
     get_launch_options, parse_text_vdf, update_localconfig_launch_options, TextVdfNode,
 };
-use crate::ws::AppState;
 use axum::body::Body;
 use axum::extract::{Path as AxumPath, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
@@ -561,11 +561,14 @@ pub async fn get_game_artwork(
     .map_err(|e| HttpApiError::internal(format!("artwork lookup failed: {e}")))?;
 
     let Some((bytes, is_png)) = found else {
-        return Err(HttpApiError {
-            status: StatusCode::NOT_FOUND,
-            code: "NOT_FOUND",
-            message: "cached artwork not found".to_string(),
-        });
+        return Response::builder()
+            .status(StatusCode::NO_CONTENT)
+            .header(
+                header::CACHE_CONTROL,
+                HeaderValue::from_static("public, max-age=300"),
+            )
+            .body(Body::empty())
+            .map_err(|e| HttpApiError::internal(format!("failed to build artwork response: {e}")));
     };
 
     let content_type = if is_png { "image/png" } else { "image/jpeg" };
@@ -578,6 +581,56 @@ pub async fn get_game_artwork(
         )
         .body(Body::from(bytes))
         .map_err(|e| HttpApiError::internal(format!("failed to build artwork response: {e}")))
+}
+
+#[derive(Debug, Serialize)]
+pub struct RestartSteamResponse {
+    pub ok: bool,
+    pub message: String,
+}
+
+/// Gracefully shuts down Steam (`steam -shutdown`) so SteamOS Gaming Mode
+/// (`gamescope-session`) automatically relaunches it and reloads updated
+/// `localconfig.vdf`, `shortcuts.vdf`, and `compatibilitytools.d`.
+pub async fn restart_steam(
+    headers: HeaderMap,
+    State(state): State<AppState>,
+) -> Result<Json<RestartSteamResponse>, HttpApiError> {
+    require_bearer(&headers, &state).await?;
+
+    let steam_bin = if Path::new("/usr/bin/steam").is_file() {
+        "/usr/bin/steam"
+    } else {
+        "steam"
+    };
+    let mut child = tokio::process::Command::new(steam_bin)
+        .arg("-shutdown")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map_err(|e| {
+            HttpApiError::bad_request(format!("failed to launch `{steam_bin} -shutdown`: {e}"))
+        })?;
+
+    // Reap the spawned child process asynchronously so it never becomes a zombie.
+    tokio::spawn(async move {
+        let _ = child.wait().await;
+    });
+
+    state.audit_log.lock().await.record(
+        "info",
+        "steam",
+        "steam_restart",
+        None,
+        "Triggered graceful Steam restart (steam -shutdown)".to_string(),
+    );
+
+    Ok(Json(RestartSteamResponse {
+        ok: true,
+        message: "Steam restart triggered — Gaming Mode will reload Steam in a few seconds."
+            .to_string(),
+    }))
 }
 
 #[cfg(test)]

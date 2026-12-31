@@ -908,11 +908,52 @@ export interface PairedClientEntry {
 
 export interface PairedClientsResponse {
   clients: PairedClientEntry[];
+  pairing_locked?: boolean;
 }
 
 export interface RevokeClientResponse {
   revoked: boolean;
   client_id: string;
+}
+
+export interface RevokeOthersResponse {
+  revoked_count: number;
+}
+
+export interface PairingLockResponse {
+  pairing_locked: boolean;
+}
+
+export interface AuditEventEntry {
+  id: number;
+  timestamp: number;
+  severity: "info" | "warning" | "critical" | string;
+  category: string;
+  action: string;
+  actor_ip?: string | null;
+  detail: string;
+}
+
+export interface AuditLogResponse {
+  entries: AuditEventEntry[];
+  max_entries: number;
+}
+
+export interface ListeningPortEntry {
+  protocol: string;
+  address: string;
+  port: number;
+  process: string | null;
+  lan_exposed: boolean;
+}
+
+export interface DeckExposureResponse {
+  sshd_active: boolean;
+  sshd_status: string;
+  steamos_readonly: "enabled" | "disabled" | "unknown" | string;
+  pairing_locked: boolean;
+  paired_client_count: number;
+  listening_ports: ListeningPortEntry[];
 }
 
 export interface RotatePinResponse {
@@ -954,5 +995,429 @@ export function setCustomPairingPin(
   return apiRequest<RotatePinResponse>(host, "/api/security/pin", {
     method: "PUT",
     body: JSON.stringify({ current_pin: currentPin, new_pin: newPin }),
+  });
+}
+
+export function setPairingLock(
+  host: string,
+  locked: boolean,
+): Promise<PairingLockResponse> {
+  return apiRequest<PairingLockResponse>(host, "/api/security/pairing-lock", {
+    method: "PUT",
+    body: JSON.stringify({ locked }),
+  });
+}
+
+export function revokeOtherClients(
+  host: string,
+): Promise<RevokeOthersResponse> {
+  return apiRequest<RevokeOthersResponse>(
+    host,
+    "/api/security/clients/revoke-others",
+    { method: "POST" },
+  );
+}
+
+export function getSecurityAuditLog(host: string): Promise<AuditLogResponse> {
+  return apiRequest<AuditLogResponse>(host, "/api/security/audit");
+}
+
+export function getDeckExposure(host: string): Promise<DeckExposureResponse> {
+  return apiRequest<DeckExposureResponse>(host, "/api/security/exposure");
+}
+
+export interface ScannerConfigResponse {
+  virustotal_configured: boolean;
+  clamscan_available: boolean;
+}
+
+export interface VirusTotalVerdict {
+  status: "clean" | "suspicious" | "malicious" | "not_found" | "error" | string;
+  malicious: number;
+  suspicious: number;
+  harmless: number;
+  undetected: number;
+  total_engines: number;
+  permalink: string;
+  message?: string | null;
+}
+
+export interface ScannedFileEntry {
+  name: string;
+  relative_path: string;
+  size_bytes: number;
+  sha256: string;
+  kind: "file" | "archive_member" | string;
+  virustotal?: VirusTotalVerdict | null;
+  clamscan?: string | null;
+}
+
+export interface ScanReportResponse {
+  target: string;
+  scanned_count: number;
+  truncated: boolean;
+  virustotal_configured: boolean;
+  clamscan_available: boolean;
+  entries: ScannedFileEntry[];
+}
+
+export function getScannerConfig(host: string): Promise<ScannerConfigResponse> {
+  return apiRequest<ScannerConfigResponse>(
+    host,
+    "/api/security/scanner/config",
+  );
+}
+
+export function setVirusTotalApiKey(
+  host: string,
+  apiKey: string | null,
+): Promise<ScannerConfigResponse> {
+  return apiRequest<ScannerConfigResponse>(
+    host,
+    "/api/security/scanner/virustotal",
+    {
+      method: "PUT",
+      body: JSON.stringify({ api_key: apiKey }),
+    },
+  );
+}
+
+export function lookupVirusTotalHash(
+  host: string,
+  sha256: string,
+): Promise<VirusTotalVerdict> {
+  return apiRequest<VirusTotalVerdict>(host, "/api/security/scan/hash", {
+    method: "POST",
+    body: JSON.stringify({ sha256 }),
+  });
+}
+
+export function scanDeckPath(
+  host: string,
+  path: string,
+  options?: { checkVirustotal?: boolean; useClamscan?: boolean },
+): Promise<ScanReportResponse> {
+  return apiRequest<ScanReportResponse>(host, "/api/security/scan/path", {
+    method: "POST",
+    body: JSON.stringify({
+      path,
+      check_virustotal: Boolean(options?.checkVirustotal),
+      use_clamscan: Boolean(options?.useClamscan),
+    }),
+  });
+}
+
+export async function scanUploadedFile(
+  host: string,
+  file: File,
+  options?: { checkVirustotal?: boolean; useClamscan?: boolean },
+): Promise<ScanReportResponse> {
+  const token = getSavedToken();
+  const params = new URLSearchParams();
+  if (options?.checkVirustotal) params.set("check_virustotal", "true");
+  if (options?.useClamscan) params.set("use_clamscan", "true");
+  const qs = params.toString();
+  const form = new FormData();
+  form.append("file", file, file.name);
+  const res = await fetch(
+    `http://${host}/api/security/scan/upload${qs ? `?${qs}` : ""}`,
+    {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      body: form,
+    },
+  );
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`;
+    try {
+      const err = (await res.json()) as { message?: string };
+      if (err.message) msg = err.message;
+    } catch {
+      // ignore
+    }
+    throw new Error(msg);
+  }
+  return (await res.json()) as ScanReportResponse;
+}
+
+export interface InstalledProtonTool {
+  name: string;
+  path: string;
+  size_bytes: number;
+  modified_at: number;
+  is_ge_proton: boolean;
+}
+
+export interface ProtonInstalledResponse {
+  compat_dir: string;
+  tools: InstalledProtonTool[];
+}
+
+export interface ProtonReleaseItem {
+  tag_name: string;
+  published_at: string;
+  download_url: string;
+  size_bytes: number;
+  installed: boolean;
+}
+
+export interface ProtonReleasesResponse {
+  releases: ProtonReleaseItem[];
+}
+
+export interface ProtonTaskStartedResponse {
+  task_id: string;
+  tag_name: string;
+}
+
+export function listInstalledProton(
+  host: string,
+): Promise<ProtonInstalledResponse> {
+  return apiRequest<ProtonInstalledResponse>(host, "/api/proton/installed");
+}
+
+export function listGeProtonReleases(
+  host: string,
+): Promise<ProtonReleasesResponse> {
+  return apiRequest<ProtonReleasesResponse>(host, "/api/proton/releases");
+}
+
+export function installGeProton(
+  host: string,
+  tagName: string,
+  downloadUrl: string,
+): Promise<ProtonTaskStartedResponse> {
+  return apiRequest<ProtonTaskStartedResponse>(host, "/api/proton/install", {
+    method: "POST",
+    body: JSON.stringify({ tag_name: tagName, download_url: downloadUrl }),
+  });
+}
+
+export function deleteProtonTool(
+  host: string,
+  name: string,
+): Promise<{ removed: boolean; name: string }> {
+  return apiRequest<{ removed: boolean; name: string }>(
+    host,
+    `/api/proton/${encodeURIComponent(name)}`,
+    { method: "DELETE" },
+  );
+}
+
+export interface SaveLocationInfo {
+  label: string;
+  relative_path: string;
+  file_count: number;
+  size_bytes: number;
+}
+
+export interface SaveBackupEntry {
+  filename: string;
+  created_at: number;
+  size_bytes: number;
+}
+
+export interface GameSavesOverviewResponse {
+  app_id: string;
+  prefix_found: boolean;
+  prefix_user_dir: string | null;
+  locations: SaveLocationInfo[];
+  total_save_bytes: number;
+  backups: SaveBackupEntry[];
+}
+
+export function getGameSaves(
+  host: string,
+  appId: string,
+): Promise<GameSavesOverviewResponse> {
+  return apiRequest<GameSavesOverviewResponse>(
+    host,
+    `/api/games/${encodeURIComponent(appId)}/saves`,
+  );
+}
+
+export function createGameSaveBackup(
+  host: string,
+  appId: string,
+): Promise<{ backup: SaveBackupEntry; file_count: number }> {
+  return apiRequest<{ backup: SaveBackupEntry; file_count: number }>(
+    host,
+    `/api/games/${encodeURIComponent(appId)}/saves/backup`,
+    { method: "POST" },
+  );
+}
+
+export function restoreGameSaveBackup(
+  host: string,
+  appId: string,
+  filename: string,
+): Promise<{ restored_files: number; filename: string }> {
+  return apiRequest<{ restored_files: number; filename: string }>(
+    host,
+    `/api/games/${encodeURIComponent(appId)}/saves/backups/${encodeURIComponent(filename)}/restore`,
+    { method: "POST" },
+  );
+}
+
+export function deleteGameSaveBackup(
+  host: string,
+  appId: string,
+  filename: string,
+): Promise<{ deleted: boolean; filename: string }> {
+  return apiRequest<{ deleted: boolean; filename: string }>(
+    host,
+    `/api/games/${encodeURIComponent(appId)}/saves/backups/${encodeURIComponent(filename)}`,
+    { method: "DELETE" },
+  );
+}
+
+export async function downloadGameSaveBackup(
+  host: string,
+  appId: string,
+  filename: string,
+): Promise<void> {
+  const token = getSavedToken();
+  const res = await fetch(
+    `http://${host}/api/games/${encodeURIComponent(appId)}/saves/backups/${encodeURIComponent(filename)}/download`,
+    {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`Download failed (HTTP ${res.status})`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export interface SteamRecordingItem {
+  id: string;
+  app_id: string;
+  game_name: string;
+  kind: "clip" | "background" | string;
+  created_at: number;
+  duration_secs: number | null;
+  size_bytes: number;
+  has_thumbnail: boolean;
+}
+
+export interface ExportedClipItem {
+  filename: string;
+  size_bytes: number;
+  created_at: number;
+}
+
+export interface RecordingsListResponse {
+  ffmpeg_available: boolean;
+  clips: SteamRecordingItem[];
+  exports: ExportedClipItem[];
+}
+
+export function listRecordings(host: string): Promise<RecordingsListResponse> {
+  return apiRequest<RecordingsListResponse>(host, "/api/recordings");
+}
+
+export function triggerRecordingHotkey(
+  host: string,
+  action: "toggle_record" | "save_clip",
+): Promise<{ triggered: boolean; action: string; shortcut: string }> {
+  return apiRequest<{ triggered: boolean; action: string; shortcut: string }>(
+    host,
+    "/api/recordings/trigger",
+    {
+      method: "POST",
+      body: JSON.stringify({ action }),
+    },
+  );
+}
+
+export function exportRecordingMp4(
+  host: string,
+  id: string,
+  options?: {
+    startSecs?: number;
+    endSecs?: number;
+    editorCompatible?: boolean;
+  },
+): Promise<{ export: ExportedClipItem; editor_compatible: boolean }> {
+  return apiRequest<{ export: ExportedClipItem; editor_compatible: boolean }>(
+    host,
+    `/api/recordings/${encodeURIComponent(id)}/export`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        start_secs: options?.startSecs ?? null,
+        end_secs: options?.endSecs ?? null,
+        editor_compatible: options?.editorCompatible ?? true,
+      }),
+    },
+  );
+}
+
+export function deleteExportedMp4(
+  host: string,
+  filename: string,
+): Promise<{ deleted: boolean; filename: string }> {
+  return apiRequest<{ deleted: boolean; filename: string }>(
+    host,
+    `/api/recordings/exports/${encodeURIComponent(filename)}`,
+    { method: "DELETE" },
+  );
+}
+
+export function getRecordingThumbnailUrl(host: string, id: string): string {
+  const token = getSavedToken();
+  const qs = token ? `?token=${encodeURIComponent(token)}` : "";
+  return `http://${host}/api/recordings/${encodeURIComponent(id)}/thumbnail${qs}`;
+}
+
+export function getExportedMp4Url(host: string, filename: string): string {
+  const token = getSavedToken();
+  const qs = token ? `?token=${encodeURIComponent(token)}` : "";
+  return `http://${host}/api/recordings/exports/${encodeURIComponent(filename)}${qs}`;
+}
+
+export async function downloadExportedMp4(
+  host: string,
+  filename: string,
+): Promise<void> {
+  const token = getSavedToken();
+  const res = await fetch(
+    `http://${host}/api/recordings/exports/${encodeURIComponent(filename)}`,
+    {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`Download failed (HTTP ${res.status})`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export interface RestartSteamResponse {
+  ok: boolean;
+  message: string;
+}
+
+export async function restartSteam(
+  host: string,
+): Promise<RestartSteamResponse> {
+  return apiRequest<RestartSteamResponse>(host, "/api/steam/restart", {
+    method: "POST",
   });
 }

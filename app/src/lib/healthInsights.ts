@@ -1,4 +1,15 @@
 import { type DeckOverviewResponse } from "@/lib/api";
+import { translate } from "@/lib/i18n";
+import {
+  formatTemperature,
+  type Language,
+  type TempUnit,
+} from "@/lib/settingsStore";
+
+export interface EvaluateHealthOptions {
+  lang?: Language;
+  tempUnit?: TempUnit;
+}
 
 export type InsightSeverity = "critical" | "warning" | "info" | "healthy";
 
@@ -36,7 +47,14 @@ function formatGb(bytes: number): string {
  */
 export function evaluateDeckHealth(
   overview: DeckOverviewResponse,
+  options: EvaluateHealthOptions = {},
 ): HealthInsight[] {
+  const lang: Language = options.lang ?? "en";
+  const tempUnit: TempUnit = options.tempUnit ?? "c";
+  const t = (
+    key: Parameters<typeof translate>[1],
+    params?: Record<string, string | number>,
+  ) => translate(lang, key, params);
   const insights: HealthInsight[] = [];
 
   // 1. Storage volume checks
@@ -50,24 +68,30 @@ export function evaluateDeckHealth(
         id: `storage-critical-${vol.mount_point}`,
         severity: "critical",
         category: "storage",
-        title: `Critically low space on ${vol.label}`,
-        summary: `Only ${formatGb(vol.available_bytes)} (${freePct.toFixed(0)}%) remaining on ${vol.label}. SteamOS and shader caches may fail to update.`,
-        recommended_action:
-          "Clean orphaned compatdata/shadercache or uninstall unused games.",
+        title: t("insights.storageCriticalTitle", { label: vol.label }),
+        summary: t("insights.storageCriticalSummary", {
+          free: formatGb(vol.available_bytes),
+          pct: freePct.toFixed(0),
+          label: vol.label,
+        }),
+        recommended_action: t("insights.storageCriticalAction"),
         target_tab: "maintenance",
-        action_label: "Open Maintenance",
+        action_label: t("insights.openMaintenance"),
       });
     } else if (freePct < 18) {
       insights.push({
         id: `storage-warn-${vol.mount_point}`,
         severity: "warning",
         category: "storage",
-        title: `${vol.label} is filling up`,
-        summary: `${formatGb(vol.available_bytes)} (${freePct.toFixed(0)}%) free out of ${formatGb(vol.total_bytes)}.`,
-        recommended_action:
-          "Review storage breakdown and reclaim orphaned Proton prefixes.",
+        title: t("insights.storageWarnTitle", { label: vol.label }),
+        summary: t("insights.storageWarnSummary", {
+          free: formatGb(vol.available_bytes),
+          pct: freePct.toFixed(0),
+          total: formatGb(vol.total_bytes),
+        }),
+        recommended_action: t("insights.storageWarnAction"),
         target_tab: "maintenance",
-        action_label: "Inspect Storage",
+        action_label: t("insights.inspectStorage"),
       });
     }
   }
@@ -79,13 +103,17 @@ export function evaluateDeckHealth(
       id: "battery-health-wear",
       severity: battery.health_percent < 70 ? "critical" : "warning",
       category: "battery",
-      title: `Battery wear detected (${battery.health_percent.toFixed(1)}% health)`,
+      title: t("insights.batteryWearTitle", {
+        pct: battery.health_percent.toFixed(1),
+      }),
       summary:
         battery.energy_full_wh !== null && battery.energy_design_wh !== null
-          ? `Full charge capacity is ${battery.energy_full_wh} Wh vs ${battery.energy_design_wh} Wh design capacity.`
-          : "Full charge capacity has dropped below 80% of original design capacity.",
-      recommended_action:
-        "Avoid keeping the Deck at 100% under high heat, or consider battery recalibration if readings jump.",
+          ? t("insights.batteryWearSummaryExact", {
+              full: battery.energy_full_wh,
+              design: battery.energy_design_wh,
+            })
+          : t("insights.batteryWearSummaryFallback"),
+      recommended_action: t("insights.batteryWearAction"),
     });
   }
 
@@ -100,12 +128,13 @@ export function evaluateDeckHealth(
       id: "battery-temp-warm",
       severity: "warning",
       category: "battery",
-      title: `Battery running warm (${battery.temp_c.toFixed(1)}°C)`,
+      title: t("insights.batteryWarmTitle", {
+        temp: formatTemperature(battery.temp_c, tempUnit, 1),
+      }),
       summary: isActivelyCharging
-        ? "Elevated battery temperature while charging accelerates long-term cell wear."
-        : "Battery temperature is higher than typical operating range.",
-      recommended_action:
-        "Ensure rear intake vents are unobstructed and avoid resting the Deck on soft surfaces.",
+        ? t("insights.batteryWarmCharging")
+        : t("insights.batteryWarmIdle"),
+      recommended_action: t("insights.batteryWarmAction"),
     });
   }
 
@@ -114,10 +143,9 @@ export function evaluateDeckHealth(
       id: "battery-low",
       severity: "warning",
       category: "battery",
-      title: `Low battery (${battery.percent}%)`,
-      summary: "Steam Deck is running low on charge while unplugged.",
-      recommended_action:
-        "Connect a USB-C PD charger before running large Flatpak updates or mod deployments.",
+      title: t("insights.batteryLowTitle", { pct: battery.percent }),
+      summary: t("insights.batteryLowSummary"),
+      recommended_action: t("insights.batteryLowAction"),
     });
   }
 
@@ -132,22 +160,31 @@ export function evaluateDeckHealth(
       id: "thermal-apu-critical",
       severity: "critical",
       category: "thermal",
-      title: `High APU temperature (${Math.round(maxApuTemp)}°C)`,
-      summary: `CPU ${thermals.cpu_temp_c ?? "--"}°C / GPU ${thermals.gpu_temp_c ?? "--"}°C${thermals.fan_rpm !== null ? ` · Fan ${thermals.fan_rpm} RPM` : ""}.`,
-      recommended_action:
-        "Check exhaust vents for dust buildup or lower TDP limit in SteamOS Quick Access.",
+      title: t("insights.thermalCriticalTitle", {
+        temp: formatTemperature(maxApuTemp, tempUnit),
+      }),
+      summary: t("insights.thermalCriticalSummary", {
+        cpu: formatTemperature(thermals.cpu_temp_c, tempUnit),
+        gpu: formatTemperature(thermals.gpu_temp_c, tempUnit),
+        fan: thermals.fan_rpm !== null ? ` · Fan ${thermals.fan_rpm} RPM` : "",
+      }),
+      recommended_action: t("insights.thermalCriticalAction"),
       target_tab: "terminal",
-      action_label: "Open Terminal",
+      action_label: t("insights.openTerminal"),
     });
   } else if (maxApuTemp >= 82) {
     insights.push({
       id: "thermal-apu-warn",
       severity: "warning",
       category: "thermal",
-      title: `Elevated APU temperature (${Math.round(maxApuTemp)}°C)`,
-      summary: `CPU ${thermals.cpu_temp_c ?? "--"}°C / GPU ${thermals.gpu_temp_c ?? "--"}°C under current load.`,
-      recommended_action:
-        "Monitor fan RPM and verify airflow if temperatures keep climbing.",
+      title: t("insights.thermalWarnTitle", {
+        temp: formatTemperature(maxApuTemp, tempUnit),
+      }),
+      summary: t("insights.thermalWarnSummary", {
+        cpu: formatTemperature(thermals.cpu_temp_c, tempUnit),
+        gpu: formatTemperature(thermals.gpu_temp_c, tempUnit),
+      }),
+      recommended_action: t("insights.thermalWarnAction"),
     });
   }
 
@@ -156,11 +193,11 @@ export function evaluateDeckHealth(
       id: "thermal-nvme-warn",
       severity: "warning",
       category: "thermal",
-      title: `NVMe SSD running hot (${Math.round(thermals.nvme_temp_c)}°C)`,
-      summary:
-        "Internal SSD temperature is approaching thermal throttle range.",
-      recommended_action:
-        "Allow the Deck to cool after sustained large downloads or file transfers.",
+      title: t("insights.nvmeHotTitle", {
+        temp: formatTemperature(thermals.nvme_temp_c, tempUnit),
+      }),
+      summary: t("insights.nvmeHotSummary"),
+      recommended_action: t("insights.nvmeHotAction"),
     });
   }
 
@@ -173,10 +210,12 @@ export function evaluateDeckHealth(
         id: "memory-high",
         severity: "warning",
         category: "memory",
-        title: `High RAM usage (${Math.round(ramPct)}%)`,
-        summary: `${(memory.ram_used_mb / 1024).toFixed(1)} GB used out of ${(memory.ram_total_mb / 1024).toFixed(1)} GB.`,
-        recommended_action:
-          "Close background apps or browser tabs to prevent out-of-memory game crashes.",
+        title: t("insights.ramHighTitle", { pct: Math.round(ramPct) }),
+        summary: t("insights.ramHighSummary", {
+          used: (memory.ram_used_mb / 1024).toFixed(1),
+          total: (memory.ram_total_mb / 1024).toFixed(1),
+        }),
+        recommended_action: t("insights.ramHighAction"),
       });
     }
   }
@@ -192,12 +231,11 @@ export function evaluateDeckHealth(
       id: "logs-gpu-errors",
       severity: totalCount >= 3 ? "critical" : "warning",
       category: "gpu",
-      title: `GPU driver errors in recent logs (${totalCount}×)`,
+      title: t("insights.gpuErrorsTitle", { count: totalCount }),
       summary: gpuErrors[0].message,
-      recommended_action:
-        "Check if a specific game or Proton version triggers amdgpu resets; inspect full journal in Terminal.",
+      recommended_action: t("insights.gpuErrorsAction"),
       target_tab: "terminal",
-      action_label: "Inspect in Terminal",
+      action_label: t("insights.inspectTerminal"),
     });
   }
 
@@ -210,12 +248,11 @@ export function evaluateDeckHealth(
       id: "logs-storage-errors",
       severity: "critical",
       category: "storage",
-      title: `Storage / microSD I/O errors detected (${totalCount}×)`,
+      title: t("insights.storageErrorsTitle", { count: totalCount }),
       summary: storageErrors[0].message,
-      recommended_action:
-        "Back up important saves and check microSD card health or filesystem integrity.",
+      recommended_action: t("insights.storageErrorsAction"),
       target_tab: "maintenance",
-      action_label: "Check Storage",
+      action_label: t("insights.checkStorage"),
     });
   }
 
@@ -226,12 +263,11 @@ export function evaluateDeckHealth(
       id: "logs-oom-events",
       severity: "warning",
       category: "memory",
-      title: `Out-of-memory kills recorded (${totalCount}×)`,
+      title: t("insights.oomEventsTitle", { count: totalCount }),
       summary: oomEvents[0].message,
-      recommended_action:
-        "Reduce in-game texture quality or verify swap space is enabled on SteamOS.",
+      recommended_action: t("insights.oomEventsAction"),
       target_tab: "terminal",
-      action_label: "Open Terminal",
+      action_label: t("insights.openTerminal"),
     });
   }
 
@@ -241,10 +277,11 @@ export function evaluateDeckHealth(
       id: "logs-thermal-events",
       severity: "warning",
       category: "thermal",
-      title: `Thermal warnings logged (${thermalLogs.reduce((s, l) => s + l.count, 0)}×)`,
+      title: t("insights.thermalLogsTitle", {
+        count: thermalLogs.reduce((s, l) => s + l.count, 0),
+      }),
       summary: thermalLogs[0].message,
-      recommended_action:
-        "Verify fan curve and clean intake vents if throttling occurs frequently.",
+      recommended_action: t("insights.thermalLogsAction"),
     });
   }
 
@@ -257,11 +294,9 @@ export function evaluateDeckHealth(
       id: "deck-healthy",
       severity: "healthy",
       category: "system",
-      title: "Steam Deck looks healthy",
-      summary:
-        "Storage headroom, battery health, temperatures, and recent system logs are all within normal ranges.",
-      recommended_action:
-        "Export a Diagnostics Snapshot anytime to save a baseline or feed into future AI advisor tools.",
+      title: t("insights.healthyTitle"),
+      summary: t("insights.healthySummary"),
+      recommended_action: t("insights.healthyAction"),
     });
   }
 

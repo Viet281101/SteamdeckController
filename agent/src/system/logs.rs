@@ -1,5 +1,5 @@
-use crate::http_auth::{require_bearer, HttpApiError};
-use crate::ws::AppState;
+use crate::core::http_auth::{require_bearer, HttpApiError};
+use crate::core::ws::AppState;
 use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::Json;
@@ -60,6 +60,16 @@ fn severity_rank(severity: &str) -> u8 {
     }
 }
 
+/// Known benign SteamOS/Linux journald messages that routinely log at priority `err`
+/// during normal operation (Wi-Fi driver quirks, Bluetooth sleep, VPN disconnect,
+/// ACPI sensor probe) and would otherwise alarm users unnecessarily.
+fn is_harmless_steamos_noise(combined_lower: &str) -> bool {
+    combined_lower.contains("multicast rx registrations are not supported")
+        || combined_lower.contains("btd_adv_monitor_power_down")
+        || combined_lower.contains("event_wait : interrupted system call")
+        || combined_lower.contains("invalid sensor type")
+}
+
 /// Classifies a journald message into a Steam Deck diagnostic category.
 /// Returns `None` for low-signal warnings that don't match known health categories.
 fn classify_category(unit: &str, message: &str, priority: u8) -> Option<&'static str> {
@@ -68,6 +78,10 @@ fn classify_category(unit: &str, message: &str, priority: u8) -> Option<&'static
         unit.to_ascii_lowercase(),
         message.to_ascii_lowercase()
     );
+
+    if is_harmless_steamos_noise(&combined) {
+        return None;
+    }
 
     if combined.contains("oom-killer")
         || combined.contains("out of memory")
@@ -366,5 +380,19 @@ mod tests {
 
         assert_eq!(entries[2].category, "storage");
         assert_eq!(entries[2].severity, "warning");
+    }
+
+    #[test]
+    fn filters_known_harmless_steamos_noise() {
+        let sample = r#"
+{"__REALTIME_TIMESTAMP":"1700000100000000","PRIORITY":"3","SYSLOG_IDENTIFIER":"wpa_supplicant","MESSAGE":"wlan0: nl80211: kernel reports: multicast RX registrations are not supported"}
+{"__REALTIME_TIMESTAMP":"1700000200000000","PRIORITY":"3","SYSLOG_IDENTIFIER":"bluetoothd","MESSAGE":"src/adv_monitor.c:btd_adv_monitor_power_down() Unexpected NULL btd_adv_monitor_manager object upon power down"}
+{"__REALTIME_TIMESTAMP":"1700000300000000","PRIORITY":"3","SYSLOG_IDENTIFIER":"nm-openvpn","MESSAGE":"event_wait : Interrupted system call (fd=-1,code=4)"}
+{"__REALTIME_TIMESTAMP":"1700000400000000","PRIORITY":"3","SYSLOG_IDENTIFIER":"thermald","MESSAGE":"XML zone: invalid sensor type TVGA"}
+"#;
+
+        let (entries, scanned) = parse_and_classify_journal_lines(sample);
+        assert_eq!(scanned, 4);
+        assert!(entries.is_empty());
     }
 }

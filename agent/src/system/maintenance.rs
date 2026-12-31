@@ -1,7 +1,7 @@
-use crate::games::scan_steam_games;
-use crate::http_auth::{require_bearer, HttpApiError};
-use crate::shortcuts::{backups_dir, list_registered_shortcut_appids, steam_root_dir};
-use crate::ws::AppState;
+use crate::core::http_auth::{require_bearer, HttpApiError};
+use crate::core::ws::AppState;
+use crate::steam::games::scan_steam_games;
+use crate::steam::shortcuts::{backups_dir, list_registered_shortcut_appids, steam_root_dir};
 use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::Json;
@@ -473,6 +473,19 @@ pub async fn clean_orphans(
     let resp = tokio::task::spawn_blocking(move || clean_orphans_impl(&steam_root_dir(), &paths))
         .await
         .map_err(|e| HttpApiError::internal(format!("orphan cleanup failed: {e}")))?;
+
+    if resp.deleted_count > 0 {
+        state.audit_log.lock().await.record(
+            "warning",
+            "maintenance",
+            "orphans_cleaned",
+            None,
+            format!(
+                "Deleted {} orphaned folder(s), freed {} bytes",
+                resp.deleted_count, resp.freed_bytes
+            ),
+        );
+    }
 
     Ok(Json(resp))
 }

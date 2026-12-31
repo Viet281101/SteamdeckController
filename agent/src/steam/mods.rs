@@ -1,7 +1,7 @@
-use crate::games::scan_steam_games;
-use crate::http_auth::{require_bearer, HttpApiError};
-use crate::shortcuts::{backups_dir, steam_root_dir};
-use crate::ws::AppState;
+use crate::core::http_auth::{require_bearer, HttpApiError};
+use crate::core::ws::AppState;
+use crate::steam::games::scan_steam_games;
+use crate::steam::shortcuts::{backups_dir, steam_root_dir};
 use anyhow::{anyhow, Context, Result};
 use axum::extract::{Multipart, Path as AxumPath, State};
 use axum::http::HeaderMap;

@@ -1,41 +1,31 @@
-mod config;
-mod files;
-mod flatpak;
-mod games;
-mod http_auth;
-mod logs;
-mod maintenance;
-mod mdns;
-mod mod_config;
-mod mods;
-mod overview;
-mod protocol;
+mod apps;
+mod core;
+mod input;
 mod security;
-mod shortcuts;
-mod steam_vdf;
-mod telemetry;
-mod terminal;
-mod uinput;
-mod vpn;
-#[cfg(feature = "embed-web")]
-mod web_ui;
-mod ws;
+mod steam;
+mod system;
 
 use anyhow::Result;
+use apps::{files, flatpak, vpn};
 use axum::{
     extract::DefaultBodyLimit,
     routing::{delete, get, post, put},
     Router,
 };
-use config::AgentConfig;
-use mdns::MdnsAdvertiser;
-use security::PairingGuard;
+use core::config::AgentConfig;
+use core::mdns::MdnsAdvertiser;
+#[cfg(feature = "embed-web")]
+use core::web_ui;
+use core::ws::{ws_handler, AppState};
+use input::{terminal, uinput::InputHandle};
+use security::access::{self as sec_access, audit_log_path_for, AuditLog, PairingGuard};
+use security::scanner;
 use std::net::SocketAddr;
 use std::sync::Arc;
+use steam::{games, mod_config, mods, proton, recordings, saves, shortcuts};
+use system::{logs, maintenance, overview, telemetry};
 use tokio::sync::{broadcast, Mutex, RwLock};
 use tracing::info;
-use uinput::InputHandle;
-use ws::{ws_handler, AppState};
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -65,6 +55,7 @@ async fn main() -> Result<()> {
 
     let (events, _) = broadcast::channel(128);
     let (revoked_tokens, _) = broadcast::channel(32);
+    let audit_log = AuditLog::load_or_create(audit_log_path_for(&config_path));
     let state = AppState {
         port,
         config: Arc::new(RwLock::new(cfg)),
@@ -72,6 +63,7 @@ async fn main() -> Result<()> {
         input,
         events,
         pairing_guard: Arc::new(Mutex::new(PairingGuard::default())),
+        audit_log: Arc::new(Mutex::new(audit_log)),
         revoked_tokens,
     };
 
@@ -108,7 +100,29 @@ async fn main() -> Result<()> {
             post(files::install_appimage).layer(DefaultBodyLimit::disable()),
         )
         .route("/api/appimage/{filename}", delete(files::delete_appimage))
+        .route("/api/proton/installed", get(proton::list_installed_proton))
+        .route("/api/proton/releases", get(proton::list_ge_proton_releases))
+        .route("/api/proton/install", post(proton::install_ge_proton))
+        .route("/api/proton/{name}", delete(proton::delete_proton_tool))
+        .route("/api/recordings", get(recordings::list_recordings))
+        .route(
+            "/api/recordings/trigger",
+            post(recordings::trigger_recording_hotkey),
+        )
+        .route(
+            "/api/recordings/{id}/thumbnail",
+            get(recordings::get_recording_thumbnail),
+        )
+        .route(
+            "/api/recordings/{id}/export",
+            post(recordings::export_recording_mp4),
+        )
+        .route(
+            "/api/recordings/exports/{filename}",
+            get(recordings::stream_exported_mp4).delete(recordings::delete_exported_mp4),
+        )
         .route("/api/games", get(games::list_games))
+        .route("/api/steam/restart", post(games::restart_steam))
         .route("/api/games/{app_id}/artwork", get(games::get_game_artwork))
         .route(
             "/api/games/{app_id}/launch-options",
@@ -139,6 +153,23 @@ async fn main() -> Result<()> {
             "/api/games/{app_id}/backups/{backup_id}/restore",
             post(mods::restore_backup),
         )
+        .route("/api/games/{app_id}/saves", get(saves::get_game_saves))
+        .route(
+            "/api/games/{app_id}/saves/backup",
+            post(saves::backup_game_saves),
+        )
+        .route(
+            "/api/games/{app_id}/saves/backups/{filename}/download",
+            get(saves::download_save_backup),
+        )
+        .route(
+            "/api/games/{app_id}/saves/backups/{filename}/restore",
+            post(saves::restore_save_backup),
+        )
+        .route(
+            "/api/games/{app_id}/saves/backups/{filename}",
+            delete(saves::delete_save_backup),
+        )
         .route(
             "/api/maintenance/storage",
             get(maintenance::storage_overview),
@@ -148,14 +179,38 @@ async fn main() -> Result<()> {
             "/api/maintenance/orphans/clean",
             post(maintenance::clean_orphans),
         )
-        .route("/api/security/clients", get(security::list_clients))
+        .route("/api/security/clients", get(sec_access::list_clients))
+        .route(
+            "/api/security/clients/revoke-others",
+            post(sec_access::revoke_other_clients),
+        )
         .route(
             "/api/security/clients/{client_id}",
-            delete(security::revoke_client),
+            delete(sec_access::revoke_client),
         )
-        .route("/api/security/pin", put(security::set_pin))
-        .route("/api/security/pin/rotate", post(security::rotate_pin))
-        .layer(security::cors_layer(port))
+        .route("/api/security/pin", put(sec_access::set_pin))
+        .route("/api/security/pin/rotate", post(sec_access::rotate_pin))
+        .route(
+            "/api/security/pairing-lock",
+            put(sec_access::set_pairing_lock),
+        )
+        .route("/api/security/audit", get(sec_access::get_audit_log))
+        .route("/api/security/exposure", get(sec_access::get_deck_exposure))
+        .route(
+            "/api/security/scanner/config",
+            get(scanner::get_scanner_config),
+        )
+        .route(
+            "/api/security/scanner/virustotal",
+            put(scanner::set_virustotal_key),
+        )
+        .route(
+            "/api/security/scan/upload",
+            post(scanner::scan_uploaded_file).layer(DefaultBodyLimit::disable()),
+        )
+        .route("/api/security/scan/path", post(scanner::scan_path))
+        .route("/api/security/scan/hash", post(scanner::lookup_hash))
+        .layer(sec_access::cors_layer(port))
         .with_state(state);
 
     #[cfg(feature = "embed-web")]

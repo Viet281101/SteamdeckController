@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { useI18n } from "@/lib/i18n";
 import {
   getModManageOverview,
   readGameModConfig,
@@ -68,6 +69,7 @@ export function ModManagerPanel({
   connected,
   game,
 }: ModManagerPanelProps) {
+  const { t } = useI18n();
   const [overview, setOverview] = useState<ModManageOverviewResponse | null>(
     null,
   );
@@ -552,7 +554,7 @@ export function ModManagerPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-sm">
             <SlidersHorizontal className="h-4 w-4 text-[var(--accent-primary)]" />
-            Mod Controls & Quick Settings
+            {t("mods.controlsTitle")}
           </CardTitle>
           <div className="flex items-center gap-1.5">
             {totalSwitches > 0 && (
@@ -604,7 +606,7 @@ export function ModManagerPanel({
         {totalSwitches > 0 && overview && (
           <div className="flex flex-col gap-2">
             <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
-              1-Click Mod Switches
+              {t("mods.switchesSection")}
             </span>
 
             {overview.modengine_configs.map((cfg) =>
@@ -717,7 +719,7 @@ export function ModManagerPanel({
                           title={`Configure ${dll.config_rel_path}`}
                         >
                           <Settings2 className="h-3 w-3" />
-                          Config
+                          {t("mods.configBtn")}
                           {isExpanded ? (
                             <ChevronDown className="h-3 w-3" />
                           ) : (

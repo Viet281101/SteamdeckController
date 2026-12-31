@@ -3,6 +3,7 @@ import {
   Battery,
   BatteryCharging,
   Cpu,
+  Film,
   Gamepad2,
   HardDrive,
   HelpCircle,
@@ -12,6 +13,7 @@ import {
   Menu,
   Package,
   RefreshCw,
+  Settings,
   Shield,
   Terminal,
   Thermometer,
@@ -27,17 +29,25 @@ import { ConnectionGate } from "@/components/ConnectionGate";
 import { useDeckSocket } from "@/hooks/useDeckSocket";
 import { setCurrentActiveTab, type NavTab } from "@/lib/activeTabStore";
 import { getSystemTelemetry, type TelemetryResponse } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 import { isEmbeddedWebUi } from "@/lib/platform";
+import { formatTemperature, useSettings } from "@/lib/settingsStore";
+import type { TranslationKey } from "@/locales/en";
 
-const NAV_ITEMS: { id: NavTab; label: string; icon: React.ElementType }[] = [
-  { id: "home", label: "Home", icon: Home },
-  { id: "remote", label: "Remote", icon: Gamepad2 },
-  { id: "apps", label: "Apps", icon: Package },
-  { id: "vpn", label: "VPN", icon: Shield },
-  { id: "games", label: "Games & Mods", icon: Wrench },
-  { id: "maintenance", label: "Maintenance", icon: HardDrive },
-  { id: "security", label: "Security", icon: Lock },
-  { id: "terminal", label: "Terminal", icon: Terminal },
+const NAV_ITEMS: {
+  id: NavTab;
+  labelKey: TranslationKey;
+  icon: React.ElementType;
+}[] = [
+  { id: "home", labelKey: "nav.home", icon: Home },
+  { id: "remote", labelKey: "nav.remote", icon: Gamepad2 },
+  { id: "apps", labelKey: "nav.apps", icon: Package },
+  { id: "vpn", labelKey: "nav.vpn", icon: Shield },
+  { id: "games", labelKey: "nav.games", icon: Wrench },
+  { id: "recordings", labelKey: "nav.recordings", icon: Film },
+  { id: "maintenance", labelKey: "nav.maintenance", icon: HardDrive },
+  { id: "security", labelKey: "nav.security", icon: Lock },
+  { id: "terminal", labelKey: "nav.terminal", icon: Terminal },
 ];
 
 const MemoHomeView = memo(
@@ -69,6 +79,13 @@ const MemoGamesModsView = memo(
     })),
   ),
 );
+const MemoRecordingsView = memo(
+  lazy(() =>
+    import("@/components/RecordingsView").then((m) => ({
+      default: m.RecordingsView,
+    })),
+  ),
+);
 const MemoMaintenanceView = memo(
   lazy(() =>
     import("@/components/MaintenanceView").then((m) => ({
@@ -90,6 +107,13 @@ const MemoTerminalView = memo(
     })),
   ),
 );
+const MemoSettingsView = memo(
+  lazy(() =>
+    import("@/components/SettingsView").then((m) => ({
+      default: m.SettingsView,
+    })),
+  ),
+);
 const MemoHelpView = memo(
   lazy(() =>
     import("@/components/HelpView").then((m) => ({
@@ -99,10 +123,11 @@ const MemoHelpView = memo(
 );
 
 function TabLoadingFallback() {
+  const { t } = useI18n();
   return (
     <div className="flex h-full items-center justify-center gap-2 text-xs text-[var(--text-muted)]">
       <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-primary)]" />
-      Loading view...
+      {t("nav.loadingView")}
     </div>
   );
 }
@@ -114,6 +139,8 @@ const TelemetryPills = memo(function TelemetryPills({
   host: string;
   connected: boolean;
 }) {
+  const { settings } = useSettings();
+  const { t } = useI18n();
   const [telemetry, setTelemetry] = useState<TelemetryResponse | null>(null);
 
   useEffect(() => {
@@ -135,13 +162,13 @@ const TelemetryPills = memo(function TelemetryPills({
     void poll();
     const timer = window.setInterval(() => {
       void poll();
-    }, 5000);
+    }, settings.telemetryIntervalMs);
 
     return () => {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [connected, host]);
+  }, [connected, host, settings.telemetryIntervalMs]);
 
   if (!telemetry) return null;
 
@@ -153,8 +180,8 @@ const TelemetryPills = memo(function TelemetryPills({
           className="font-mono text-[11px]"
           title={
             telemetry.battery_status?.toLowerCase() === "not charging"
-              ? "Plugged in (Charge Limit)"
-              : (telemetry.battery_status ?? "Battery")
+              ? t("header.batteryChargeLimit")
+              : (telemetry.battery_status ?? t("header.battery"))
           }
         >
           {["charging", "not charging", "full"].includes(
@@ -180,14 +207,12 @@ const TelemetryPills = memo(function TelemetryPills({
                 : "default"
           }
           className="font-mono text-[11px]"
-          title="CPU / GPU Temperature"
+          title={t("header.cpuGpuTemp")}
         >
           <Thermometer className="h-3 w-3" />
-          {telemetry.cpu_temp_c !== null
-            ? `${Math.round(telemetry.cpu_temp_c)}°C`
-            : "--"}
+          {formatTemperature(telemetry.cpu_temp_c, settings.tempUnit)}
           {telemetry.gpu_temp_c !== null
-            ? ` / ${Math.round(telemetry.gpu_temp_c)}°C`
+            ? ` / ${formatTemperature(telemetry.gpu_temp_c, settings.tempUnit)}`
             : ""}
         </Badge>
       )}
@@ -195,7 +220,7 @@ const TelemetryPills = memo(function TelemetryPills({
         <Badge
           variant="default"
           className="font-mono text-[11px]"
-          title="RAM Usage"
+          title={t("header.ramUsage")}
         >
           <Cpu className="h-3 w-3" />
           {(telemetry.ram_used_mb / 1024).toFixed(1)}/
@@ -207,6 +232,8 @@ const TelemetryPills = memo(function TelemetryPills({
 });
 
 export function App() {
+  const { settings } = useSettings();
+  const { t } = useI18n();
   const [enteredWorkspace, setEnteredWorkspace] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<NavTab>("home");
@@ -218,6 +245,16 @@ export function App() {
   );
   const deck = useDeckSocket();
   const isConnected = deck.status === "connected";
+
+  const visibleNavItems = NAV_ITEMS.filter(
+    (item) => settings.advancedMode || item.id !== "terminal",
+  );
+
+  useEffect(() => {
+    if (!settings.advancedMode && activeTab === "terminal") {
+      setActiveTab("home");
+    }
+  }, [activeTab, settings.advancedMode]);
 
   const navigateToTab = useCallback(
     (tab: NavTab, options?: { gameAppId?: string }) => {
@@ -237,10 +274,13 @@ export function App() {
     [],
   );
 
-  // Smart auto-connect on startup when a paired session exists OR when served
-  // directly by deck-agent (embedded Web UI skips the extra Connect click).
+  // Smart auto-connect on startup when autoConnect is enabled and a paired
+  // session exists, OR when served directly by deck-agent (embedded Web UI).
   useEffect(() => {
-    if ((deck.hasSavedSession || isEmbeddedWebUi()) && deck.host.trim()) {
+    if (
+      ((settings.autoConnect && deck.hasSavedSession) || isEmbeddedWebUi()) &&
+      deck.host.trim()
+    ) {
       deck.connect(deck.host, { silentTimeout: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -287,7 +327,7 @@ export function App() {
       return (
         <Badge variant="success">
           <Wifi className="h-3 w-3" />
-          {deck.deviceName ?? "Connected"}
+          {deck.deviceName ?? t("header.connected")}
           {deck.latencyMs !== null ? ` · ${deck.latencyMs}ms` : ""}
         </Badge>
       );
@@ -296,14 +336,14 @@ export function App() {
       return (
         <Badge variant="warning">
           <RefreshCw className="h-3 w-3 animate-spin" />
-          Reconnecting...
+          {t("header.reconnecting")}
         </Badge>
       );
     }
     return (
       <Badge variant="error">
         <WifiOff className="h-3 w-3" />
-        Disconnected
+        {t("header.disconnected")}
       </Badge>
     );
   })();
@@ -368,8 +408,8 @@ export function App() {
           </span>
         </div>
 
-        <nav className="flex flex-1 flex-col gap-1">
-          {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto">
+          {visibleNavItems.map(({ id, labelKey, icon: Icon }) => {
             const active = activeTab === id;
             return (
               <button
@@ -383,13 +423,25 @@ export function App() {
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                {label}
+                <span className="truncate">{t(labelKey)}</span>
               </button>
             );
           })}
         </nav>
 
-        <div className="mt-2 border-t border-[var(--border-default)] pt-2">
+        <div className="mt-2 flex flex-col gap-1 border-t border-[var(--border-default)] pt-2">
+          <button
+            type="button"
+            onClick={() => navigateToTab("settings")}
+            className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors cursor-pointer ${
+              activeTab === "settings"
+                ? "bg-[var(--bg-elevated)] text-[var(--accent-primary)] font-medium"
+                : "text-[var(--text-muted)] hover:bg-[var(--bg-elevated)]/60 hover:text-[var(--text-primary)]"
+            }`}
+          >
+            <Settings className="h-4 w-4 shrink-0" />
+            <span className="truncate">{t("nav.settings")}</span>
+          </button>
           <button
             type="button"
             onClick={() => navigateToTab("help")}
@@ -400,7 +452,7 @@ export function App() {
             }`}
           >
             <HelpCircle className="h-4 w-4 shrink-0" />
-            Help & Guide
+            <span className="truncate">{t("nav.help")}</span>
           </button>
         </div>
       </aside>
@@ -421,7 +473,7 @@ export function App() {
               </span>
               <button
                 type="button"
-                aria-label="Close navigation menu"
+                aria-label={t("nav.closeMenu")}
                 onClick={() => setMobileNavOpen(false)}
                 className="rounded-md p-1 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] cursor-pointer"
               >
@@ -429,7 +481,7 @@ export function App() {
               </button>
             </div>
             <nav className="flex flex-1 flex-col gap-1 overflow-y-auto">
-              {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+              {visibleNavItems.map(({ id, labelKey, icon: Icon }) => {
                 const active = activeTab === id;
                 return (
                   <button
@@ -443,12 +495,24 @@ export function App() {
                     }`}
                   >
                     <Icon className="h-4 w-4 shrink-0" />
-                    {label}
+                    <span className="truncate">{t(labelKey)}</span>
                   </button>
                 );
               })}
             </nav>
-            <div className="mt-2 border-t border-[var(--border-default)] pt-2">
+            <div className="mt-2 flex flex-col gap-1 border-t border-[var(--border-default)] pt-2">
+              <button
+                type="button"
+                onClick={() => navigateToTab("settings")}
+                className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2.5 text-left text-sm transition-colors cursor-pointer ${
+                  activeTab === "settings"
+                    ? "bg-[var(--bg-elevated)] text-[var(--accent-primary)] font-medium"
+                    : "text-[var(--text-muted)] hover:bg-[var(--bg-elevated)]/60 hover:text-[var(--text-primary)]"
+                }`}
+              >
+                <Settings className="h-4 w-4 shrink-0" />
+                <span className="truncate">{t("nav.settings")}</span>
+              </button>
               <button
                 type="button"
                 onClick={() => navigateToTab("help")}
@@ -459,7 +523,7 @@ export function App() {
                 }`}
               >
                 <HelpCircle className="h-4 w-4 shrink-0" />
-                Help & Guide
+                <span className="truncate">{t("nav.help")}</span>
               </button>
             </div>
           </aside>
@@ -473,7 +537,7 @@ export function App() {
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
-              aria-label="Open navigation menu"
+              aria-label={t("nav.openMenu")}
               onClick={() => setMobileNavOpen(true)}
               className="flex md:hidden h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
             >
@@ -506,12 +570,12 @@ export function App() {
                     deck.status === "connecting" ? "animate-spin" : ""
                   }`}
                 />
-                Retry
+                {t("header.retry")}
               </Button>
             )}
             <Button size="sm" variant="ghost" onClick={handleDisconnect}>
               <Unplug className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Disconnect</span>
+              <span className="hidden sm:inline">{t("header.disconnect")}</span>
             </Button>
           </div>
         </header>
@@ -520,11 +584,7 @@ export function App() {
           <div className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--state-warning)]/40 bg-[var(--state-warning)]/10 px-4 py-2.5 text-xs shrink-0">
             <div className="flex items-center gap-2 text-[var(--state-warning)]">
               <RefreshCw className="h-3.5 w-3.5 animate-spin shrink-0" />
-              <span>
-                Connection to <strong className="font-mono">{deck.host}</strong>{" "}
-                lost. Attempting to reconnect automatically while preserving
-                your workspace...
-              </span>
+              <span>{t("header.reconnectBanner", { host: deck.host })}</span>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <Button
@@ -534,7 +594,7 @@ export function App() {
                 onClick={() => deck.connect(deck.host)}
                 disabled={deck.status === "connecting"}
               >
-                Retry Now
+                {t("header.retryNow")}
               </Button>
               <Button
                 size="sm"
@@ -542,21 +602,19 @@ export function App() {
                 className="h-7 text-xs"
                 onClick={handleDisconnect}
               >
-                Switch Deck
+                {t("header.switchDeck")}
               </Button>
             </div>
           </div>
         )}
 
-        {/* Workspace Content: stacked visibility-hidden layers preserve layout & scroll with zero reflow */}
-        <main className="relative flex-1 overflow-hidden">
+        {/* Workspace Content: kept-alive panes with opaque background & stable scrollbar gutter (prevents WebKitGTK ghosting & horizontal shift) */}
+        <main className="relative flex-1 overflow-hidden bg-[var(--bg-base)]">
           {visitedTabs.has("home") && (
             <div
               aria-hidden={activeTab !== "home"}
-              className={`absolute inset-0 overflow-y-auto p-4 [contain:strict] ${
-                activeTab === "home"
-                  ? "visible z-10"
-                  : "invisible pointer-events-none z-0"
+              className={`absolute inset-0 overflow-y-auto bg-[var(--bg-base)] p-4 [scrollbar-gutter:stable] ${
+                activeTab === "home" ? "block z-10" : "hidden"
               }`}
             >
               <Suspense fallback={<TabLoadingFallback />}>
@@ -572,10 +630,8 @@ export function App() {
           {visitedTabs.has("remote") && (
             <div
               aria-hidden={activeTab !== "remote"}
-              className={`absolute inset-0 overflow-y-auto p-4 [contain:strict] ${
-                activeTab === "remote"
-                  ? "visible z-10"
-                  : "invisible pointer-events-none z-0"
+              className={`absolute inset-0 overflow-y-auto bg-[var(--bg-base)] p-4 [scrollbar-gutter:stable] ${
+                activeTab === "remote" ? "block z-10" : "hidden"
               }`}
             >
               <Suspense fallback={<TabLoadingFallback />}>
@@ -587,10 +643,8 @@ export function App() {
           {visitedTabs.has("apps") && (
             <div
               aria-hidden={activeTab !== "apps"}
-              className={`absolute inset-0 overflow-y-auto p-4 [contain:strict] ${
-                activeTab === "apps"
-                  ? "visible z-10"
-                  : "invisible pointer-events-none z-0"
+              className={`absolute inset-0 overflow-y-auto bg-[var(--bg-base)] p-4 [scrollbar-gutter:stable] ${
+                activeTab === "apps" ? "block z-10" : "hidden"
               }`}
             >
               <Suspense fallback={<TabLoadingFallback />}>
@@ -606,10 +660,8 @@ export function App() {
           {visitedTabs.has("vpn") && (
             <div
               aria-hidden={activeTab !== "vpn"}
-              className={`absolute inset-0 overflow-y-auto p-4 [contain:strict] ${
-                activeTab === "vpn"
-                  ? "visible z-10"
-                  : "invisible pointer-events-none z-0"
+              className={`absolute inset-0 overflow-y-auto bg-[var(--bg-base)] p-4 [scrollbar-gutter:stable] ${
+                activeTab === "vpn" ? "block z-10" : "hidden"
               }`}
             >
               <Suspense fallback={<TabLoadingFallback />}>
@@ -621,10 +673,8 @@ export function App() {
           {visitedTabs.has("games") && (
             <div
               aria-hidden={activeTab !== "games"}
-              className={`absolute inset-0 overflow-y-auto p-4 [contain:strict] ${
-                activeTab === "games"
-                  ? "visible z-10"
-                  : "invisible pointer-events-none z-0"
+              className={`absolute inset-0 overflow-y-auto bg-[var(--bg-base)] p-4 [scrollbar-gutter:stable] ${
+                activeTab === "games" ? "block z-10" : "hidden"
               }`}
             >
               <Suspense fallback={<TabLoadingFallback />}>
@@ -637,13 +687,24 @@ export function App() {
             </div>
           )}
 
+          {visitedTabs.has("recordings") && (
+            <div
+              aria-hidden={activeTab !== "recordings"}
+              className={`absolute inset-0 overflow-y-auto bg-[var(--bg-base)] p-4 [scrollbar-gutter:stable] ${
+                activeTab === "recordings" ? "block z-10" : "hidden"
+              }`}
+            >
+              <Suspense fallback={<TabLoadingFallback />}>
+                <MemoRecordingsView host={deck.host} connected={isConnected} />
+              </Suspense>
+            </div>
+          )}
+
           {visitedTabs.has("maintenance") && (
             <div
               aria-hidden={activeTab !== "maintenance"}
-              className={`absolute inset-0 overflow-y-auto p-4 [contain:strict] ${
-                activeTab === "maintenance"
-                  ? "visible z-10"
-                  : "invisible pointer-events-none z-0"
+              className={`absolute inset-0 overflow-y-auto bg-[var(--bg-base)] p-4 [scrollbar-gutter:stable] ${
+                activeTab === "maintenance" ? "block z-10" : "hidden"
               }`}
             >
               <Suspense fallback={<TabLoadingFallback />}>
@@ -655,10 +716,8 @@ export function App() {
           {visitedTabs.has("security") && (
             <div
               aria-hidden={activeTab !== "security"}
-              className={`absolute inset-0 overflow-y-auto p-4 [contain:strict] ${
-                activeTab === "security"
-                  ? "visible z-10"
-                  : "invisible pointer-events-none z-0"
+              className={`absolute inset-0 overflow-y-auto bg-[var(--bg-base)] p-4 [scrollbar-gutter:stable] ${
+                activeTab === "security" ? "block z-10" : "hidden"
               }`}
             >
               <Suspense fallback={<TabLoadingFallback />}>
@@ -670,7 +729,7 @@ export function App() {
           {visitedTabs.has("terminal") && (
             <div
               aria-hidden={activeTab !== "terminal"}
-              className={`absolute inset-0 overflow-y-auto p-4 [contain:strict] ${
+              className={`absolute inset-0 overflow-y-auto bg-[var(--bg-base)] p-4 [scrollbar-gutter:stable] ${
                 activeTab === "terminal"
                   ? "visible z-10"
                   : "invisible pointer-events-none z-0"
@@ -686,13 +745,24 @@ export function App() {
             </div>
           )}
 
+          {visitedTabs.has("settings") && (
+            <div
+              aria-hidden={activeTab !== "settings"}
+              className={`absolute inset-0 overflow-y-auto bg-[var(--bg-base)] p-4 [scrollbar-gutter:stable] ${
+                activeTab === "settings" ? "block z-10" : "hidden"
+              }`}
+            >
+              <Suspense fallback={<TabLoadingFallback />}>
+                <MemoSettingsView host={deck.host} onNavigate={navigateToTab} />
+              </Suspense>
+            </div>
+          )}
+
           {visitedTabs.has("help") && (
             <div
               aria-hidden={activeTab !== "help"}
-              className={`absolute inset-0 overflow-y-auto p-4 [contain:strict] ${
-                activeTab === "help"
-                  ? "visible z-10"
-                  : "invisible pointer-events-none z-0"
+              className={`absolute inset-0 overflow-y-auto bg-[var(--bg-base)] p-4 [scrollbar-gutter:stable] ${
+                activeTab === "help" ? "block z-10" : "hidden"
               }`}
             >
               <Suspense fallback={<TabLoadingFallback />}>

@@ -26,6 +26,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { AiAdvisorPanel } from "@/components/AiAdvisorPanel";
 import { GameThumbnail } from "@/components/GameThumbnail";
 import { getCurrentActiveTab } from "@/lib/activeTabStore";
 import {
@@ -39,6 +40,8 @@ import {
   type HealthInsight,
   type InsightTargetTab,
 } from "@/lib/healthInsights";
+import { useI18n, type TranslateFn } from "@/lib/i18n";
+import { formatTemperature, useSettings } from "@/lib/settingsStore";
 
 interface HomeViewProps {
   host: string;
@@ -89,24 +92,27 @@ function formatRelativeTs(tsSecs: number): string {
   return new Date(tsSecs * 1000).toLocaleDateString();
 }
 
-function formatBatteryStatus(status: string | null): {
+function formatBatteryStatus(
+  status: string | null,
+  t: TranslateFn,
+): {
   label: string;
   pluggedIn: boolean;
 } {
   const lower = (status ?? "").trim().toLowerCase();
   if (lower === "not charging") {
-    return { label: "Plugged in (Charge Limit)", pluggedIn: true };
+    return { label: t("home.batteryStatusLimit"), pluggedIn: true };
   }
   if (lower === "full") {
-    return { label: "Plugged in (Full)", pluggedIn: true };
+    return { label: t("home.batteryStatusFull"), pluggedIn: true };
   }
   if (lower === "charging") {
-    return { label: "Charging", pluggedIn: true };
+    return { label: t("home.batteryStatusCharging"), pluggedIn: true };
   }
   if (lower === "discharging") {
-    return { label: "On Battery", pluggedIn: false };
+    return { label: t("home.batteryStatusDischarging"), pluggedIn: false };
   }
-  return { label: status ?? "Unknown", pluggedIn: false };
+  return { label: status ?? t("home.batteryStatusUnknown"), pluggedIn: false };
 }
 
 function tempTone(temp: number | null, warn = 80, crit = 90): string {
@@ -139,6 +145,8 @@ function insightAccentClasses(severity: HealthInsight["severity"]): string {
 }
 
 export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
+  const { settings } = useSettings();
+  const { lang, t } = useI18n();
   const [overview, setOverview] = useState<DeckOverviewResponse | null>(
     () => overviewCache.get(host) ?? null,
   );
@@ -185,8 +193,11 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
   }, [connected, refresh]);
 
   const insights = useMemo(
-    () => (overview ? evaluateDeckHealth(overview) : []),
-    [overview],
+    () =>
+      overview
+        ? evaluateDeckHealth(overview, { lang, tempUnit: settings.tempUnit })
+        : [],
+    [lang, overview, settings.tempUnit],
   );
 
   const displayedGames: GamePlaySummary[] = useMemo(() => {
@@ -203,7 +214,7 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
     return (
       <div className="flex h-64 flex-col items-center justify-center gap-3 text-sm text-[var(--text-muted)]">
         <RefreshCw className="h-5 w-5 animate-spin text-[var(--accent-primary)]" />
-        <span>Loading Steam Deck diagnostics...</span>
+        <span>{t("home.loadingDiagnostics")}</span>
       </div>
     );
   }
@@ -215,8 +226,8 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
           <CardTitle className="flex items-center gap-2 text-sm">
             <AlertTriangle className="h-4 w-4 text-[var(--state-warning)]" />
             {isAgentOutdated
-              ? "deck-agent Update Required for Home Dashboard"
-              : "Unable to Load Deck Overview"}
+              ? t("home.updateRequired")
+              : t("home.unableToLoad")}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 text-xs text-[var(--text-muted)]">
@@ -237,14 +248,14 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
               <RefreshCw
                 className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
               />
-              Retry
+              {t("header.retry")}
             </Button>
             <Button
               size="sm"
               variant="secondary"
               onClick={() => onNavigate("remote")}
             >
-              Go to Remote Input
+              {t("home.goToRemote")}
             </Button>
           </div>
         </CardContent>
@@ -256,7 +267,7 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
 
   const { device, battery, thermals, memory, storage_volumes, notable_logs } =
     overview;
-  const batteryDisplay = formatBatteryStatus(battery.status);
+  const batteryDisplay = formatBatteryStatus(battery.status, t);
   const isCharging = batteryDisplay.pluggedIn;
   const ramPct =
     memory.ram_total_mb > 0
@@ -320,7 +331,7 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
                       className="inline-flex items-center gap-1 hover:text-[var(--text-primary)] cursor-pointer"
                     >
                       <Shield className="h-3.5 w-3.5" />
-                      VPN Off
+                      {t("home.vpnOff")}
                     </button>
                   )}
                 </div>
@@ -334,7 +345,7 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
                 onClick={() => onNavigate("remote")}
               >
                 <Gamepad2 className="h-3.5 w-3.5" />
-                Remote
+                {t("nav.remote")}
               </Button>
               <Button
                 size="sm"
@@ -342,31 +353,37 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
                 onClick={() => onNavigate("maintenance")}
               >
                 <HardDrive className="h-3.5 w-3.5" />
-                Storage
+                {t("home.storageBtn")}
               </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => onNavigate("terminal")}
-              >
-                <Terminal className="h-3.5 w-3.5" />
-                Terminal
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => downloadDiagnosticsSnapshot(overview, insights)}
-                title="Export Diagnostics Snapshot (JSON) for debugging or AI Advisor"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Export JSON
-              </Button>
+              {settings.advancedMode && (
+                <>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => onNavigate("terminal")}
+                  >
+                    <Terminal className="h-3.5 w-3.5" />
+                    {t("nav.terminal")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() =>
+                      downloadDiagnosticsSnapshot(overview, insights)
+                    }
+                    title={t("home.exportTooltip")}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    {t("home.exportSnapshot")}
+                  </Button>
+                </>
+              )}
               <Button
                 size="sm"
                 variant="ghost"
                 onClick={() => void refresh()}
                 disabled={loading}
-                title="Refresh diagnostics"
+                title={t("home.refreshTooltip")}
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
@@ -390,55 +407,64 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
           <div className="flex items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2 text-sm">
               <Sparkles className="h-4 w-4 text-[var(--accent-primary)]" />
-              Deck Health Insights
+              {t("home.healthInsights")}
             </CardTitle>
             <Badge variant="default" className="text-[10px]">
-              Local Diagnostics · Advisor Ready
+              {t("home.localDiagnosticsBadge")}
             </Badge>
           </div>
         </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-          {insights.map((item) => (
-            <div
-              key={item.id}
-              className={`flex flex-col justify-between gap-2 rounded-lg border p-3 ${insightAccentClasses(item.severity)}`}
-            >
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  {item.severity === "critical" ? (
-                    <AlertCircle className="h-4 w-4 shrink-0 text-[var(--state-error)]" />
-                  ) : item.severity === "warning" ? (
-                    <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--state-warning)]" />
-                  ) : (
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--state-success)]" />
+        <CardContent className="space-y-3">
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+            {insights.map((item) => (
+              <div
+                key={item.id}
+                className={`flex flex-col justify-between gap-2 rounded-lg border p-3 ${insightAccentClasses(item.severity)}`}
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    {item.severity === "critical" ? (
+                      <AlertCircle className="h-4 w-4 shrink-0 text-[var(--state-error)]" />
+                    ) : item.severity === "warning" ? (
+                      <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--state-warning)]" />
+                    ) : (
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--state-success)]" />
+                    )}
+                    <span className="text-xs font-semibold text-[var(--text-primary)]">
+                      {item.title}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    {item.summary}
+                  </p>
+                  <p className="text-[11px] text-[var(--text-primary)]/85">
+                    <span className="text-[var(--text-muted)]">
+                      {t("home.tipPrefix")}
+                    </span>
+                    {item.recommended_action}
+                  </p>
+                </div>
+                {item.target_tab &&
+                  (item.target_tab !== "terminal" || settings.advancedMode) && (
+                    <div className="flex justify-end">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="h-7 text-[11px]"
+                        onClick={() => onNavigate(item.target_tab!)}
+                      >
+                        {item.action_label ?? t("home.inspect")}
+                        <ArrowUpRight className="h-3 w-3" />
+                      </Button>
+                    </div>
                   )}
-                  <span className="text-xs font-semibold text-[var(--text-primary)]">
-                    {item.title}
-                  </span>
-                </div>
-                <p className="text-xs text-[var(--text-muted)]">
-                  {item.summary}
-                </p>
-                <p className="text-[11px] text-[var(--text-primary)]/85">
-                  <span className="text-[var(--text-muted)]">Tip: </span>
-                  {item.recommended_action}
-                </p>
               </div>
-              {item.target_tab && (
-                <div className="flex justify-end">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    className="h-7 text-[11px]"
-                    onClick={() => onNavigate(item.target_tab!)}
-                  >
-                    {item.action_label ?? "Inspect"}
-                    <ArrowUpRight className="h-3 w-3" />
-                  </Button>
-                </div>
-              )}
-            </div>
-          ))}
+            ))}
+          </div>
+
+          {settings.advancedMode && (
+            <AiAdvisorPanel overview={overview} insights={insights} />
+          )}
         </CardContent>
       </Card>
 
@@ -454,13 +480,15 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
                 ) : (
                   <Battery className="h-4 w-4 text-[var(--accent-primary)]" />
                 )}
-                Battery & Power
+                {t("home.batteryPower")}
               </CardTitle>
               <Badge variant={healthBadgeVariant(battery.health_percent)}>
                 <HeartPulse className="h-3 w-3" />
                 {battery.health_percent !== null
-                  ? `${battery.health_percent.toFixed(1)}% Health`
-                  : "Health N/A"}
+                  ? t("home.healthPct", {
+                      pct: battery.health_percent.toFixed(1),
+                    })
+                  : t("home.healthNa")}
               </Badge>
             </div>
           </CardHeader>
@@ -490,7 +518,7 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
             <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
               <div className="rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] px-2.5 py-1.5">
                 <div className="text-[10px] text-[var(--text-muted)]">
-                  Power Draw
+                  {t("home.powerDraw")}
                 </div>
                 <div className="flex items-center gap-1 font-mono font-medium">
                   <Zap className="h-3 w-3 text-[var(--accent-primary)]" />
@@ -501,7 +529,7 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
               </div>
               <div className="rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] px-2.5 py-1.5">
                 <div className="text-[10px] text-[var(--text-muted)]">
-                  Cycle Count
+                  {t("home.cycleCount")}
                 </div>
                 <div className="font-mono font-medium">
                   {battery.cycle_count !== null ? battery.cycle_count : "--"}
@@ -509,7 +537,7 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
               </div>
               <div className="rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] px-2.5 py-1.5">
                 <div className="text-[10px] text-[var(--text-muted)]">
-                  Capacity
+                  {t("home.capacity")}
                 </div>
                 <div className="font-mono font-medium">
                   {battery.energy_full_wh !== null &&
@@ -520,14 +548,12 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
               </div>
               <div className="rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] px-2.5 py-1.5">
                 <div className="text-[10px] text-[var(--text-muted)]">
-                  Battery Temp
+                  {t("home.batteryTemp")}
                 </div>
                 <div
                   className={`font-mono font-medium ${tempTone(battery.temp_c, 40, 45)}`}
                 >
-                  {battery.temp_c !== null
-                    ? `${battery.temp_c.toFixed(1)}°C`
-                    : "--"}
+                  {formatTemperature(battery.temp_c, settings.tempUnit, 1)}
                 </div>
               </div>
             </div>
@@ -540,7 +566,7 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2 text-sm">
                 <Thermometer className="h-4 w-4 text-[var(--accent-primary)]" />
-                Thermals & Fan
+                {t("home.thermalsFan")}
               </CardTitle>
               <Badge variant="default" className="font-mono text-[11px]">
                 <Fan className="h-3 w-3" />
@@ -557,9 +583,7 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
                 <div
                   className={`font-mono text-lg font-semibold ${tempTone(thermals.cpu_temp_c)}`}
                 >
-                  {thermals.cpu_temp_c !== null
-                    ? `${thermals.cpu_temp_c.toFixed(1)}°C`
-                    : "--"}
+                  {formatTemperature(thermals.cpu_temp_c, settings.tempUnit, 1)}
                 </div>
               </div>
               <div className="rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] p-2.5">
@@ -567,9 +591,7 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
                 <div
                   className={`font-mono text-lg font-semibold ${tempTone(thermals.gpu_temp_c)}`}
                 >
-                  {thermals.gpu_temp_c !== null
-                    ? `${thermals.gpu_temp_c.toFixed(1)}°C`
-                    : "--"}
+                  {formatTemperature(thermals.gpu_temp_c, settings.tempUnit, 1)}
                 </div>
               </div>
               <div className="rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] p-2.5">
@@ -579,14 +601,16 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
                 <div
                   className={`font-mono text-sm font-semibold ${tempTone(thermals.nvme_temp_c, 65, 75)}`}
                 >
-                  {thermals.nvme_temp_c !== null
-                    ? `${thermals.nvme_temp_c.toFixed(1)}°C`
-                    : "--"}
+                  {formatTemperature(
+                    thermals.nvme_temp_c,
+                    settings.tempUnit,
+                    1,
+                  )}
                 </div>
               </div>
               <div className="rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] p-2.5">
                 <div className="text-[10px] text-[var(--text-muted)]">
-                  Load Avg
+                  {t("home.loadAvg")}
                 </div>
                 <div className="font-mono text-sm font-semibold">
                   {memory.load_1m.toFixed(2)}
@@ -602,8 +626,8 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
                   className="text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                 >
                   {showAllSensors
-                    ? "Hide hwmon sensors"
-                    : `Show all hwmon sensors (${thermals.sensors.length})`}
+                    ? t("home.hideSensors")
+                    : t("home.showSensors", { count: thermals.sensors.length })}
                 </button>
                 {showAllSensors && (
                   <div className="flex flex-wrap gap-1.5">
@@ -614,7 +638,7 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
                       >
                         {s.name}/{s.label}:{" "}
                         <span className="text-[var(--text-primary)]">
-                          {s.temp_c.toFixed(0)}°C
+                          {formatTemperature(s.temp_c, settings.tempUnit)}
                         </span>
                       </span>
                     ))}
@@ -631,14 +655,14 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2 text-sm">
                 <Cpu className="h-4 w-4 text-[var(--accent-primary)]" />
-                Memory & Storage
+                {t("home.memoryStorage")}
               </CardTitle>
               <button
                 type="button"
                 onClick={() => onNavigate("maintenance")}
                 className="inline-flex items-center gap-1 text-[11px] text-[var(--accent-primary)] hover:underline cursor-pointer"
               >
-                Cleanup
+                {t("home.cleanup")}
                 <ArrowUpRight className="h-3 w-3" />
               </button>
             </div>
@@ -687,7 +711,9 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="truncate font-medium">{vol.label}</span>
                       <span className="shrink-0 font-mono text-[11px] text-[var(--text-muted)]">
-                        {formatBytes(vol.available_bytes)} free
+                        {t("home.freeSpace", {
+                          size: formatBytes(vol.available_bytes),
+                        })}
                       </span>
                     </div>
                     <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]">
@@ -716,9 +742,11 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2 text-sm">
               <Activity className="h-4 w-4 text-[var(--accent-primary)]" />
-              Games Library Highlights
+              {t("home.gamesHighlights")}
               <Badge variant="default" className="text-[10px]">
-                {overview.installed_game_count} installed
+                {t("home.installedCount", {
+                  count: overview.installed_game_count,
+                })}
               </Badge>
             </CardTitle>
             <div className="flex items-center gap-2">
@@ -732,7 +760,7 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
                       : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                   }`}
                 >
-                  Most Played
+                  {t("home.mostPlayed")}
                 </button>
                 <button
                   type="button"
@@ -744,7 +772,7 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
                       : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                   }`}
                 >
-                  Recently Played
+                  {t("home.recentGames")}
                 </button>
               </div>
               <Button
@@ -753,7 +781,7 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
                 className="h-7 text-xs"
                 onClick={() => onNavigate("games")}
               >
-                All Games
+                {t("home.allGames")}
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </Button>
             </div>
@@ -762,7 +790,7 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
         <CardContent>
           {displayedGames.length === 0 ? (
             <p className="py-4 text-center text-xs text-[var(--text-muted)]">
-              No installed Steam games found.
+              {t("home.noGamesFound")}
             </p>
           ) : (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -810,90 +838,92 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
         </CardContent>
       </Card>
 
-      {/* 5. Notable System Logs (7-day journalctl digest) */}
-      <Card>
-        <CardHeader className="pb-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <FileWarning className="h-4 w-4 text-[var(--accent-primary)]" />
-              Notable System Logs (Last 7 Days)
-            </CardTitle>
-            <div className="flex items-center gap-2">
-              <Badge variant="default" className="font-mono text-[10px]">
-                {notable_logs.entries.length} notable ·{" "}
-                {notable_logs.total_scanned} scanned ({notable_logs.source})
-              </Badge>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-7 text-xs"
-                onClick={() => onNavigate("terminal")}
-              >
-                Open Terminal
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {notable_logs.entries.length === 0 ? (
-            <div className="flex items-center gap-2 rounded-lg border border-[var(--state-success)]/30 bg-[var(--state-success)]/8 px-3.5 py-3 text-xs text-[var(--text-muted)]">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--state-success)]" />
-              <span>
-                No notable system errors or hardware warnings recorded in the
-                last 7 days.
-              </span>
-            </div>
-          ) : (
-            <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
-              {notable_logs.entries.map((entry, idx) => (
-                <div
-                  key={`${entry.category}-${entry.unit}-${entry.last_seen_ts}-${idx}`}
-                  className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-base)] px-3 py-2 text-xs space-y-1"
+      {/* 5. Notable System Logs (7-day journalctl digest — Power User Mode only) */}
+      {settings.advancedMode && (
+        <Card>
+          <CardHeader className="pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <FileWarning className="h-4 w-4 text-[var(--accent-primary)]" />
+                {t("home.notableLogs")}
+              </CardTitle>
+              <div className="flex items-center gap-2">
+                <Badge variant="default" className="font-mono text-[10px]">
+                  {t("home.logsScannedBadge", {
+                    notable: notable_logs.entries.length,
+                    scanned: notable_logs.total_scanned,
+                    source: notable_logs.source,
+                  })}
+                </Badge>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 text-xs"
+                  onClick={() => onNavigate("terminal")}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
-                      <Badge
-                        variant={
-                          entry.severity === "error" ? "error" : "warning"
-                        }
-                        className="text-[10px] uppercase"
-                      >
-                        {entry.severity}
-                      </Badge>
-                      <Badge
-                        variant="default"
-                        className="font-mono text-[10px]"
-                      >
-                        {entry.category}
-                      </Badge>
-                      <span className="font-mono text-[11px] text-[var(--text-muted)]">
-                        {entry.unit}
-                      </span>
-                      {entry.count > 1 && (
+                  {t("insights.openTerminal")}
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {notable_logs.entries.length === 0 ? (
+              <div className="flex items-center gap-2 rounded-lg border border-[var(--state-success)]/30 bg-[var(--state-success)]/8 px-3.5 py-3 text-xs text-[var(--text-muted)]">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--state-success)]" />
+                <span>{t("home.noNotableLogs")}</span>
+              </div>
+            ) : (
+              <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+                {notable_logs.entries.map((entry, idx) => (
+                  <div
+                    key={`${entry.category}-${entry.unit}-${entry.last_seen_ts}-${idx}`}
+                    className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-base)] px-3 py-2 text-xs space-y-1"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <Badge
+                          variant={
+                            entry.severity === "error" ? "error" : "warning"
+                          }
+                          className="text-[10px] uppercase"
+                        >
+                          {entry.severity}
+                        </Badge>
                         <Badge
                           variant="default"
                           className="font-mono text-[10px]"
                         >
-                          ×{entry.count}
+                          {entry.category}
                         </Badge>
+                        <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                          {entry.unit}
+                        </span>
+                        {entry.count > 1 && (
+                          <Badge
+                            variant="default"
+                            className="font-mono text-[10px]"
+                          >
+                            ×{entry.count}
+                          </Badge>
+                        )}
+                      </div>
+                      {entry.last_seen_ts > 0 && (
+                        <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                          {formatRelativeTs(entry.last_seen_ts)}
+                        </span>
                       )}
                     </div>
-                    {entry.last_seen_ts > 0 && (
-                      <span className="font-mono text-[10px] text-[var(--text-muted)]">
-                        {formatRelativeTs(entry.last_seen_ts)}
-                      </span>
-                    )}
+                    <p className="break-words font-mono text-[11px] text-[var(--text-primary)]/90">
+                      {entry.message}
+                    </p>
                   </div>
-                  <p className="break-words font-mono text-[11px] text-[var(--text-primary)]/90">
-                    {entry.message}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

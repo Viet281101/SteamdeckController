@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getSavedToken } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 
 interface TerminalViewProps {
   host: string;
@@ -46,6 +47,7 @@ export function TerminalView({
   connected,
   active = true,
 }: TerminalViewProps) {
+  const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const termRef = useRef<XTerm | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
@@ -255,11 +257,11 @@ export function TerminalView({
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <TerminalIcon className="h-4 w-4 text-[var(--accent-primary)]" />
-            Mini Terminal
+            {t("terminal.title")}
           </CardTitle>
         </CardHeader>
         <CardContent className="text-sm text-[var(--text-muted)]">
-          Connect to your Steam Deck to open an interactive PTY shell session.
+          {t("terminal.subtitle")}
         </CardContent>
       </Card>
     );
@@ -272,7 +274,7 @@ export function TerminalView({
           <div className="flex items-center gap-2">
             <CardTitle className="flex items-center gap-2 text-sm">
               <TerminalIcon className="h-4 w-4 text-[var(--accent-primary)]" />
-              Steam Deck PTY Terminal
+              {t("terminal.title")}
             </CardTitle>
             <Badge
               variant={

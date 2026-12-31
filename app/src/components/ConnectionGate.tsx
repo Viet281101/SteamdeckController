@@ -15,9 +15,11 @@ import {
   Terminal,
   Wifi,
 } from "lucide-react";
+import { LanguageSelector } from "@/components/LanguageSelector";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useI18n } from "@/lib/i18n";
 import { copyTextToClipboard, isEmbeddedWebUi, isTauri } from "@/lib/platform";
 import {
   type ConnectionState,
@@ -55,6 +57,7 @@ export function ConnectionGate({
   onDisconnect,
   onPair,
 }: ConnectionGateProps) {
+  const { t } = useI18n();
   const tauriRuntime = isTauri();
   const embeddedWeb = isEmbeddedWebUi();
   const [scanning, setScanning] = useState(false);
@@ -66,6 +69,7 @@ export function ConnectionGate({
   const [copiedCmd, setCopiedCmd] = useState(false);
   const [lockoutSecs, setLockoutSecs] = useState(0);
   const initialScanRanRef = useRef(false);
+  const pinInputRef = useRef<HTMLInputElement | null>(null);
 
   const installCmd =
     "curl -fsSL https://raw.githubusercontent.com/Viet281101/SteamdeckController/main/scripts/install-on-deck.sh | bash";
@@ -109,26 +113,22 @@ export function ConnectionGate({
           if (autoConnectSingle) {
             onConnect(target);
           } else {
-            setScanNote(`Found ${decks[0].name} on LAN`);
+            setScanNote(t("gate.foundNamedOnLan", { name: decks[0].name }));
           }
         } else if (decks.length === 0) {
-          setScanNote(
-            "No Steam Deck found automatically on LAN. Make sure your Deck is awake and deck-agent is running.",
-          );
+          setScanNote(t("gate.noDecksFound"));
           if (autoConnectSingle) {
             setShowManual(true);
           }
         }
       } catch {
-        setScanNote(
-          "Auto-discovery requires the Tauri desktop app. Enter your Deck address below.",
-        );
+        setScanNote(t("gate.autoDiscoverNeedsDesktop"));
         setShowManual(true);
       } finally {
         setScanning(false);
       }
     },
-    [clearError, onConnect, setHost],
+    [clearError, onConnect, setHost, t],
   );
 
   // Passive background mDNS scan on first mount (Tauri desktop only)
@@ -146,13 +146,35 @@ export function ConnectionGate({
     }
   }, [status]);
 
+  // Auto-focus and select PIN text when a pairing attempt fails so user can retype immediately
+  useEffect(() => {
+    if (status === "pairing_required" && error && pinInputRef.current) {
+      pinInputRef.current.focus();
+      pinInputRef.current.select();
+    }
+  }, [error, status]);
+
+  const friendlyError = (() => {
+    if (!error) return null;
+    if (error.startsWith("INVALID_PIN:")) return t("gate.errInvalidPin");
+    if (error.startsWith("PAIRING_LOCKED:")) return t("gate.errPairingLocked");
+    if (error.startsWith("RATE_LIMITED:")) return t("gate.errRateLimited");
+    if (error.startsWith("UNAUTHORIZED:")) return t("gate.errSessionExpired");
+    return error;
+  })();
+
   const handleSubmitPin = () => {
     if (lockoutSecs > 0 || pinInput.trim().length < 4) return;
     onPair(pinInput);
   };
 
   return (
-    <div className="flex h-screen w-screen flex-col items-center justify-center bg-[var(--bg-base)] p-6 text-[var(--text-primary)]">
+    <div className="relative flex h-screen w-screen flex-col items-center justify-center bg-[var(--bg-base)] p-6 text-[var(--text-primary)]">
+      {/* Top-right Language Selector */}
+      <div className="absolute right-4 top-4">
+        <LanguageSelector variant="compact" align="right" />
+      </div>
+
       <div className="w-full max-w-md space-y-6">
         {/* Brand Hero */}
         <div className="flex flex-col items-center text-center space-y-3">
@@ -211,7 +233,7 @@ export function ConnectionGate({
               DeckController
             </h1>
             <p className="text-sm text-[var(--text-muted)]">
-              Connect to your Steam Deck on the local network to get started.
+              {t("gate.subtitle")}
             </p>
           </div>
         </div>
@@ -225,7 +247,7 @@ export function ConnectionGate({
               </div>
               <div className="space-y-1">
                 <p className="text-sm font-medium">
-                  Connecting to Steam Deck...
+                  {t("gate.connectingToDeck")}
                 </p>
                 <p className="font-mono text-xs text-[var(--text-muted)]">
                   {host}
@@ -237,7 +259,7 @@ export function ConnectionGate({
                 size="sm"
                 onClick={onDisconnect}
               >
-                Cancel
+                {t("common.cancel")}
               </Button>
             </div>
           ) : status === "pairing_required" ? (
@@ -248,32 +270,35 @@ export function ConnectionGate({
                 </div>
                 <div className="min-w-0 space-y-0.5">
                   <h2 className="text-sm font-semibold">
-                    Pair with Steam Deck
+                    {t("gate.pairTitle")}
                   </h2>
                   <p className="text-xs text-[var(--text-muted)]">
-                    Enter the 6-digit PIN from Deck setup. Forgot it? Open{" "}
-                    <span className="font-medium text-[var(--text-primary)]">
-                      DeckController Info
-                    </span>{" "}
-                    in Gaming Mode or run{" "}
-                    <code className="text-[var(--text-primary)]">
-                      deck-agent info
-                    </code>{" "}
-                    on your Deck.
+                    {t("gate.pairHint")}
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center justify-between rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] px-3 py-1.5 text-xs">
-                <span className="text-[var(--text-muted)]">Target</span>
+                <span className="text-[var(--text-muted)]">
+                  {t("gate.target")}
+                </span>
                 <span className="font-mono text-[var(--text-primary)]">
                   {host}
                 </span>
               </div>
 
               <Input
+                ref={pinInputRef}
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                autoComplete="one-time-code"
                 value={pinInput}
-                onChange={(e) => setPinInput(e.target.value)}
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/\D/g, "").slice(0, 6);
+                  setPinInput(digits);
+                  if (error) clearError();
+                }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") handleSubmitPin();
                 }}
@@ -283,10 +308,10 @@ export function ConnectionGate({
                 autoFocus
               />
 
-              {error && (
+              {friendlyError && (
                 <div className="flex items-start gap-2 rounded-md border border-[var(--state-error)]/40 bg-[var(--state-error)]/10 px-3 py-2 text-xs text-[var(--state-error)]">
                   <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <span>{error}</span>
+                  <span>{friendlyError}</span>
                 </div>
               )}
 
@@ -297,7 +322,7 @@ export function ConnectionGate({
                   className="flex-1"
                   onClick={onDisconnect}
                 >
-                  Back
+                  {t("common.back")}
                 </Button>
                 <Button
                   type="button"
@@ -306,10 +331,10 @@ export function ConnectionGate({
                   disabled={lockoutSecs > 0 || pinInput.trim().length < 4}
                 >
                   {lockoutSecs > 0 ? (
-                    `Locked out (${lockoutSecs}s)`
+                    t("gate.lockedOut", { seconds: lockoutSecs })
                   ) : (
                     <>
-                      Pair & Connect
+                      {t("gate.pairBtn")}
                       <ArrowRight className="h-4 w-4" />
                     </>
                   )}
@@ -330,9 +355,7 @@ export function ConnectionGate({
                   <Radar
                     className={`h-5 w-5 ${scanning ? "animate-spin" : ""}`}
                   />
-                  {scanning
-                    ? "Scanning LAN for Steam Deck..."
-                    : "Connect to Steam Deck"}
+                  {scanning ? t("gate.scanning") : t("gate.connectBtn")}
                 </Button>
               ) : (
                 <Button
@@ -343,7 +366,9 @@ export function ConnectionGate({
                   disabled={!host.trim()}
                 >
                   <Plug className="h-5 w-5" />
-                  {embeddedWeb ? `Connect to ${host}` : "Connect to Steam Deck"}
+                  {embeddedWeb
+                    ? t("gate.connectToHost", { host })
+                    : t("gate.connectBtn")}
                 </Button>
               )}
 
@@ -361,7 +386,7 @@ export function ConnectionGate({
                     <span className="truncate font-mono text-xs">{host}</span>
                   </span>
                   <Badge variant="default" className="text-[10px]">
-                    Last connected
+                    {t("gate.lastConnected")}
                   </Badge>
                 </Button>
               )}
@@ -370,7 +395,7 @@ export function ConnectionGate({
               {discovered.length > 0 && (
                 <div className="space-y-2">
                   <p className="text-xs font-medium text-[var(--text-muted)]">
-                    Found on LAN
+                    {t("gate.foundOnLan")}
                   </p>
                   <div className="space-y-1.5">
                     {discovered.map((d) => {
@@ -405,13 +430,13 @@ export function ConnectionGate({
               )}
 
               {/* Error or Scan Note */}
-              {error && (
+              {friendlyError && (
                 <div className="flex items-start gap-2 rounded-md border border-[var(--state-error)]/40 bg-[var(--state-error)]/10 px-3 py-2 text-xs text-[var(--state-error)]">
                   <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <span>{error}</span>
+                  <span>{friendlyError}</span>
                 </div>
               )}
-              {!error && scanNote && (
+              {!friendlyError && scanNote && (
                 <p className="text-center text-xs text-[var(--text-muted)]">
                   {scanNote}
                 </p>
@@ -430,7 +455,7 @@ export function ConnectionGate({
                     ) : (
                       <ChevronRight className="h-3.5 w-3.5" />
                     )}
-                    Manual IP / Hostname
+                    {t("gate.manualToggle")}
                   </button>
                   <button
                     type="button"
@@ -438,7 +463,7 @@ export function ConnectionGate({
                     className="flex items-center gap-1 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
                   >
                     <HelpCircle className="h-3.5 w-3.5" />
-                    Setup guide
+                    {t("gate.setupToggle")}
                   </button>
                 </div>
 
@@ -467,7 +492,7 @@ export function ConnectionGate({
                       disabled={!host.trim()}
                     >
                       <Plug className="h-3.5 w-3.5" />
-                      Connect
+                      {t("common.connect")}
                     </Button>
                   </div>
                 )}
@@ -477,7 +502,7 @@ export function ConnectionGate({
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
                         <Terminal className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                        First-time Steam Deck setup
+                        {t("gate.setupTitle")}
                       </div>
                       <Button
                         type="button"
@@ -495,21 +520,17 @@ export function ConnectionGate({
                         {copiedCmd ? (
                           <>
                             <Check className="h-3 w-3 text-[var(--state-success)]" />
-                            Copied
+                            {t("gate.copied")}
                           </>
                         ) : (
                           <>
                             <Copy className="h-3 w-3" />
-                            Copy
+                            {t("gate.copy")}
                           </>
                         )}
                       </Button>
                     </div>
-                    <p>
-                      Open <strong>Konsole</strong> on your Steam Deck (Desktop
-                      Mode) and run this 1-line installer. You can pick your own
-                      6-digit PIN during setup:
-                    </p>
+                    <p>{t("gate.setupHint")}</p>
                     <pre className="overflow-x-auto rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--text-primary)]">
                       {installCmd}
                     </pre>
