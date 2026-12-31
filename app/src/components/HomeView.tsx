@@ -837,90 +837,92 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
         </CardContent>
       </Card>
 
-      {/* 5. Notable System Logs (7-day journalctl digest) */}
-      <Card>
-        <CardHeader className="pb-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <FileWarning className="h-4 w-4 text-[var(--accent-primary)]" />
-              {t("home.notableLogs")}
-            </CardTitle>
-            <div className="flex items-center gap-2">
-              <Badge variant="default" className="font-mono text-[10px]">
-                {t("home.logsScannedBadge", {
-                  notable: notable_logs.entries.length,
-                  scanned: notable_logs.total_scanned,
-                  source: notable_logs.source,
-                })}
-              </Badge>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-7 text-xs"
-                onClick={() => onNavigate("terminal")}
-              >
-                {t("insights.openTerminal")}
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {notable_logs.entries.length === 0 ? (
-            <div className="flex items-center gap-2 rounded-lg border border-[var(--state-success)]/30 bg-[var(--state-success)]/8 px-3.5 py-3 text-xs text-[var(--text-muted)]">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--state-success)]" />
-              <span>{t("home.noNotableLogs")}</span>
-            </div>
-          ) : (
-            <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
-              {notable_logs.entries.map((entry, idx) => (
-                <div
-                  key={`${entry.category}-${entry.unit}-${entry.last_seen_ts}-${idx}`}
-                  className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-base)] px-3 py-2 text-xs space-y-1"
+      {/* 5. Notable System Logs (7-day journalctl digest — Power User Mode only) */}
+      {settings.advancedMode && (
+        <Card>
+          <CardHeader className="pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <FileWarning className="h-4 w-4 text-[var(--accent-primary)]" />
+                {t("home.notableLogs")}
+              </CardTitle>
+              <div className="flex items-center gap-2">
+                <Badge variant="default" className="font-mono text-[10px]">
+                  {t("home.logsScannedBadge", {
+                    notable: notable_logs.entries.length,
+                    scanned: notable_logs.total_scanned,
+                    source: notable_logs.source,
+                  })}
+                </Badge>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 text-xs"
+                  onClick={() => onNavigate("terminal")}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
-                      <Badge
-                        variant={
-                          entry.severity === "error" ? "error" : "warning"
-                        }
-                        className="text-[10px] uppercase"
-                      >
-                        {entry.severity}
-                      </Badge>
-                      <Badge
-                        variant="default"
-                        className="font-mono text-[10px]"
-                      >
-                        {entry.category}
-                      </Badge>
-                      <span className="font-mono text-[11px] text-[var(--text-muted)]">
-                        {entry.unit}
-                      </span>
-                      {entry.count > 1 && (
+                  {t("insights.openTerminal")}
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {notable_logs.entries.length === 0 ? (
+              <div className="flex items-center gap-2 rounded-lg border border-[var(--state-success)]/30 bg-[var(--state-success)]/8 px-3.5 py-3 text-xs text-[var(--text-muted)]">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--state-success)]" />
+                <span>{t("home.noNotableLogs")}</span>
+              </div>
+            ) : (
+              <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+                {notable_logs.entries.map((entry, idx) => (
+                  <div
+                    key={`${entry.category}-${entry.unit}-${entry.last_seen_ts}-${idx}`}
+                    className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-base)] px-3 py-2 text-xs space-y-1"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <Badge
+                          variant={
+                            entry.severity === "error" ? "error" : "warning"
+                          }
+                          className="text-[10px] uppercase"
+                        >
+                          {entry.severity}
+                        </Badge>
                         <Badge
                           variant="default"
                           className="font-mono text-[10px]"
                         >
-                          ×{entry.count}
+                          {entry.category}
                         </Badge>
+                        <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                          {entry.unit}
+                        </span>
+                        {entry.count > 1 && (
+                          <Badge
+                            variant="default"
+                            className="font-mono text-[10px]"
+                          >
+                            ×{entry.count}
+                          </Badge>
+                        )}
+                      </div>
+                      {entry.last_seen_ts > 0 && (
+                        <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                          {formatRelativeTs(entry.last_seen_ts)}
+                        </span>
                       )}
                     </div>
-                    {entry.last_seen_ts > 0 && (
-                      <span className="font-mono text-[10px] text-[var(--text-muted)]">
-                        {formatRelativeTs(entry.last_seen_ts)}
-                      </span>
-                    )}
+                    <p className="break-words font-mono text-[11px] text-[var(--text-primary)]/90">
+                      {entry.message}
+                    </p>
                   </div>
-                  <p className="break-words font-mono text-[11px] text-[var(--text-primary)]/90">
-                    {entry.message}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
