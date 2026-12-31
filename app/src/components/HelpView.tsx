@@ -31,6 +31,7 @@ import {
   type GamerMission,
 } from "@/lib/helpContent";
 import { copyTextToClipboard } from "@/lib/platform";
+import { useI18n } from "@/lib/i18n";
 
 interface HelpViewProps {
   host: string;
@@ -49,6 +50,7 @@ const MISSION_ICONS: Record<string, React.ElementType> = {
 };
 
 export function HelpView({ host, onNavigate }: HelpViewProps) {
+  const { t } = useI18n();
   const [section, setSection] = useState<HelpSection>("missions");
   const [query, setQuery] = useState("");
   const [openFaqId, setOpenFaqId] = useState<string | null>(
@@ -111,12 +113,11 @@ export function HelpView({ host, onNavigate }: HelpViewProps) {
                 <LifeBuoy className="h-4 w-4" />
               </div>
               <h2 className="text-lg font-semibold tracking-tight text-[var(--text-primary)]">
-                How can we help?
+                {t("help.title")}
               </h2>
             </div>
             <p className="text-xs text-[var(--text-muted)]">
-              Pick what you want to do, search a quick fix, or grab the phone
-              link — stay in Gaming Mode.
+              {t("help.subtitle")}
             </p>
           </div>
 

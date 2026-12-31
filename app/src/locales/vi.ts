@@ -1,0 +1,344 @@
+import type { TranslationKey } from "./en";
+
+export const vi: Record<TranslationKey, string> = {
+  // Navigation & Shell
+  "nav.home": "Tổng quan",
+  "nav.remote": "Điều khiển",
+  "nav.apps": "Ứng dụng",
+  "nav.vpn": "VPN",
+  "nav.games": "Game & Mod",
+  "nav.maintenance": "Bảo trì",
+  "nav.security": "Bảo mật",
+  "nav.terminal": "Terminal",
+  "nav.settings": "Cài đặt",
+  "nav.help": "Hướng dẫn",
+  "nav.openMenu": "Mở menu điều hướng",
+  "nav.closeMenu": "Đóng menu điều hướng",
+  "nav.loadingView": "Đang tải giao diện...",
+
+  // Header & Connection Status
+  "header.connected": "Đã kết nối",
+  "header.reconnecting": "Đang kết nối lại...",
+  "header.disconnected": "Mất kết nối",
+  "header.retry": "Thử lại",
+  "header.retryNow": "Thử lại ngay",
+  "header.disconnect": "Ngắt kết nối",
+  "header.switchDeck": "Đổi thiết bị",
+  "header.reconnectBanner":
+    "Mất kết nối tới {host}. Đang tự động kết nối lại mà vẫn giữ nguyên trạng thái làm việc...",
+  "header.batteryChargeLimit": "Đang cắm sạc (Giới hạn pin)",
+  "header.battery": "Pin",
+  "header.cpuGpuTemp": "Nhiệt độ CPU / GPU",
+  "header.ramUsage": "Dung lượng RAM",
+
+  // Common actions
+  "common.refresh": "Làm mới",
+  "common.cancel": "Hủy",
+  "common.save": "Lưu",
+  "common.delete": "Xóa",
+  "common.install": "Cài đặt",
+  "common.uninstall": "Gỡ bỏ",
+  "common.update": "Cập nhật",
+  "common.connect": "Kết nối",
+  "common.disconnect": "Ngắt kết nối",
+  "common.close": "Đóng",
+  "common.loading": "Đang tải...",
+  "common.enabled": "Đang bật",
+  "common.disabled": "Đang tắt",
+  "common.open": "Mở",
+  "common.back": "Quay lại",
+  "common.reset": "Đặt lại",
+
+  // Connection Gate
+  "gate.subtitle":
+    "Điều khiển, cài mod và bảo trì Steam Deck qua mạng LAN mà không cần thoát Gaming Mode.",
+  "gate.embeddedBadge": "Giao diện Web LAN tích hợp",
+  "gate.connectBtn": "Kết nối tới Steam Deck",
+  "gate.scanning": "Đang quét mạng LAN tìm Steam Deck...",
+  "gate.connecting": "Đang kết nối...",
+  "gate.reconnectSaved": "Kết nối lại tới {host}",
+  "gate.discoveredTitle": "Steam Deck tìm thấy trong mạng LAN",
+  "gate.noDecksFound":
+    "Không tự tìm thấy Steam Deck trong mạng LAN. Hãy kiểm tra deck-agent đang chạy hoặc nhập địa chỉ thủ công bên dưới.",
+  "gate.manualToggle": "Nhập địa chỉ & cổng thủ công",
+  "gate.hostLabel": "Địa chỉ Deck (host:port)",
+  "gate.hostPlaceholder": "steamdeck.local:39420 hoặc 192.168.1.50:39420",
+  "gate.pairTitle": "Ghép đôi với Steam Deck",
+  "gate.pairDesc":
+    "Nhập mã PIN 6 số đã cấu hình trên {host} để cấp quyền cho thiết bị này.",
+  "gate.pinPlaceholder": "Mã PIN 6 số",
+  "gate.pairBtn": "Ghép đôi & Kết nối",
+  "gate.pairing": "Đang ghép đôi...",
+  "gate.rateLimited":
+    "Nhập sai quá nhiều lần. Vui lòng thử lại sau {seconds}s.",
+  "gate.setupToggle": "Hướng dẫn cài đặt",
+  "gate.setupTitle": "Cài đặt Steam Deck lần đầu",
+  "gate.setupHint":
+    "Mở Konsole trên Steam Deck (Desktop Mode) và chạy lệnh 1 dòng bên dưới. Bạn có thể tự đặt mã PIN 6 số trong lúc cài:",
+  "gate.copy": "Sao chép",
+  "gate.copied": "Đã chép",
+  "gate.target": "Đích kết nối",
+  "gate.lockedOut": "Bị tạm khóa ({seconds}s)",
+  "gate.lastConnected": "Kết nối gần nhất",
+  "gate.foundOnLan": "Tìm thấy trong mạng LAN",
+  "gate.foundNamedOnLan": "Đã tìm thấy {name} trong mạng LAN",
+  "gate.connectToHost": "Kết nối tới {host}",
+  "gate.connectingToDeck": "Đang kết nối tới Steam Deck...",
+  "gate.autoDiscoverNeedsDesktop":
+    "Tự động quét LAN chỉ hỗ trợ trên ứng dụng Desktop (Tauri). Hãy nhập địa chỉ Deck bên dưới.",
+  "gate.pairHint":
+    "Nhập mã PIN 6 số đã thiết lập trên Deck. Quên mã PIN? Mở DeckController Info trong Gaming Mode hoặc chạy `deck-agent info` trên Deck.",
+
+  // Settings View
+  "settings.title": "Cài đặt",
+  "settings.subtitle":
+    "Tùy chỉnh ngôn ngữ, chủ đề, thông số hiển thị và hành vi kết nối.",
+  "settings.catGeneral": "Chung & Ngôn ngữ",
+  "settings.catAppearance": "Giao diện & Theme",
+  "settings.catDisplay": "Hiển thị & Thông số",
+  "settings.catConnection": "Kết nối",
+  "settings.catAbout": "Thông tin",
+  "settings.langSectionTitle": "Ngôn ngữ & Bản địa hóa",
+  "settings.langSectionDesc":
+    "Chuyển đổi ngôn ngữ giao diện ngay lập tức mà không làm gián đoạn kết nối hiện tại.",
+  "settings.interfaceLanguage": "Ngôn ngữ giao diện",
+  "settings.langNote":
+    "Nhật ký hệ thống (journalctl), đầu ra Terminal và mã lỗi gốc từ SteamOS được giữ nguyên tiếng Anh để chẩn đoán chính xác.",
+  "settings.appearanceSectionTitle": "Giao diện & Chủ đề (Theme)",
+  "settings.appearanceSectionDesc":
+    "Chọn bảng màu chủ đề và màu nhấn tùy chọn cho toàn bộ ứng dụng.",
+  "settings.themeLabel": "Chủ đề màu sắc",
+  "settings.themeDesc":
+    "Thay đổi màu nền, bề mặt thẻ và độ tương phản ngay lập tức không cần tải lại.",
+  "settings.themeSteamDark": "Steam Dark (Mặc định)",
+  "settings.themeOledBlack": "OLED Black (Đen thuần)",
+  "settings.themeDeckAmber": "Deck OLED Cam",
+  "settings.themeNordFrost": "Nord Frost",
+  "settings.themeCleanLight": "Sáng (Clean Light)",
+  "settings.accentLabel": "Màu nhấn (Accent)",
+  "settings.accentDesc":
+    "Dùng màu mặc định của chủ đề hoặc chọn màu nhấn riêng theo sở thích.",
+  "settings.accentAuto": "Mặc định chủ đề",
+  "settings.displaySectionTitle": "Hiển thị & Thông số hệ thống",
+  "settings.displaySectionDesc":
+    "Cấu hình đơn vị nhiệt độ và tần suất cập nhật thông số phần cứng trên thanh trạng thái.",
+  "settings.tempUnitLabel": "Đơn vị nhiệt độ",
+  "settings.tempUnitDesc":
+    "Áp dụng cho thanh thông số trên cùng, bảng nhiệt độ ở Tổng quan và cảnh báo sức khỏe.",
+  "settings.celsius": "Độ C (°C)",
+  "settings.fahrenheit": "Độ F (°F)",
+  "settings.pollIntervalLabel": "Chu kỳ cập nhật thông số",
+  "settings.pollIntervalDesc":
+    "Tần suất thanh trạng thái cập nhật pin, nhiệt độ CPU/GPU và RAM.",
+  "settings.seconds": "{n} giây",
+  "settings.connectionSectionTitle": "Kết nối & Bảo mật",
+  "settings.connectionSectionDesc":
+    "Kiểm soát hành vi tự động kết nối khi mở app và quản lý thiết bị đã ghép đôi.",
+  "settings.autoConnectLabel": "Tự động kết nối khi mở ứng dụng",
+  "settings.autoConnectDesc":
+    "Tự động kết nối lại với Steam Deck đã ghép đôi gần nhất ngay khi khởi chạy.",
+  "settings.manageSecurityLabel": "Thiết bị đã ghép đôi & Mã PIN",
+  "settings.manageSecurityDesc":
+    "Đổi mã PIN ghép đôi, xem danh sách thiết bị được phép hoặc thu hồi quyền truy cập.",
+  "settings.openSecurityBtn": "Mở Bảo mật",
+  "settings.aboutSectionTitle": "Thông tin SteamDeck Controller",
+  "settings.appVersion": "Phiên bản ứng dụng",
+  "settings.runtimeMode": "Chế độ chạy",
+  "settings.runtimeTauri": "Ứng dụng Desktop (Tauri)",
+  "settings.runtimeWeb": "Giao diện Web LAN tích hợp",
+  "settings.connectedHost": "Địa chỉ đang kết nối",
+  "settings.repository": "Mã nguồn GitHub",
+  "settings.resetDefaults": "Khôi phục mặc định",
+  "settings.savedNotice":
+    "Các thiết lập được tự động lưu cục bộ trên thiết bị này.",
+
+  // Health Insights
+  "insights.storageCriticalTitle": "Bộ nhớ sắp đầy nghiêm trọng trên {label}",
+  "insights.storageCriticalSummary":
+    "Chỉ còn {free} ({pct}%) trống trên {label}. SteamOS và shader cache có thể lỗi khi cập nhật.",
+  "insights.storageCriticalAction":
+    "Dọn dẹp compatdata/shadercache mồ côi hoặc gỡ bớt game không dùng.",
+  "insights.openMaintenance": "Mở Bảo trì",
+  "insights.storageWarnTitle": "{label} đang dần đầy",
+  "insights.storageWarnSummary": "Còn trống {free} ({pct}%) trên tổng {total}.",
+  "insights.storageWarnAction":
+    "Kiểm tra phân bổ bộ nhớ và dọn các Proton prefix thừa.",
+  "insights.inspectStorage": "Xem bộ nhớ",
+  "insights.batteryWearTitle": "Phát hiện chai pin (còn {pct}% sức khỏe)",
+  "insights.batteryWearSummaryExact":
+    "Dung lượng sạc đầy hiện tại là {full} Wh so với thiết kế {design} Wh.",
+  "insights.batteryWearSummaryFallback":
+    "Dung lượng sạc đầy đã giảm dưới 80% so với dung lượng thiết kế ban đầu.",
+  "insights.batteryWearAction":
+    "Tránh để máy ở 100% pin trong môi trường nóng, hoặc hiệu chuẩn lại pin nếu phần trăm nhảy bất thường.",
+  "insights.batteryWarmTitle": "Nhiệt độ pin khá cao ({temp})",
+  "insights.batteryWarmCharging":
+    "Nhiệt độ pin cao khi đang sạc sẽ làm giảm tuổi thọ cell pin nhanh hơn.",
+  "insights.batteryWarmIdle":
+    "Nhiệt độ pin đang cao hơn ngưỡng hoạt động bình thường.",
+  "insights.batteryWarmAction":
+    "Đảm bảo khe hút gió mặt lưng thông thoáng và tránh đặt máy lên bề mặt mềm (chăn, gối).",
+  "insights.batteryLowTitle": "Pin yếu ({pct}%)",
+  "insights.batteryLowSummary": "Steam Deck sắp hết pin khi chưa cắm sạc.",
+  "insights.batteryLowAction":
+    "Cắm sạc USB-C PD trước khi cập nhật Flatpak lớn hoặc cài đặt mod.",
+  "insights.thermalCriticalTitle": "Nhiệt độ APU rất cao ({temp})",
+  "insights.thermalCriticalSummary": "CPU {cpu} / GPU {gpu}{fan}.",
+  "insights.thermalCriticalAction":
+    "Kiểm tra bụi ở khe tản nhiệt hoặc giảm giới hạn TDP trong Quick Access của SteamOS.",
+  "insights.openTerminal": "Mở Terminal",
+  "insights.thermalWarnTitle": "Nhiệt độ APU tăng cao ({temp})",
+  "insights.thermalWarnSummary": "CPU {cpu} / GPU {gpu} dưới mức tải hiện tại.",
+  "insights.thermalWarnAction":
+    "Theo dõi tốc độ quạt và kiểm tra luồng gió nếu nhiệt độ tiếp tục tăng.",
+  "insights.nvmeHotTitle": "SSD NVMe đang nóng ({temp})",
+  "insights.nvmeHotSummary":
+    "Nhiệt độ ổ SSD trong máy đang tiệm cận ngưỡng giảm xung bảo vệ.",
+  "insights.nvmeHotAction":
+    "Để máy hạ nhiệt sau khi tải game lớn hoặc truyền nhiều dữ liệu liên tục.",
+  "insights.ramHighTitle": "Mức sử dụng RAM cao ({pct}%)",
+  "insights.ramHighSummary": "Đang dùng {used} GB trên tổng {total} GB.",
+  "insights.ramHighAction":
+    "Đóng bớt ứng dụng chạy nền hoặc tab trình duyệt để tránh crash game do tràn RAM.",
+  "insights.gpuErrorsTitle": "Phát hiện lỗi driver GPU gần đây ({count}×)",
+  "insights.gpuErrorsAction":
+    "Kiểm tra xem game hoặc phiên bản Proton nào gây reset amdgpu; xem chi tiết log trong Terminal.",
+  "insights.inspectTerminal": "Kiểm tra trong Terminal",
+  "insights.storageErrorsTitle":
+    "Phát hiện lỗi đọc/ghi bộ nhớ hoặc thẻ microSD ({count}×)",
+  "insights.storageErrorsAction":
+    "Sao lưu save game quan trọng và kiểm tra sức khỏe thẻ microSD hoặc hệ thống tệp.",
+  "insights.checkStorage": "Kiểm tra bộ nhớ",
+  "insights.oomEventsTitle": "Ghi nhận sự kiện tràn bộ nhớ OOM ({count}×)",
+  "insights.oomEventsAction":
+    "Giảm chất lượng texture trong game hoặc kiểm tra swap trên SteamOS.",
+  "insights.thermalLogsTitle": "Ghi nhận cảnh báo quá nhiệt ({count}×)",
+  "insights.thermalLogsAction":
+    "Kiểm tra tốc độ quạt và vệ sinh khe hút gió nếu máy thường xuyên bị giảm xung.",
+  "insights.healthyTitle": "Steam Deck đang hoạt động ổn định",
+  "insights.healthySummary":
+    "Dung lượng trống, sức khỏe pin, nhiệt độ và nhật ký hệ thống gần đây đều nằm trong ngưỡng bình thường.",
+  "insights.healthyAction":
+    "Bạn có thể xuất Diagnostics Snapshot (JSON) bất kỳ lúc nào để lưu mốc theo dõi hoặc phân tích lỗi.",
+
+  // Home View
+  "home.title": "Tổng quan thiết bị",
+  "home.loadingDiagnostics": "Đang tải thông số chẩn đoán Steam Deck...",
+  "home.updateRequired": "Cần cập nhật deck-agent để dùng Tổng quan",
+  "home.unableToLoad": "Không thể tải dữ liệu tổng quan",
+  "home.goToRemote": "Mở Điều khiển",
+  "home.exportSnapshot": "Xuất JSON",
+  "home.exportTooltip":
+    "Xuất Diagnostics Snapshot (JSON) để chẩn đoán lỗi hoặc dùng với AI Advisor",
+  "home.refreshTooltip": "Làm mới chẩn đoán",
+  "home.vpnOff": "VPN Tắt",
+  "home.storageBtn": "Bộ nhớ",
+  "home.healthInsights": "Đánh giá sức khỏe Deck",
+  "home.localDiagnosticsBadge": "Chẩn đoán cục bộ · Sẵn sàng AI",
+  "home.tipPrefix": "Gợi ý: ",
+  "home.inspect": "Kiểm tra",
+  "home.batteryPower": "Pin & Nguồn điện",
+  "home.healthPct": "{pct}% Sức khỏe",
+  "home.healthNa": "Chưa rõ pin",
+  "home.powerDraw": "Công suất",
+  "home.cycleCount": "Số chu kỳ sạc",
+  "home.capacity": "Dung lượng",
+  "home.batteryTemp": "Nhiệt độ pin",
+  "home.batteryStatusLimit": "Đang cắm sạc (Giới hạn pin)",
+  "home.batteryStatusFull": "Đang cắm sạc (Đầy)",
+  "home.batteryStatusCharging": "Đang sạc",
+  "home.batteryStatusDischarging": "Đang dùng pin",
+  "home.batteryStatusUnknown": "Không rõ",
+  "home.thermalsFan": "Nhiệt độ & Quạt",
+  "home.loadAvg": "Tải hệ thống",
+  "home.hideSensors": "Ẩn cảm biến hwmon",
+  "home.showSensors": "Hiện tất cả cảm biến hwmon ({count})",
+  "home.memoryStorage": "RAM & Bộ nhớ",
+  "home.cleanup": "Dọn dẹp",
+  "home.freeSpace": "Trống {size}",
+  "home.gamesHighlights": "Thư viện game nổi bật",
+  "home.installedCount": "{count} đã cài",
+  "home.recentGames": "Chơi gần đây",
+  "home.mostPlayed": "Chơi nhiều nhất",
+  "home.allGames": "Tất cả game",
+  "home.noGamesFound": "Không tìm thấy game Steam nào đã cài.",
+  "home.noPlaytime": "Chưa ghi nhận giờ chơi",
+  "home.notableLogs": "Nhật ký hệ thống đáng chú ý (7 ngày qua)",
+  "home.logsScannedBadge": "{notable} nổi bật · đã quét {scanned} ({source})",
+  "home.noNotableLogs":
+    "Không có lỗi hệ thống hay cảnh báo phần cứng đáng chú ý nào trong 7 ngày qua.",
+  "home.disconnected":
+    "Kết nối tới Steam Deck để xem thông số chẩn đoán trực tiếp.",
+
+  // Remote Input View
+  "remote.title": "Điều khiển từ xa",
+  "remote.subtitle":
+    "Gõ phím trực tiếp, dán nội dung clipboard hoặc điều khiển chuột và nút Deck ngay trong Gaming Mode.",
+  "remote.mouseControl": "Điều khiển chuột",
+  "remote.pasteSend": "Dán & Gửi",
+  "remote.deckControls": "Phím ảo Steam Deck",
+
+  // Apps View
+  "apps.title": "Ứng dụng & Trình khởi chạy",
+  "apps.subtitle":
+    "Cài ứng dụng Flathub hoặc thêm AppImage thành Non-Steam Game mà không cần rời Gaming Mode.",
+
+  // VPN View
+  "vpn.title": "OpenVPN & VPN Gate",
+  "vpn.subtitle":
+    "Nhập hồ sơ .ovpn và bật/tắt kết nối VPN ngay trong Gaming Mode.",
+
+  // Games & Mods View
+  "games.title": "Game & Mod",
+  "games.subtitle":
+    "Quản lý game Steam & Non-Steam, Launch Options, cấu hình mod và bản Việt hóa có sao lưu tự động.",
+
+  // Maintenance View
+  "maintenance.title": "Bộ nhớ & Bảo trì",
+  "maintenance.subtitle":
+    "Xem chi tiết dung lượng SSD/microSD và dọn dẹp an toàn thư mục compatdata, shadercache thừa.",
+
+  // Security View
+  "security.title": "Bảo mật & Quyền truy cập",
+  "security.subtitle":
+    "Quản lý mã PIN ghép đôi, thiết bị được phép, kiểm tra mức độ phơi bày trên SteamOS và nhật ký bảo mật.",
+  "security.pairingLockTitle": "Khóa ghép đôi (Chế độ Wi-Fi công cộng)",
+  "security.pairingLockDesc":
+    "Tạm chặn toàn bộ yêu cầu ghép đôi bằng PIN mới nhưng vẫn giữ các thiết bị đã ghép đôi hoạt động.",
+  "security.pairingLockedBadge": "Đang khóa",
+  "security.pairingOpenBadge": "Đang mở",
+  "security.revokeOthersBtn": "Thu hồi mọi thiết bị khác",
+  "security.revokeOthersConfirmTitle": "Thu hồi tất cả thiết bị khác?",
+  "security.revokeOthersConfirmDesc":
+    "Hành động này sẽ ngắt kết nối ngay lập tức {count} thiết bị khác và vô hiệu hóa token của chúng. Phiên hiện tại của bạn vẫn giữ nguyên.",
+  "security.revokeOthersSuccess": "Đã thu hồi {count} thiết bị khác.",
+  "security.exposureTitle": "Kiểm tra phơi bày hệ thống (Exposure Check)",
+  "security.exposureDesc":
+    "Trạng thái trực tiếp của dịch vụ SSH, khóa rootfs SteamOS và các cổng mạng đang mở.",
+  "security.sshdStatus": "Dịch vụ SSH (sshd)",
+  "security.sshdActive": "Đang chạy (Active)",
+  "security.sshdInactive": "Đã tắt",
+  "security.steamosReadonly": "Bảo vệ RootFS chỉ đọc (SteamOS)",
+  "security.readonlyEnabled": "Đang bảo vệ (Read-Only)",
+  "security.readonlyDisabled": "Đang mở ghi (Writable)",
+  "security.readonlyUnknown": "Không rõ",
+  "security.listeningPorts": "Các cổng đang lắng nghe ({count})",
+  "security.lanExposed": "Mạng LAN",
+  "security.localOnly": "Nội bộ",
+  "security.auditTitle": "Nhật ký bảo mật Agent (Audit Log)",
+  "security.auditDesc":
+    "Nhật ký giới hạn dung lượng ghi lại các lần ghép đôi, đổi PIN, thu hồi thiết bị, mở Terminal và dọn dẹp.",
+  "security.auditEmpty":
+    "Chưa có sự kiện bảo mật hay bảo trì nào được ghi nhận.",
+  "security.auditCount": "{count} / {max} sự kiện",
+
+  // Terminal View
+  "terminal.title": "Mini PTY Terminal",
+  "terminal.subtitle":
+    "Cửa sổ dòng lệnh tương tác trên Steam Deck qua WebSocket đã xác thực.",
+
+  // Help View
+  "help.title": "Hướng dẫn sử dụng",
+  "help.subtitle":
+    "Mọi thông tin cần thiết để kết nối, điều khiển, cài mod và bảo trì Steam Deck.",
+};

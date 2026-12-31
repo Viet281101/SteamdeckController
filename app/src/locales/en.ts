@@ -1,0 +1,342 @@
+export const en = {
+  // Navigation & Shell
+  "nav.home": "Home",
+  "nav.remote": "Remote",
+  "nav.apps": "Apps",
+  "nav.vpn": "VPN",
+  "nav.games": "Games & Mods",
+  "nav.maintenance": "Maintenance",
+  "nav.security": "Security",
+  "nav.terminal": "Terminal",
+  "nav.settings": "Settings",
+  "nav.help": "Help & Guide",
+  "nav.openMenu": "Open navigation menu",
+  "nav.closeMenu": "Close navigation menu",
+  "nav.loadingView": "Loading view...",
+
+  // Header & Connection Status
+  "header.connected": "Connected",
+  "header.reconnecting": "Reconnecting...",
+  "header.disconnected": "Disconnected",
+  "header.retry": "Retry",
+  "header.retryNow": "Retry Now",
+  "header.disconnect": "Disconnect",
+  "header.switchDeck": "Switch Deck",
+  "header.reconnectBanner":
+    "Connection to {host} lost. Attempting to reconnect automatically while preserving your workspace...",
+  "header.batteryChargeLimit": "Plugged in (Charge Limit)",
+  "header.battery": "Battery",
+  "header.cpuGpuTemp": "CPU / GPU Temperature",
+  "header.ramUsage": "RAM Usage",
+
+  // Common actions
+  "common.refresh": "Refresh",
+  "common.cancel": "Cancel",
+  "common.save": "Save",
+  "common.delete": "Delete",
+  "common.install": "Install",
+  "common.uninstall": "Uninstall",
+  "common.update": "Update",
+  "common.connect": "Connect",
+  "common.disconnect": "Disconnect",
+  "common.close": "Close",
+  "common.loading": "Loading...",
+  "common.enabled": "Enabled",
+  "common.disabled": "Disabled",
+  "common.open": "Open",
+  "common.back": "Back",
+  "common.reset": "Reset",
+
+  // Connection Gate
+  "gate.subtitle":
+    "Control, mod, and maintain your Steam Deck over LAN without leaving Gaming Mode.",
+  "gate.embeddedBadge": "Embedded LAN Web UI",
+  "gate.connectBtn": "Connect to Steam Deck",
+  "gate.scanning": "Scanning LAN for Steam Deck...",
+  "gate.connecting": "Connecting...",
+  "gate.reconnectSaved": "Reconnect to {host}",
+  "gate.discoveredTitle": "Discovered Steam Decks",
+  "gate.noDecksFound":
+    "No Steam Deck found automatically on your LAN. Make sure deck-agent is running or enter the address manually below.",
+  "gate.manualToggle": "Manual host & port",
+  "gate.hostLabel": "Deck Address (host:port)",
+  "gate.hostPlaceholder": "steamdeck.local:39420 or 192.168.1.50:39420",
+  "gate.pairTitle": "Pair with Steam Deck",
+  "gate.pairDesc":
+    "Enter the 6-digit PIN configured on {host} to authorize this device.",
+  "gate.pinPlaceholder": "6-digit PIN",
+  "gate.pairBtn": "Pair & Connect",
+  "gate.pairing": "Pairing...",
+  "gate.rateLimited": "Too many failed attempts. Try again in {seconds}s.",
+  "gate.setupToggle": "Setup guide",
+  "gate.setupTitle": "First-time Steam Deck setup",
+  "gate.setupHint":
+    "Open Konsole on your Steam Deck (Desktop Mode) and run this 1-line installer. You can pick your own 6-digit PIN during setup:",
+  "gate.copy": "Copy",
+  "gate.copied": "Copied",
+  "gate.target": "Target",
+  "gate.lockedOut": "Locked out ({seconds}s)",
+  "gate.lastConnected": "Last connected",
+  "gate.foundOnLan": "Found on LAN",
+  "gate.foundNamedOnLan": "Found {name} on LAN",
+  "gate.connectToHost": "Connect to {host}",
+  "gate.connectingToDeck": "Connecting to Steam Deck...",
+  "gate.autoDiscoverNeedsDesktop":
+    "Auto-discovery requires the Tauri desktop app. Enter your Deck address below.",
+  "gate.pairHint":
+    "Enter the 6-digit PIN from Deck setup. Forgot it? Open DeckController Info in Gaming Mode or run `deck-agent info` on your Deck.",
+
+  // Settings View
+  "settings.title": "Settings",
+  "settings.subtitle":
+    "Customize language, theme, telemetry, and connection preferences.",
+  "settings.catGeneral": "General & Language",
+  "settings.catAppearance": "Appearance",
+  "settings.catDisplay": "Telemetry & Display",
+  "settings.catConnection": "Connection",
+  "settings.catAbout": "About",
+  "settings.langSectionTitle": "Language & Localization",
+  "settings.langSectionDesc":
+    "Switch the interface language immediately without interrupting your active session.",
+  "settings.interfaceLanguage": "Interface Language",
+  "settings.langNote":
+    "System logs (journalctl), terminal output, and raw OS error messages remain in their original language for accurate debugging.",
+  "settings.appearanceSectionTitle": "Appearance & Theme",
+  "settings.appearanceSectionDesc":
+    "Pick a color theme and optional accent highlight for the interface.",
+  "settings.themeLabel": "Color Theme",
+  "settings.themeDesc":
+    "Changes background, surfaces, and contrast across the entire app immediately.",
+  "settings.themeSteamDark": "Steam Dark (Default)",
+  "settings.themeOledBlack": "OLED Black",
+  "settings.themeDeckAmber": "Deck OLED Orange",
+  "settings.themeNordFrost": "Nord Frost",
+  "settings.themeCleanLight": "Clean Light",
+  "settings.accentLabel": "Accent Color",
+  "settings.accentDesc":
+    "Use the theme's built-in accent or override with your preferred highlight color.",
+  "settings.accentAuto": "Theme Default",
+  "settings.displaySectionTitle": "Display & Telemetry",
+  "settings.displaySectionDesc":
+    "Configure how temperatures and live hardware metrics are polled and displayed.",
+  "settings.tempUnitLabel": "Temperature Unit",
+  "settings.tempUnitDesc":
+    "Applies to top status pills, Home thermals, and health alerts.",
+  "settings.celsius": "Celsius (°C)",
+  "settings.fahrenheit": "Fahrenheit (°F)",
+  "settings.pollIntervalLabel": "Telemetry Refresh Interval",
+  "settings.pollIntervalDesc":
+    "How often the top bar polls battery, CPU/GPU temperature, and RAM usage.",
+  "settings.seconds": "{n}s",
+  "settings.connectionSectionTitle": "Connection & Security",
+  "settings.connectionSectionDesc":
+    "Control startup behavior and manage paired devices on your Steam Deck.",
+  "settings.autoConnectLabel": "Auto-connect on startup",
+  "settings.autoConnectDesc":
+    "Automatically reconnect to your last paired Steam Deck when opening the app.",
+  "settings.manageSecurityLabel": "Paired Devices & PIN Security",
+  "settings.manageSecurityDesc":
+    "Rotate pairing PIN, inspect connected clients, or revoke device tokens.",
+  "settings.openSecurityBtn": "Open Security",
+  "settings.aboutSectionTitle": "About SteamDeck Controller",
+  "settings.appVersion": "App Version",
+  "settings.runtimeMode": "Runtime Mode",
+  "settings.runtimeTauri": "Tauri Desktop App",
+  "settings.runtimeWeb": "Embedded LAN Web UI",
+  "settings.connectedHost": "Connected Host",
+  "settings.repository": "GitHub Repository",
+  "settings.resetDefaults": "Reset to Defaults",
+  "settings.savedNotice": "Preferences are saved automatically on this device.",
+
+  // Health Insights
+  "insights.storageCriticalTitle": "Critically low space on {label}",
+  "insights.storageCriticalSummary":
+    "Only {free} ({pct}%) remaining on {label}. SteamOS and shader caches may fail to update.",
+  "insights.storageCriticalAction":
+    "Clean orphaned compatdata/shadercache or uninstall unused games.",
+  "insights.openMaintenance": "Open Maintenance",
+  "insights.storageWarnTitle": "{label} is filling up",
+  "insights.storageWarnSummary": "{free} ({pct}%) free out of {total}.",
+  "insights.storageWarnAction":
+    "Review storage breakdown and reclaim orphaned Proton prefixes.",
+  "insights.inspectStorage": "Inspect Storage",
+  "insights.batteryWearTitle": "Battery wear detected ({pct}% health)",
+  "insights.batteryWearSummaryExact":
+    "Full charge capacity is {full} Wh vs {design} Wh design capacity.",
+  "insights.batteryWearSummaryFallback":
+    "Full charge capacity has dropped below 80% of original design capacity.",
+  "insights.batteryWearAction":
+    "Avoid keeping the Deck at 100% under high heat, or consider battery recalibration if readings jump.",
+  "insights.batteryWarmTitle": "Battery running warm ({temp})",
+  "insights.batteryWarmCharging":
+    "Elevated battery temperature while charging accelerates long-term cell wear.",
+  "insights.batteryWarmIdle":
+    "Battery temperature is higher than typical operating range.",
+  "insights.batteryWarmAction":
+    "Ensure rear intake vents are unobstructed and avoid resting the Deck on soft surfaces.",
+  "insights.batteryLowTitle": "Low battery ({pct}%)",
+  "insights.batteryLowSummary":
+    "Steam Deck is running low on charge while unplugged.",
+  "insights.batteryLowAction":
+    "Connect a USB-C PD charger before running large Flatpak updates or mod deployments.",
+  "insights.thermalCriticalTitle": "High APU temperature ({temp})",
+  "insights.thermalCriticalSummary": "CPU {cpu} / GPU {gpu}{fan}.",
+  "insights.thermalCriticalAction":
+    "Check exhaust vents for dust buildup or lower TDP limit in SteamOS Quick Access.",
+  "insights.openTerminal": "Open Terminal",
+  "insights.thermalWarnTitle": "Elevated APU temperature ({temp})",
+  "insights.thermalWarnSummary": "CPU {cpu} / GPU {gpu} under current load.",
+  "insights.thermalWarnAction":
+    "Monitor fan RPM and verify airflow if temperatures keep climbing.",
+  "insights.nvmeHotTitle": "NVMe SSD running hot ({temp})",
+  "insights.nvmeHotSummary":
+    "Internal SSD temperature is approaching thermal throttle range.",
+  "insights.nvmeHotAction":
+    "Allow the Deck to cool after sustained large downloads or file transfers.",
+  "insights.ramHighTitle": "High RAM usage ({pct}%)",
+  "insights.ramHighSummary": "{used} GB used out of {total} GB.",
+  "insights.ramHighAction":
+    "Close background apps or browser tabs to prevent out-of-memory game crashes.",
+  "insights.gpuErrorsTitle": "GPU driver errors in recent logs ({count}×)",
+  "insights.gpuErrorsAction":
+    "Check if a specific game or Proton version triggers amdgpu resets; inspect full journal in Terminal.",
+  "insights.inspectTerminal": "Inspect in Terminal",
+  "insights.storageErrorsTitle":
+    "Storage / microSD I/O errors detected ({count}×)",
+  "insights.storageErrorsAction":
+    "Back up important saves and check microSD card health or filesystem integrity.",
+  "insights.checkStorage": "Check Storage",
+  "insights.oomEventsTitle": "Out-of-memory kills recorded ({count}×)",
+  "insights.oomEventsAction":
+    "Reduce in-game texture quality or verify swap space is enabled on SteamOS.",
+  "insights.thermalLogsTitle": "Thermal warnings logged ({count}×)",
+  "insights.thermalLogsAction":
+    "Verify fan curve and clean intake vents if throttling occurs frequently.",
+  "insights.healthyTitle": "Steam Deck looks healthy",
+  "insights.healthySummary":
+    "Storage headroom, battery health, temperatures, and recent system logs are all within normal ranges.",
+  "insights.healthyAction":
+    "Export a Diagnostics Snapshot anytime to save a baseline or feed into future AI advisor tools.",
+
+  // Home View
+  "home.title": "Home Overview",
+  "home.loadingDiagnostics": "Loading Steam Deck diagnostics...",
+  "home.updateRequired": "deck-agent Update Required for Home Dashboard",
+  "home.unableToLoad": "Unable to Load Deck Overview",
+  "home.goToRemote": "Go to Remote Input",
+  "home.exportSnapshot": "Export JSON",
+  "home.exportTooltip":
+    "Export Diagnostics Snapshot (JSON) for debugging or AI Advisor",
+  "home.refreshTooltip": "Refresh diagnostics",
+  "home.vpnOff": "VPN Off",
+  "home.storageBtn": "Storage",
+  "home.healthInsights": "Deck Health Insights",
+  "home.localDiagnosticsBadge": "Local Diagnostics · Advisor Ready",
+  "home.tipPrefix": "Tip: ",
+  "home.inspect": "Inspect",
+  "home.batteryPower": "Battery & Power",
+  "home.healthPct": "{pct}% Health",
+  "home.healthNa": "Health N/A",
+  "home.powerDraw": "Power Draw",
+  "home.cycleCount": "Cycle Count",
+  "home.capacity": "Capacity",
+  "home.batteryTemp": "Battery Temp",
+  "home.batteryStatusLimit": "Plugged in (Charge Limit)",
+  "home.batteryStatusFull": "Plugged in (Full)",
+  "home.batteryStatusCharging": "Charging",
+  "home.batteryStatusDischarging": "On Battery",
+  "home.batteryStatusUnknown": "Unknown",
+  "home.thermalsFan": "Thermals & Fan",
+  "home.loadAvg": "Load Avg",
+  "home.hideSensors": "Hide hwmon sensors",
+  "home.showSensors": "Show all hwmon sensors ({count})",
+  "home.memoryStorage": "Memory & Storage",
+  "home.cleanup": "Cleanup",
+  "home.freeSpace": "{size} free",
+  "home.gamesHighlights": "Games Library Highlights",
+  "home.installedCount": "{count} installed",
+  "home.recentGames": "Recently Played",
+  "home.mostPlayed": "Most Played",
+  "home.allGames": "All Games",
+  "home.noGamesFound": "No installed Steam games found.",
+  "home.noPlaytime": "No playtime recorded",
+  "home.notableLogs": "Notable System Logs (Last 7 Days)",
+  "home.logsScannedBadge": "{notable} notable · {scanned} scanned ({source})",
+  "home.noNotableLogs":
+    "No notable system errors or hardware warnings recorded in the last 7 days.",
+  "home.disconnected": "Connect to your Steam Deck to view live diagnostics.",
+
+  // Remote Input View
+  "remote.title": "Remote Input",
+  "remote.subtitle":
+    "Type directly, paste clipboard text, or control mouse & Deck buttons inside Gaming Mode.",
+  "remote.mouseControl": "Mouse Control",
+  "remote.pasteSend": "Paste & Send",
+  "remote.deckControls": "Virtual Deck Controls",
+
+  // Apps View
+  "apps.title": "Apps & Launchers",
+  "apps.subtitle":
+    "Install Flathub apps or deploy AppImages as Non-Steam shortcuts without leaving Gaming Mode.",
+
+  // VPN View
+  "vpn.title": "OpenVPN & VPN Gate",
+  "vpn.subtitle":
+    "Import .ovpn profiles and toggle VPN connections without leaving Gaming Mode.",
+
+  // Games & Mods View
+  "games.title": "Games & Mods",
+  "games.subtitle":
+    "Manage Steam & Non-Steam games, launch options, mod configs, and localization patches with automatic backups.",
+
+  // Maintenance View
+  "maintenance.title": "Storage & Maintenance",
+  "maintenance.subtitle":
+    "Inspect SSD/microSD usage and safely clean orphaned compatdata and shadercache folders.",
+
+  // Security View
+  "security.title": "Security & Access Control",
+  "security.subtitle":
+    "Manage pairing PIN, review authorized devices, inspect SteamOS exposure, and review the agent audit log.",
+  "security.pairingLockTitle": "Pairing Lock (Public Wi-Fi Mode)",
+  "security.pairingLockDesc":
+    "Temporarily block all new PIN pairing attempts while keeping already-paired devices connected.",
+  "security.pairingLockedBadge": "Locked",
+  "security.pairingOpenBadge": "Open",
+  "security.revokeOthersBtn": "Revoke All Other Devices",
+  "security.revokeOthersConfirmTitle": "Revoke all other paired devices?",
+  "security.revokeOthersConfirmDesc":
+    "This will immediately disconnect {count} other paired device(s) and invalidate their tokens. Your current session will remain connected.",
+  "security.revokeOthersSuccess": "Revoked {count} other paired device(s).",
+  "security.exposureTitle": "Deck Exposure Check",
+  "security.exposureDesc":
+    "Live security posture snapshot of SSH, SteamOS rootfs protection, and listening ports.",
+  "security.sshdStatus": "SSH Daemon (sshd)",
+  "security.sshdActive": "Running (Active)",
+  "security.sshdInactive": "Stopped",
+  "security.steamosReadonly": "SteamOS Read-Only RootFS",
+  "security.readonlyEnabled": "Protected (Read-Only)",
+  "security.readonlyDisabled": "Writable (Unlocked)",
+  "security.readonlyUnknown": "Unknown",
+  "security.listeningPorts": "Listening Ports ({count})",
+  "security.lanExposed": "LAN",
+  "security.localOnly": "Local",
+  "security.auditTitle": "Agent Audit Log",
+  "security.auditDesc":
+    "Bounded local log of pairing attempts, PIN changes, revocations, terminal opens, and cleanups.",
+  "security.auditEmpty":
+    "No security or maintenance audit events recorded yet.",
+  "security.auditCount": "{count} / {max} events",
+
+  // Terminal View
+  "terminal.title": "Mini PTY Terminal",
+  "terminal.subtitle":
+    "Interactive shell on your Steam Deck over authenticated WebSocket.",
+
+  // Help View
+  "help.title": "Help & Quick Guide",
+  "help.subtitle":
+    "Everything you need to connect, control, mod, and maintain your Steam Deck.",
+} as const;
+
+export type TranslationKey = keyof typeof en;

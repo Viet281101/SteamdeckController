@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
-:root {
+:root,
+:root[data-theme="steam-dark"] {
+  color-scheme: dark;
   --bg-base: #0b0e14;
   --bg-surface: #131822;
   --bg-elevated: #1b2230;
@@ -18,6 +20,82 @@
   --font-mono:
     "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
     monospace;
+}
+
+:root[data-theme="oled-black"] {
+  color-scheme: dark;
+  --bg-base: #000000;
+  --bg-surface: #0a0c10;
+  --bg-elevated: #141820;
+  --text-primary: #f8fafc;
+  --text-muted: #8b95a5;
+  --accent-primary: #38bdf8;
+  --border-default: #1e2430;
+  --state-error: #f87171;
+  --state-success: #4ade80;
+  --state-warning: #fbbf24;
+}
+
+:root[data-theme="deck-amber"] {
+  color-scheme: dark;
+  --bg-base: #0e0d0c;
+  --bg-surface: #171513;
+  --bg-elevated: #221f1c;
+  --text-primary: #f5f2ee;
+  --text-muted: #a1998f;
+  --accent-primary: #f97316;
+  --border-default: #2e2924;
+  --state-error: #ef4444;
+  --state-success: #22c55e;
+  --state-warning: #f59e0b;
+}
+
+:root[data-theme="nord-frost"] {
+  color-scheme: dark;
+  --bg-base: #1b1f27;
+  --bg-surface: #232833;
+  --bg-elevated: #2c3342;
+  --text-primary: #eceff4;
+  --text-muted: #9aa7bd;
+  --accent-primary: #88c0d0;
+  --border-default: #374052;
+  --state-error: #bf616a;
+  --state-success: #a3be8c;
+  --state-warning: #ebcb8b;
+}
+
+:root[data-theme="clean-light"] {
+  color-scheme: light;
+  --bg-base: #f3f6fa;
+  --bg-surface: #ffffff;
+  --bg-elevated: #e8eef6;
+  --text-primary: #0f172a;
+  --text-muted: #475569;
+  --accent-primary: #0284c7;
+  --border-default: #cbd5e1;
+  --state-error: #dc2626;
+  --state-success: #16a34a;
+  --state-warning: #d97706;
+}
+
+/* Optional accent color overrides */
+:root[data-accent="blue"] {
+  --accent-primary: #1a9fff;
+}
+:root[data-theme="clean-light"][data-accent="blue"] {
+  --accent-primary: #0284c7;
+}
+:root[data-accent="orange"] {
+  --accent-primary: #f97316;
+}
+:root[data-accent="emerald"] {
+  --accent-primary: #10b981;
+}
+:root[data-accent="violet"] {
+  --accent-primary: #8b5cf6;
+}
+:root[data-accent="rose"] {
+  --accent-primary: #f43f5e;
 }
 
 * {

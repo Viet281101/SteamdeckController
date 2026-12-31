@@ -21,6 +21,7 @@ import {
   type OrphansScanResponse,
   type StorageOverviewResponse,
 } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 
 interface MaintenanceViewProps {
   host: string;
@@ -47,6 +48,7 @@ interface MaintenanceCacheEntry {
 const maintenanceCache = new Map<string, MaintenanceCacheEntry>();
 
 export function MaintenanceView({ host, connected }: MaintenanceViewProps) {
+  const { t } = useI18n();
   const cached = maintenanceCache.get(host);
   const [storage, setStorage] = useState<StorageOverviewResponse | null>(
     () => cached?.storage ?? null,
@@ -197,12 +199,11 @@ export function MaintenanceView({ host, connected }: MaintenanceViewProps) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <HardDrive className="h-4 w-4 text-[var(--accent-primary)]" />
-            Maintenance & Storage
+            {t("maintenance.title")}
           </CardTitle>
         </CardHeader>
         <CardContent className="text-sm text-[var(--text-muted)]">
-          Connect to your Steam Deck to inspect SSD / microSD storage and clean
-          orphaned compatdata or shader caches.
+          {t("maintenance.subtitle")}
         </CardContent>
       </Card>
     );
@@ -214,7 +215,7 @@ export function MaintenanceView({ host, connected }: MaintenanceViewProps) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-            Storage & Orphaned Data Maintenance
+            {t("maintenance.title")}
           </h2>
           {orphansData && (
             <Badge variant="default" className="text-[11px]">
