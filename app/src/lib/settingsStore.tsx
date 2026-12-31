@@ -15,20 +15,17 @@ export type ThemeId =
   "steam-dark" | "oled-black" | "deck-amber" | "nord-frost" | "clean-light";
 export type AccentId =
   "auto" | "blue" | "orange" | "emerald" | "violet" | "rose";
-export type FontScaleId = "sm" | "md" | "lg" | "xl";
 
-const FONT_SCALE_PCT: Record<FontScaleId, string> = {
-  sm: "90%",
-  md: "100%",
-  lg: "110%",
-  xl: "120%",
-};
+export const MIN_FONT_SCALE = 80;
+export const MAX_FONT_SCALE = 130;
+export const DEFAULT_FONT_SCALE = 100;
 
 export interface AppSettings {
   language: Language;
   theme: ThemeId;
   accent: AccentId;
-  fontScale: FontScaleId;
+  /** Root font-size percentage (80..130, step 5). */
+  fontScale: number;
   tempUnit: TempUnit;
   telemetryIntervalMs: TelemetryIntervalMs;
   autoConnect: boolean;
@@ -40,7 +37,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   language: "en",
   theme: "steam-dark",
   accent: "auto",
-  fontScale: "md",
+  fontScale: DEFAULT_FONT_SCALE,
   tempUnit: "c",
   telemetryIntervalMs: 5000,
   autoConnect: true,
@@ -71,8 +68,22 @@ function isValidAccent(v: unknown): v is AccentId {
   );
 }
 
-function isValidFontScale(v: unknown): v is FontScaleId {
-  return v === "sm" || v === "md" || v === "lg" || v === "xl";
+function normalizeFontScale(v: unknown): number {
+  if (typeof v === "number" && Number.isFinite(v)) {
+    return Math.min(MAX_FONT_SCALE, Math.max(MIN_FONT_SCALE, Math.round(v)));
+  }
+  switch (v) {
+    case "sm":
+      return 90;
+    case "md":
+      return 100;
+    case "lg":
+      return 110;
+    case "xl":
+      return 120;
+    default:
+      return DEFAULT_FONT_SCALE;
+  }
 }
 
 function isValidTempUnit(v: unknown): v is TempUnit {
@@ -96,9 +107,7 @@ export function loadStoredSettings(): AppSettings {
       accent: isValidAccent(parsed.accent)
         ? parsed.accent
         : DEFAULT_SETTINGS.accent,
-      fontScale: isValidFontScale(parsed.fontScale)
-        ? parsed.fontScale
-        : DEFAULT_SETTINGS.fontScale,
+      fontScale: normalizeFontScale(parsed.fontScale),
       tempUnit: isValidTempUnit(parsed.tempUnit)
         ? parsed.tempUnit
         : DEFAULT_SETTINGS.tempUnit,
@@ -118,7 +127,7 @@ export function loadStoredSettings(): AppSettings {
 export function applyThemeToDocument(
   theme: ThemeId,
   accent: AccentId,
-  fontScale: FontScaleId = "md",
+  fontScale: number = DEFAULT_FONT_SCALE,
 ): void {
   const root = document.documentElement;
   root.dataset.theme = theme;
@@ -127,7 +136,8 @@ export function applyThemeToDocument(
   } else {
     root.dataset.accent = accent;
   }
-  root.style.fontSize = FONT_SCALE_PCT[fontScale] ?? "100%";
+  const clamped = normalizeFontScale(fontScale);
+  root.style.fontSize = `${clamped}%`;
 }
 
 export function formatTemperature(

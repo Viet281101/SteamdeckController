@@ -21,9 +21,11 @@ import type { NavTab } from "@/lib/activeTabStore";
 import { useI18n } from "@/lib/i18n";
 import { isEmbeddedWebUi } from "@/lib/platform";
 import {
+  DEFAULT_FONT_SCALE,
+  MAX_FONT_SCALE,
+  MIN_FONT_SCALE,
   useSettings,
   type AccentId,
-  type FontScaleId,
   type TelemetryIntervalMs,
   type TempUnit,
   type ThemeId,
@@ -385,38 +387,59 @@ export function SettingsView({ host, onNavigate }: SettingsViewProps) {
                   </div>
                 </div>
 
-                {/* Font Size / UI Scale */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+                {/* Font Size / UI Scale Slider */}
+                <div className="flex flex-wrap items-center justify-between gap-4 pt-4">
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-medium text-[var(--text-primary)]">
-                      {t("settings.fontScaleLabel")}
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium text-[var(--text-primary)]">
+                        {t("settings.fontScaleLabel")}
+                      </span>
+                      <Badge
+                        variant="default"
+                        className="font-mono text-[10px]"
+                      >
+                        {settings.fontScale}%
+                      </Badge>
+                      {settings.fontScale !== DEFAULT_FONT_SCALE && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateSettings({ fontScale: DEFAULT_FONT_SCALE })
+                          }
+                          className="text-[11px] text-[var(--accent-primary)] hover:underline cursor-pointer"
+                        >
+                          100%
+                        </button>
+                      )}
                     </div>
                     <div className="text-xs text-[var(--text-muted)]">
                       {t("settings.fontScaleDesc")}
                     </div>
                   </div>
-                  <div className="inline-flex flex-wrap rounded-lg border border-[var(--border-default)] bg-[var(--bg-base)] p-0.5">
-                    {(
-                      [
-                        { id: "sm", label: t("settings.fontScaleSm") },
-                        { id: "md", label: t("settings.fontScaleMd") },
-                        { id: "lg", label: t("settings.fontScaleLg") },
-                        { id: "xl", label: t("settings.fontScaleXl") },
-                      ] as { id: FontScaleId; label: string }[]
-                    ).map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => updateSettings({ fontScale: opt.id })}
-                        className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                          settings.fontScale === opt.id
-                            ? "bg-[var(--bg-elevated)] text-[var(--accent-primary)]"
-                            : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
+                  <div className="flex w-full items-center gap-2.5 sm:w-56">
+                    <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                      {MIN_FONT_SCALE}%
+                    </span>
+                    <input
+                      type="range"
+                      min={MIN_FONT_SCALE}
+                      max={MAX_FONT_SCALE}
+                      step={5}
+                      value={settings.fontScale}
+                      aria-label={t("settings.fontScaleLabel")}
+                      onChange={(e) =>
+                        updateSettings({ fontScale: Number(e.target.value) })
+                      }
+                      className="deck-slider flex-1"
+                      style={
+                        {
+                          "--slider-pct": `${((settings.fontScale - MIN_FONT_SCALE) / (MAX_FONT_SCALE - MIN_FONT_SCALE)) * 100}%`,
+                        } as React.CSSProperties
+                      }
+                    />
+                    <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                      {MAX_FONT_SCALE}%
+                    </span>
                   </div>
                 </div>
               </CardContent>
