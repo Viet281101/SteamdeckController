@@ -3,6 +3,7 @@ import {
   Battery,
   BatteryCharging,
   Cpu,
+  Film,
   Gamepad2,
   HardDrive,
   HelpCircle,
@@ -43,6 +44,7 @@ const NAV_ITEMS: {
   { id: "apps", labelKey: "nav.apps", icon: Package },
   { id: "vpn", labelKey: "nav.vpn", icon: Shield },
   { id: "games", labelKey: "nav.games", icon: Wrench },
+  { id: "recordings", labelKey: "nav.recordings", icon: Film },
   { id: "maintenance", labelKey: "nav.maintenance", icon: HardDrive },
   { id: "security", labelKey: "nav.security", icon: Lock },
   { id: "terminal", labelKey: "nav.terminal", icon: Terminal },
@@ -74,6 +76,13 @@ const MemoGamesModsView = memo(
   lazy(() =>
     import("@/components/GamesModsView").then((m) => ({
       default: m.GamesModsView,
+    })),
+  ),
+);
+const MemoRecordingsView = memo(
+  lazy(() =>
+    import("@/components/RecordingsView").then((m) => ({
+      default: m.RecordingsView,
     })),
   ),
 );
@@ -674,6 +683,21 @@ export function App() {
                   connected={isConnected}
                   initialSelectedAppId={selectedGameAppId}
                 />
+              </Suspense>
+            </div>
+          )}
+
+          {visitedTabs.has("recordings") && (
+            <div
+              aria-hidden={activeTab !== "recordings"}
+              className={`absolute inset-0 overflow-y-auto p-4 [contain:strict] ${
+                activeTab === "recordings"
+                  ? "visible z-10"
+                  : "invisible pointer-events-none z-0"
+              }`}
+            >
+              <Suspense fallback={<TabLoadingFallback />}>
+                <MemoRecordingsView host={deck.host} connected={isConnected} />
               </Suspense>
             </div>
           )}

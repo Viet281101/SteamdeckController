@@ -1296,3 +1296,115 @@ export async function downloadGameSaveBackup(
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
+
+export interface SteamRecordingItem {
+  id: string;
+  app_id: string;
+  game_name: string;
+  kind: "clip" | "background" | string;
+  created_at: number;
+  duration_secs: number | null;
+  size_bytes: number;
+  has_thumbnail: boolean;
+}
+
+export interface ExportedClipItem {
+  filename: string;
+  size_bytes: number;
+  created_at: number;
+}
+
+export interface RecordingsListResponse {
+  ffmpeg_available: boolean;
+  clips: SteamRecordingItem[];
+  exports: ExportedClipItem[];
+}
+
+export function listRecordings(host: string): Promise<RecordingsListResponse> {
+  return apiRequest<RecordingsListResponse>(host, "/api/recordings");
+}
+
+export function triggerRecordingHotkey(
+  host: string,
+  action: "toggle_record" | "save_clip",
+): Promise<{ triggered: boolean; action: string; shortcut: string }> {
+  return apiRequest<{ triggered: boolean; action: string; shortcut: string }>(
+    host,
+    "/api/recordings/trigger",
+    {
+      method: "POST",
+      body: JSON.stringify({ action }),
+    },
+  );
+}
+
+export function exportRecordingMp4(
+  host: string,
+  id: string,
+  options?: {
+    startSecs?: number;
+    endSecs?: number;
+    editorCompatible?: boolean;
+  },
+): Promise<{ export: ExportedClipItem; editor_compatible: boolean }> {
+  return apiRequest<{ export: ExportedClipItem; editor_compatible: boolean }>(
+    host,
+    `/api/recordings/${encodeURIComponent(id)}/export`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        start_secs: options?.startSecs ?? null,
+        end_secs: options?.endSecs ?? null,
+        editor_compatible: options?.editorCompatible ?? true,
+      }),
+    },
+  );
+}
+
+export function deleteExportedMp4(
+  host: string,
+  filename: string,
+): Promise<{ deleted: boolean; filename: string }> {
+  return apiRequest<{ deleted: boolean; filename: string }>(
+    host,
+    `/api/recordings/exports/${encodeURIComponent(filename)}`,
+    { method: "DELETE" },
+  );
+}
+
+export function getRecordingThumbnailUrl(host: string, id: string): string {
+  const token = getSavedToken();
+  const qs = token ? `?token=${encodeURIComponent(token)}` : "";
+  return `http://${host}/api/recordings/${encodeURIComponent(id)}/thumbnail${qs}`;
+}
+
+export function getExportedMp4Url(host: string, filename: string): string {
+  const token = getSavedToken();
+  const qs = token ? `?token=${encodeURIComponent(token)}` : "";
+  return `http://${host}/api/recordings/exports/${encodeURIComponent(filename)}${qs}`;
+}
+
+export async function downloadExportedMp4(
+  host: string,
+  filename: string,
+): Promise<void> {
+  const token = getSavedToken();
+  const res = await fetch(
+    `http://${host}/api/recordings/exports/${encodeURIComponent(filename)}`,
+    {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`Download failed (HTTP ${res.status})`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}

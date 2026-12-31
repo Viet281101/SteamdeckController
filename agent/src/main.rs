@@ -11,6 +11,7 @@ mod mods;
 mod overview;
 mod protocol;
 mod proton;
+mod recordings;
 mod saves;
 mod scanner;
 mod security;
@@ -117,6 +118,23 @@ async fn main() -> Result<()> {
         .route("/api/proton/releases", get(proton::list_ge_proton_releases))
         .route("/api/proton/install", post(proton::install_ge_proton))
         .route("/api/proton/{name}", delete(proton::delete_proton_tool))
+        .route("/api/recordings", get(recordings::list_recordings))
+        .route(
+            "/api/recordings/trigger",
+            post(recordings::trigger_recording_hotkey),
+        )
+        .route(
+            "/api/recordings/{id}/thumbnail",
+            get(recordings::get_recording_thumbnail),
+        )
+        .route(
+            "/api/recordings/{id}/export",
+            post(recordings::export_recording_mp4),
+        )
+        .route(
+            "/api/recordings/exports/{filename}",
+            get(recordings::stream_exported_mp4).delete(recordings::delete_exported_mp4),
+        )
         .route("/api/games", get(games::list_games))
         .route("/api/games/{app_id}/artwork", get(games::get_game_artwork))
         .route(

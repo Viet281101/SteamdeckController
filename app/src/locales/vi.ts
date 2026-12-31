@@ -7,6 +7,7 @@ export const vi: Record<TranslationKey, string> = {
   "nav.apps": "Ứng dụng",
   "nav.vpn": "VPN",
   "nav.games": "Game & Mod",
+  "nav.recordings": "Quay Clip",
   "nav.maintenance": "Bảo trì",
   "nav.security": "Bảo mật",
   "nav.terminal": "Terminal",
@@ -401,4 +402,30 @@ export const vi: Record<TranslationKey, string> = {
   "help.title": "Hướng dẫn sử dụng",
   "help.subtitle":
     "Mọi thông tin cần thiết để kết nối, điều khiển, cài mod và bảo trì Steam Deck.",
+
+  // Recordings View (Approach A: Steam Native Recording Companion)
+  "rec.title": "Quay Gameplay & Xuất Clip",
+  "rec.subtitle":
+    "Bật/tắt Steam Game Recording từ xa, cắt nhanh highlight ngay trên Deck và xuất file .mp4 chuẩn dựng phim (Adobe Premiere, Kdenlive, CapCut).",
+  "rec.toggleRecord": "Bắt đầu / Dừng quay (Ctrl+F11)",
+  "rec.saveClip": "Lưu Clip (Ctrl+F12)",
+  "rec.ffmpegReady": "Sẵn sàng ffmpeg",
+  "rec.ffmpegMissing": "Chưa có ffmpeg",
+  "rec.steamClipsTitle": "Bản ghi từ Steam Game Recording",
+  "rec.noClips":
+    "Chưa tìm thấy bản ghi Steam Game Recording nào. Hãy bật Game Recording trong cài đặt SteamOS rồi bấm Bắt đầu quay hoặc Lưu Clip.",
+  "rec.exportsTitle": "Clip .mp4 đã xuất (Sẵn sàng dựng phim)",
+  "rec.noExports":
+    "Chưa có file .mp4 nào được xuất. Chọn một bản ghi Steam phía trên để cắt và xuất.",
+  "rec.trimExportBtn": "Cắt & Xuất .mp4",
+  "rec.startSecs": "Bắt đầu (giây)",
+  "rec.endSecs": "Kết thúc (giây)",
+  "rec.editorCompatible":
+    "Chuẩn dựng phim CFR .mp4 (H.264 yuv420p + AAC — Premiere / Kdenlive / CapCut)",
+  "rec.exportNow": "Xuất .mp4",
+  "rec.exporting": "Đang xuất...",
+  "rec.preview": "Xem thử",
+  "rec.downloadMp4": "Tải .mp4",
+  "rec.approachNote":
+    "Hướng A (Không tốn hiệu năng Deck): Tận dụng bộ mã hóa phần cứng AMD VCN có sẵn của SteamOS. Trình quay độc lập (gpu-screen-recorder) sẽ là tùy chọn mở rộng sau.",
 };

@@ -5,6 +5,7 @@ export const en = {
   "nav.apps": "Apps",
   "nav.vpn": "VPN",
   "nav.games": "Games & Mods",
+  "nav.recordings": "Clips",
   "nav.maintenance": "Maintenance",
   "nav.security": "Security",
   "nav.terminal": "Terminal",
@@ -395,6 +396,32 @@ export const en = {
   "help.title": "Help & Quick Guide",
   "help.subtitle":
     "Everything you need to connect, control, mod, and maintain your Steam Deck.",
+
+  // Recordings View (Approach A: Steam Native Recording Companion)
+  "rec.title": "Gameplay Clips & Exporter",
+  "rec.subtitle":
+    "Trigger Steam Native Game Recording remotely, quick-trim highlights on your Deck, and export editor-ready .mp4 clips (Adobe Premiere, Kdenlive, CapCut).",
+  "rec.toggleRecord": "Start / Stop Record (Ctrl+F11)",
+  "rec.saveClip": "Save Clip (Ctrl+F12)",
+  "rec.ffmpegReady": "ffmpeg Ready",
+  "rec.ffmpegMissing": "ffmpeg Not Found",
+  "rec.steamClipsTitle": "Steam Game Recordings",
+  "rec.noClips":
+    "No Steam Game Recordings found yet. Enable Game Recording in SteamOS Settings and press Start / Stop Record or Save Clip.",
+  "rec.exportsTitle": "Exported .mp4 Clips (Ready to Edit)",
+  "rec.noExports":
+    "No exported .mp4 clips yet. Select a Steam recording above to trim and export.",
+  "rec.trimExportBtn": "Trim & Export .mp4",
+  "rec.startSecs": "Start (sec)",
+  "rec.endSecs": "End (sec)",
+  "rec.editorCompatible":
+    "Editor-Ready CFR .mp4 (H.264 yuv420p + AAC — Premiere / Kdenlive / CapCut)",
+  "rec.exportNow": "Export .mp4",
+  "rec.exporting": "Exporting...",
+  "rec.preview": "Preview",
+  "rec.downloadMp4": "Download .mp4",
+  "rec.approachNote":
+    "Approach A (Zero Deck Overhead): Uses SteamOS native AMD VCN Game Recording. Standalone gpu-screen-recorder support is planned as an optional future extension.",
 } as const;
 
 export type TranslationKey = keyof typeof en;

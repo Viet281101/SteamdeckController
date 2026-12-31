@@ -4,6 +4,7 @@ export type NavTab =
   | "apps"
   | "vpn"
   | "games"
+  | "recordings"
   | "maintenance"
   | "security"
   | "terminal"
