@@ -1139,3 +1139,67 @@ export async function scanUploadedFile(
   }
   return (await res.json()) as ScanReportResponse;
 }
+
+export interface InstalledProtonTool {
+  name: string;
+  path: string;
+  size_bytes: number;
+  modified_at: number;
+  is_ge_proton: boolean;
+}
+
+export interface ProtonInstalledResponse {
+  compat_dir: string;
+  tools: InstalledProtonTool[];
+}
+
+export interface ProtonReleaseItem {
+  tag_name: string;
+  published_at: string;
+  download_url: string;
+  size_bytes: number;
+  installed: boolean;
+}
+
+export interface ProtonReleasesResponse {
+  releases: ProtonReleaseItem[];
+}
+
+export interface ProtonTaskStartedResponse {
+  task_id: string;
+  tag_name: string;
+}
+
+export function listInstalledProton(
+  host: string,
+): Promise<ProtonInstalledResponse> {
+  return apiRequest<ProtonInstalledResponse>(host, "/api/proton/installed");
+}
+
+export function listGeProtonReleases(
+  host: string,
+): Promise<ProtonReleasesResponse> {
+  return apiRequest<ProtonReleasesResponse>(host, "/api/proton/releases");
+}
+
+export function installGeProton(
+  host: string,
+  tagName: string,
+  downloadUrl: string,
+): Promise<ProtonTaskStartedResponse> {
+  return apiRequest<ProtonTaskStartedResponse>(host, "/api/proton/install", {
+    method: "POST",
+    body: JSON.stringify({ tag_name: tagName, download_url: downloadUrl }),
+  });
+}
+
+export function deleteProtonTool(
+  host: string,
+  name: string,
+): Promise<{ removed: boolean; name: string }> {
+  return apiRequest<{ removed: boolean; name: string }>(
+    host,
+    `/api/proton/${encodeURIComponent(name)}`,
+    { method: "DELETE" },
+  );
+}

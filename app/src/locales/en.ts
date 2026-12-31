@@ -278,6 +278,20 @@ export const en = {
   "apps.title": "Apps & Launchers",
   "apps.subtitle":
     "Install Flathub apps or deploy AppImages as Non-Steam shortcuts without leaving Gaming Mode.",
+  "proton.title": "GE-Proton Manager",
+  "proton.subtitle":
+    "Download and manage GloriousEggroll Proton-GE releases directly in compatibilitytools.d without opening ProtonUp-Qt.",
+  "proton.installedCount": "{count} installed",
+  "proton.fetchReleases": "Check Releases",
+  "proton.installedTab": "Installed",
+  "proton.availableTab": "Available Releases",
+  "proton.noInstalled":
+    "No custom compatibility tools installed in compatibilitytools.d yet.",
+  "proton.loadReleasesHint":
+    "Click 'Check Releases' to fetch the latest GE-Proton builds from GitHub.",
+  "proton.installedBadge": "Installed",
+  "proton.restartHint":
+    "Restart Steam after installing a new GE-Proton build so it appears in game Compatibility settings.",
 
   // VPN View
   "vpn.title": "OpenVPN & VPN Gate",

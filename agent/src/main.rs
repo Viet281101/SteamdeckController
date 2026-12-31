@@ -10,6 +10,7 @@ mod mod_config;
 mod mods;
 mod overview;
 mod protocol;
+mod proton;
 mod scanner;
 mod security;
 mod shortcuts;
@@ -111,6 +112,10 @@ async fn main() -> Result<()> {
             post(files::install_appimage).layer(DefaultBodyLimit::disable()),
         )
         .route("/api/appimage/{filename}", delete(files::delete_appimage))
+        .route("/api/proton/installed", get(proton::list_installed_proton))
+        .route("/api/proton/releases", get(proton::list_ge_proton_releases))
+        .route("/api/proton/install", post(proton::install_ge_proton))
+        .route("/api/proton/{name}", delete(proton::delete_proton_tool))
         .route("/api/games", get(games::list_games))
         .route("/api/games/{app_id}/artwork", get(games::get_game_artwork))
         .route(

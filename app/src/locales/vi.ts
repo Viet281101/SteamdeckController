@@ -282,6 +282,20 @@ export const vi: Record<TranslationKey, string> = {
   "apps.title": "Ứng dụng & Trình khởi chạy",
   "apps.subtitle":
     "Cài ứng dụng Flathub hoặc thêm AppImage thành Non-Steam Game mà không cần rời Gaming Mode.",
+  "proton.title": "Quản lý GE-Proton",
+  "proton.subtitle":
+    "Tải và quản lý trực tiếp các bản Proton-GE vào compatibilitytools.d mà không cần mở ProtonUp-Qt.",
+  "proton.installedCount": "{count} đã cài",
+  "proton.fetchReleases": "Kiểm tra bản mới",
+  "proton.installedTab": "Đã cài đặt",
+  "proton.availableTab": "Bản phát hành mới",
+  "proton.noInstalled":
+    "Chưa cài công cụ tương thích nào trong compatibilitytools.d.",
+  "proton.loadReleasesHint":
+    "Nhấn 'Kiểm tra bản mới' để tải danh sách GE-Proton mới nhất từ GitHub.",
+  "proton.installedBadge": "Đã cài",
+  "proton.restartHint":
+    "Khởi động lại Steam sau khi cài bản GE-Proton mới để chọn được trong mục Compatibility của game.",
 
   // VPN View
   "vpn.title": "OpenVPN & VPN Gate",
