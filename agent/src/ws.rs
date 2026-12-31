@@ -1,7 +1,7 @@
 use crate::config::{constant_time_eq, AgentConfig};
 use crate::http_auth::HttpApiError;
 use crate::protocol::{AgentError, ClientMessage, ServerMessage};
-use crate::security::{validate_ws_origin, PairingGuard};
+use crate::security::{validate_ws_origin, AuditLog, PairingGuard};
 use crate::uinput::{InputCommand, InputHandle};
 use axum::extract::ws::{Message, WebSocket};
 use axum::extract::{ConnectInfo, State, WebSocketUpgrade};
@@ -22,6 +22,7 @@ pub struct AppState {
     pub input: InputHandle,
     pub events: broadcast::Sender<ServerMessage>,
     pub pairing_guard: Arc<Mutex<PairingGuard>>,
+    pub audit_log: Arc<Mutex<AuditLog>>,
     pub revoked_tokens: broadcast::Sender<String>,
 }
 
@@ -125,25 +126,64 @@ async fn process_message(
             }
 
             let mut cfg = state.config.write().await;
+            if cfg.pairing_locked {
+                drop(cfg);
+                warn!("blocked pairing attempt from {peer_ip} because pairing is locked");
+                state.audit_log.lock().await.record(
+                    "warning",
+                    "auth",
+                    "pairing_blocked_locked",
+                    Some(peer_ip.to_string()),
+                    format!("Blocked pairing request from '{client_name}' while Pairing Lock is enabled"),
+                );
+                return Some(
+                    AgentError::Unauthorized(
+                        "Pairing is currently locked on this Steam Deck".into(),
+                    )
+                    .to_server_message(),
+                );
+            }
+
             if !cfg.verify_pin(&pin) {
                 drop(cfg);
                 let locked = state.pairing_guard.lock().await.record_failure(peer_ip);
                 if let Some(retry_after_secs) = locked {
                     warn!("locked out pairing from {peer_ip} for {retry_after_secs}s after repeated invalid PINs");
+                    state.audit_log.lock().await.record(
+                        "critical",
+                        "auth",
+                        "pairing_lockout",
+                        Some(peer_ip.to_string()),
+                        format!("IP locked out for {retry_after_secs}s after repeated invalid pairing PINs"),
+                    );
                     return Some(AgentError::RateLimited { retry_after_secs }.to_server_message());
                 }
                 warn!("invalid pairing PIN attempt from {peer_ip}");
+                state.audit_log.lock().await.record(
+                    "warning",
+                    "auth",
+                    "pairing_failed",
+                    Some(peer_ip.to_string()),
+                    format!("Invalid pairing PIN submitted by '{client_name}'"),
+                );
                 return Some(AgentError::InvalidPin.to_server_message());
             }
 
             state.pairing_guard.lock().await.record_success(peer_ip);
+            let display_name = client_name.clone();
             match cfg.register_client(client_name, Some(peer_ip.to_string()), &state.config_path) {
                 Ok(token) => {
                     *auth_token = Some(token.clone());
-                    Some(ServerMessage::PairOk {
-                        token,
-                        device_name: cfg.device_name.clone(),
-                    })
+                    let device_name = cfg.device_name.clone();
+                    drop(cfg);
+                    state.audit_log.lock().await.record(
+                        "info",
+                        "auth",
+                        "pairing_succeeded",
+                        Some(peer_ip.to_string()),
+                        format!("Paired new device '{display_name}'"),
+                    );
+                    Some(ServerMessage::PairOk { token, device_name })
                 }
                 Err(err) => {
                     warn!("failed to persist paired client: {err}");

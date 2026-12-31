@@ -78,6 +78,8 @@ pub struct AgentConfig {
     pub device_name: String,
     pub pairing_pin: String,
     #[serde(default)]
+    pub pairing_locked: bool,
+    #[serde(default)]
     pub paired_clients: HashMap<String, PairedClientEntry>, // token -> client info
 }
 
@@ -87,6 +89,7 @@ impl Default for AgentConfig {
             port: 39420,
             device_name: default_hostname(),
             pairing_pin: generate_pin(),
+            pairing_locked: false,
             paired_clients: HashMap::new(),
         }
     }
@@ -242,6 +245,43 @@ impl AgentConfig {
         Ok(Some(token))
     }
 
+    /// Revokes all paired clients except the caller's `current_token`.
+    /// Returns a list of `(revoked_token, client_name)` pairs.
+    pub fn revoke_other_clients(
+        &mut self,
+        current_token: &str,
+        path: &Path,
+    ) -> Result<Vec<(String, String)>> {
+        let to_remove: Vec<(String, String)> = self
+            .paired_clients
+            .iter()
+            .filter(|(token, _)| !constant_time_eq(token.as_bytes(), current_token.as_bytes()))
+            .map(|(token, entry)| {
+                let name = match entry {
+                    PairedClientEntry::Detailed(info) => info.name.clone(),
+                    PairedClientEntry::Legacy(name) => name.clone(),
+                };
+                (token.clone(), name)
+            })
+            .collect();
+
+        if to_remove.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        for (token, _) in &to_remove {
+            self.paired_clients.remove(token);
+        }
+        self.save(path)?;
+        Ok(to_remove)
+    }
+
+    pub fn set_pairing_locked(&mut self, locked: bool, path: &Path) -> Result<bool> {
+        self.pairing_locked = locked;
+        self.save(path)?;
+        Ok(self.pairing_locked)
+    }
+
     pub fn rotate_pin(&mut self, path: &Path) -> Result<String> {
         let new_pin = generate_pin();
         self.pairing_pin = new_pin.clone();
@@ -354,6 +394,24 @@ pairing_pin = "654321"
         assert!(cfg.set_pin("12345a", &tmp).is_err());
         assert_eq!(cfg.set_pin("888888", &tmp).unwrap(), "888888");
         assert!(cfg.verify_pin("888888"));
+
+        // Pairing lock & revoke-other-clients
+        assert!(!cfg.pairing_locked);
+        assert!(cfg.set_pairing_locked(true, &tmp).unwrap());
+        let reloaded_lock = AgentConfig::load_or_create(&tmp).unwrap();
+        assert!(reloaded_lock.pairing_locked);
+
+        let tok_a = cfg
+            .register_client("Laptop-A".into(), Some("192.168.1.10".into()), &tmp)
+            .unwrap();
+        let tok_b = cfg
+            .register_client("Phone-B".into(), Some("192.168.1.11".into()), &tmp)
+            .unwrap();
+        let removed = cfg.revoke_other_clients(&tok_a, &tmp).unwrap();
+        assert_eq!(removed.len(), 1);
+        assert_eq!(removed[0].0, tok_b);
+        assert!(cfg.is_valid_token(&tok_a));
+        assert!(!cfg.is_valid_token(&tok_b));
 
         let _ = fs::remove_file(&tmp);
     }

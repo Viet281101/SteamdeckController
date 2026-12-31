@@ -29,7 +29,7 @@ use axum::{
 };
 use config::AgentConfig;
 use mdns::MdnsAdvertiser;
-use security::PairingGuard;
+use security::{audit_log_path_for, AuditLog, PairingGuard};
 use std::net::SocketAddr;
 use std::sync::Arc;
 use tokio::sync::{broadcast, Mutex, RwLock};
@@ -65,6 +65,7 @@ async fn main() -> Result<()> {
 
     let (events, _) = broadcast::channel(128);
     let (revoked_tokens, _) = broadcast::channel(32);
+    let audit_log = AuditLog::load_or_create(audit_log_path_for(&config_path));
     let state = AppState {
         port,
         config: Arc::new(RwLock::new(cfg)),
@@ -72,6 +73,7 @@ async fn main() -> Result<()> {
         input,
         events,
         pairing_guard: Arc::new(Mutex::new(PairingGuard::default())),
+        audit_log: Arc::new(Mutex::new(audit_log)),
         revoked_tokens,
     };
 
@@ -150,11 +152,21 @@ async fn main() -> Result<()> {
         )
         .route("/api/security/clients", get(security::list_clients))
         .route(
+            "/api/security/clients/revoke-others",
+            post(security::revoke_other_clients),
+        )
+        .route(
             "/api/security/clients/{client_id}",
             delete(security::revoke_client),
         )
         .route("/api/security/pin", put(security::set_pin))
         .route("/api/security/pin/rotate", post(security::rotate_pin))
+        .route(
+            "/api/security/pairing-lock",
+            put(security::set_pairing_lock),
+        )
+        .route("/api/security/audit", get(security::get_audit_log))
+        .route("/api/security/exposure", get(security::get_deck_exposure))
         .layer(security::cors_layer(port))
         .with_state(state);
 

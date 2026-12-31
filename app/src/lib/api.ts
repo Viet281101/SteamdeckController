@@ -908,11 +908,52 @@ export interface PairedClientEntry {
 
 export interface PairedClientsResponse {
   clients: PairedClientEntry[];
+  pairing_locked?: boolean;
 }
 
 export interface RevokeClientResponse {
   revoked: boolean;
   client_id: string;
+}
+
+export interface RevokeOthersResponse {
+  revoked_count: number;
+}
+
+export interface PairingLockResponse {
+  pairing_locked: boolean;
+}
+
+export interface AuditEventEntry {
+  id: number;
+  timestamp: number;
+  severity: "info" | "warning" | "critical" | string;
+  category: string;
+  action: string;
+  actor_ip?: string | null;
+  detail: string;
+}
+
+export interface AuditLogResponse {
+  entries: AuditEventEntry[];
+  max_entries: number;
+}
+
+export interface ListeningPortEntry {
+  protocol: string;
+  address: string;
+  port: number;
+  process: string | null;
+  lan_exposed: boolean;
+}
+
+export interface DeckExposureResponse {
+  sshd_active: boolean;
+  sshd_status: string;
+  steamos_readonly: "enabled" | "disabled" | "unknown" | string;
+  pairing_locked: boolean;
+  paired_client_count: number;
+  listening_ports: ListeningPortEntry[];
 }
 
 export interface RotatePinResponse {
@@ -955,4 +996,32 @@ export function setCustomPairingPin(
     method: "PUT",
     body: JSON.stringify({ current_pin: currentPin, new_pin: newPin }),
   });
+}
+
+export function setPairingLock(
+  host: string,
+  locked: boolean,
+): Promise<PairingLockResponse> {
+  return apiRequest<PairingLockResponse>(host, "/api/security/pairing-lock", {
+    method: "PUT",
+    body: JSON.stringify({ locked }),
+  });
+}
+
+export function revokeOtherClients(
+  host: string,
+): Promise<RevokeOthersResponse> {
+  return apiRequest<RevokeOthersResponse>(
+    host,
+    "/api/security/clients/revoke-others",
+    { method: "POST" },
+  );
+}
+
+export function getSecurityAuditLog(host: string): Promise<AuditLogResponse> {
+  return apiRequest<AuditLogResponse>(host, "/api/security/audit");
+}
+
+export function getDeckExposure(host: string): Promise<DeckExposureResponse> {
+  return apiRequest<DeckExposureResponse>(host, "/api/security/exposure");
 }

@@ -474,6 +474,19 @@ pub async fn clean_orphans(
         .await
         .map_err(|e| HttpApiError::internal(format!("orphan cleanup failed: {e}")))?;
 
+    if resp.deleted_count > 0 {
+        state.audit_log.lock().await.record(
+            "warning",
+            "maintenance",
+            "orphans_cleaned",
+            None,
+            format!(
+                "Deleted {} orphaned folder(s), freed {} bytes",
+                resp.deleted_count, resp.freed_bytes
+            ),
+        );
+    }
+
     Ok(Json(resp))
 }
 
