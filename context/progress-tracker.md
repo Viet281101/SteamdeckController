@@ -4,11 +4,11 @@ Update this file after every meaningful implementation change.
 
 ## Current Phase
 
-- **Phase 5: Security Hardening, Embedded LAN Web UI & Distribution** (Complete — All Units 5.1–5.3 implemented)
+- **Phase 6: Pre-Release Hardening, Settings & i18n (`feat/phase-6`)** (In Progress — Units 6.4 & 6.2 implemented)
 
 ## Current Goal
 
-- Phase 5 complete (Units 5.1, 5.2, 5.3). Ready for end-to-end review and hardware verification on Steam Deck (`make install-agent` + `make dev` + LAN Web UI test).
+- Verify Units 6.4 (Settings Panel & Lightweight i18n `EN`/`VI`) and 6.2 (Pairing Lock, Revoke All Other Devices, Bounded Audit Log & Deck Exposure Check) on `feat/phase-6`, then perform hardware verification on Steam Deck before tagging `v0.1.0`.
 
 ## Completed
 
@@ -39,10 +39,12 @@ Update this file after every meaningful implementation change.
 - Implemented **Unit 5.1 (Security Hardening & Paired Device Management):** added per-IP PIN pairing rate limiting with exponential lockout (`RATE_LIMITED`), constant-time PIN/token verification, backward-compatible `PairedClientEntry` metadata in [`config.rs`](agent/src/config.rs), `/api/security/clients`, `DELETE /api/security/clients/{client_id}` (with immediate active `/ws` and `/ws/terminal` session revocation), `PUT /api/security/pin` & `POST /api/security/pin/rotate` (requiring `current_pin` verification via `PairingGuard`), and allowlisted CORS + WebSocket `Origin` validation in [`security.rs`](agent/src/security.rs), [`ws.rs`](agent/src/ws.rs), [`terminal.rs`](agent/src/terminal.rs), & [`main.rs`](agent/src/main.rs); added rate-limit lockout countdown in [`ConnectionGate.tsx`](app/src/components/ConnectionGate.tsx) & [`useDeckSocket.ts`](app/src/hooks/useDeckSocket.ts) and a dedicated **Security** sidebar tab ([`SecurityView.tsx`](app/src/components/SecurityView.tsx) + [`SecurityPanel.tsx`](app/src/components/SecurityPanel.tsx)).
 - Implemented **Unit 5.2 (Embedded LAN Web UI — `embed-web`):** added dual-runtime helpers (`isTauri`, `isEmbeddedWebUi`, `getDefaultDeckHost`, HTTP-safe `copyTextToClipboard` / `readTextFromClipboard`) in [`platform.ts`](app/src/lib/platform.ts), adapted [`ConnectionGate.tsx`](app/src/components/ConnectionGate.tsx), [`useDeckSocket.ts`](app/src/hooks/useDeckSocket.ts), [`AppImagePanel.tsx`](app/src/components/AppImagePanel.tsx), [`ModDeployPanel.tsx`](app/src/components/ModDeployPanel.tsx), [`VpnView.tsx`](app/src/components/VpnView.tsx), [`RemoteInputView.tsx`](app/src/components/RemoteInputView.tsx), and [`GamesModsView.tsx`](app/src/components/GamesModsView.tsx) for seamless browser & Tauri operation; embedded `app/dist/` into `deck-agent` behind `--features embed-web` via `rust-embed` in [`web_ui.rs`](agent/src/web_ui.rs) & [`main.rs`](agent/src/main.rs), and updated [`Makefile`](Makefile) & [`scripts/install-agent.sh`](scripts/install-agent.sh).
 - Implemented **Unit 5.3 (CI/CD Distribution & 1-liner Steam Deck Installer):** added GitHub Actions CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) and cross-platform Release workflow ([`.github/workflows/release.yml`](.github/workflows/release.yml) building static `deck-agent-linux-x86_64-musl` + `.sha256` with `embed-web` and Linux/Windows/macOS Tauri bundles), created SHA-256-verified 1-liner installer/uninstaller [`scripts/install-on-deck.sh`](scripts/install-on-deck.sh), and updated [`README.md`](README.md) with Quick Start & dual Desktop/Web instructions.
+- Implemented **Unit 6.4 (Settings Panel & Lightweight i18n `EN`/`VI` — Issue #11):** created `localStorage`-backed [`settingsStore.tsx`](app/src/lib/settingsStore.tsx) (`language`, `tempUnit` `°C`/`°F`, `telemetryIntervalMs`, `autoConnect`, `formatTemperature`), zero-dependency typed i18n ([`i18n.ts`](app/src/lib/i18n.ts), [`en.ts`](app/src/locales/en.ts), [`vi.ts`](app/src/locales/vi.ts)), bottom-sidebar [`SettingsView.tsx`](app/src/components/SettingsView.tsx), top-right `EN`/`VI` quick switcher in [`ConnectionGate.tsx`](app/src/components/ConnectionGate.tsx), and wired localization + temperature units across [`App.tsx`](app/src/App.tsx), [`HomeView.tsx`](app/src/components/HomeView.tsx), [`healthInsights.ts`](app/src/lib/healthInsights.ts), and primary workspace views.
+- Implemented **Unit 6.2 (Access Control Hardening, Audit Log & Deck Exposure Check — Issue #7):** added persistent `pairing_locked` & `revoke_other_clients` in [`config.rs`](agent/src/config.rs), bounded `AuditLog` (`MAX_AUDIT_ENTRIES = 200`, `0600` persistence), `PUT /api/security/pairing-lock`, `POST /api/security/clients/revoke-others`, `GET /api/security/audit`, and `GET /api/security/exposure` (`sshd`, SteamOS read-only rootfs, `ss` listening ports) in [`security.rs`](agent/src/security.rs), enforced Pairing Lock & recorded audit events across [`ws.rs`](agent/src/ws.rs), [`terminal.rs`](agent/src/terminal.rs), [`maintenance.rs`](agent/src/maintenance.rs), and [`main.rs`](agent/src/main.rs), and updated [`api.ts`](app/src/lib/api.ts), [`SecurityPanel.tsx`](app/src/components/SecurityPanel.tsx), and [`SecurityView.tsx`](app/src/components/SecurityView.tsx).
 
 ## In Progress
 
-- None — Phase 5 (Units 5.1–5.3) complete; ready for end-to-end feature review and Steam Deck hardware verification.
+- **Phase 6 (`feat/phase-6`):** Units 6.4 & 6.2 implemented and ready for review / hardware verification on Steam Deck.
 
 ## Next Up
 
@@ -59,11 +61,15 @@ Update this file after every meaningful implementation change.
    - Direct **GE-Proton** downloader/manager (`~/.steam/root/compatibilitytools.d/`).
    - Non-Steam **Save Game Backup/Restore** (evaluating Ludusavi / PCGamingWiki manifest).
    - **AI Maintenance Advisor** (LLM diagnostics over the exported Home JSON Diagnostics Snapshot + notable logs).
-4. **Release Verification:** Tag `v0.1.0` after merging PR #5 to trigger the first GitHub Release and verify `scripts/install-on-deck.sh` end-to-end.
+   - *(Exploratory / Under Evaluation)* **Gameplay Recording & Quick Clip Studio:** Remote Start/Stop recording (evaluating Steam Native Game Recording companion/exporter vs. `gpu-screen-recorder` hardware VA-API capture), LAN preview & download in editor-ready `.mp4` (`H.264 yuv420p` + `AAC` CFR for Adobe Premiere, Kdenlive, CapCut), and optional built-in **Quick Trim / Clip Cut** before downloading.
+4. **Unit 6.4 — Settings Panel & Lightweight i18n (`EN` / `VI`) *(Committed — Issue #11)*:**
+   - Compact **Settings** entry at the bottom of the sidebar (next to `Help`) backed by `localStorage` across both Tauri Desktop and Embedded Web UI (language switcher, `°C`/`°F` temperature unit, telemetry refresh interval, auto-connect toggle, App/Agent version & links).
+   - Zero-dependency typed `useI18n()` context with `en.ts` (default) and `vi.ts` covering all UI views and rule-based `healthInsights.ts` while keeping raw OS/`journalctl` logs untranslated.
+5. **Release Verification:** Tag `v0.1.0` after merging PR #5 to trigger the first GitHub Release and verify `scripts/install-on-deck.sh` end-to-end.
 
 ## Open Questions
 
-- None. All initial planning questions are resolved.
+- **Phase 6 Idea — Gameplay Recording & Quick Clip:** Evaluating whether to build a **Steam Native Recording Companion/Exporter** (zero extra Deck overhead, remuxes Steam's clips to editor-ready `.mp4`), a standalone **Remote Recorder** (`gpu-screen-recorder` via Flatpak/VA-API), or a hybrid approach with lightweight **Quick Trim** before LAN download.
 
 ## Confirmed Decisions
 
