@@ -598,26 +598,25 @@ pub async fn restart_steam(
 ) -> Result<Json<RestartSteamResponse>, HttpApiError> {
     require_bearer(&headers, &state).await?;
 
-    let spawn_res = tokio::task::spawn_blocking(|| {
-        let steam_bin = if Path::new("/usr/bin/steam").is_file() {
-            "/usr/bin/steam"
-        } else {
-            "steam"
-        };
-        std::process::Command::new(steam_bin)
-            .arg("-shutdown")
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .spawn()
-            .map_err(|e| format!("failed to launch `{steam_bin} -shutdown`: {e}"))
-    })
-    .await
-    .map_err(|e| HttpApiError::internal(format!("steam restart task failed: {e}")))?;
+    let steam_bin = if Path::new("/usr/bin/steam").is_file() {
+        "/usr/bin/steam"
+    } else {
+        "steam"
+    };
+    let mut child = tokio::process::Command::new(steam_bin)
+        .arg("-shutdown")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map_err(|e| {
+            HttpApiError::bad_request(format!("failed to launch `{steam_bin} -shutdown`: {e}"))
+        })?;
 
-    if let Err(err) = spawn_res {
-        return Err(HttpApiError::bad_request(err));
-    }
+    // Reap the spawned child process asynchronously so it never becomes a zombie.
+    tokio::spawn(async move {
+        let _ = child.wait().await;
+    });
 
     state.audit_log.lock().await.record(
         "info",

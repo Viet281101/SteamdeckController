@@ -444,19 +444,20 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
                     {item.recommended_action}
                   </p>
                 </div>
-                {item.target_tab && (
-                  <div className="flex justify-end">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="h-7 text-[11px]"
-                      onClick={() => onNavigate(item.target_tab!)}
-                    >
-                      {item.action_label ?? t("home.inspect")}
-                      <ArrowUpRight className="h-3 w-3" />
-                    </Button>
-                  </div>
-                )}
+                {item.target_tab &&
+                  (item.target_tab !== "terminal" || settings.advancedMode) && (
+                    <div className="flex justify-end">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="h-7 text-[11px]"
+                        onClick={() => onNavigate(item.target_tab!)}
+                      >
+                        {item.action_label ?? t("home.inspect")}
+                        <ArrowUpRight className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  )}
               </div>
             ))}
           </div>
