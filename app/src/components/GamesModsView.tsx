@@ -241,9 +241,9 @@ export function GamesModsView({
     <div className="flex flex-col gap-3 lg:h-[calc(100vh-84px)] lg:overflow-hidden">
       {/* Top Toolbar (always pinned on desktop) */}
       <Card className="shrink-0">
-        <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3">
-          <div className="flex min-w-[220px] flex-1 items-center gap-2">
-            <div className="relative flex-1 max-w-sm">
+        <CardContent className="flex flex-wrap items-center justify-between gap-2.5 py-3">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <div className="relative min-w-[200px] flex-1 sm:max-w-sm">
               <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-[var(--text-muted)]" />
               <Input
                 value={search}
@@ -253,7 +253,7 @@ export function GamesModsView({
               />
             </div>
 
-            <div className="flex items-center gap-1 rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] p-0.5">
+            <div className="flex flex-wrap items-center gap-1 rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] p-0.5">
               {(
                 [
                   { id: "all", label: "All" },
@@ -278,7 +278,7 @@ export function GamesModsView({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors select-none">
               <Checkbox checked={showTools} onCheckedChange={setShowTools} />
               Show Proton / Runtimes
@@ -319,7 +319,7 @@ export function GamesModsView({
       {/* Master-Detail Workspace (independent left/right scroll panes, no outer scroll conflict) */}
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12 lg:overflow-hidden">
         {/* Game List */}
-        <Card className="flex min-h-0 flex-col overflow-hidden lg:col-span-5">
+        <Card className="flex max-h-[38vh] min-h-0 flex-col overflow-hidden lg:col-span-5 lg:max-h-none">
           <CardHeader className="shrink-0 pb-2">
             <CardTitle className="flex items-center gap-2 text-sm">
               <Gamepad2 className="h-4 w-4 text-[var(--accent-primary)]" />
@@ -576,7 +576,7 @@ export function GamesModsView({
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-3">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Input
                       value={launchDraft}
                       onChange={(e) => setLaunchDraft(e.target.value)}

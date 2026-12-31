@@ -273,8 +273,8 @@ export function VpnView({ host, connected }: VpnViewProps) {
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Shield className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
             <CardTitle className="truncate">
               OpenVPN & VPN Gate Switcher
@@ -285,7 +285,7 @@ export function VpnView({ host, connected }: VpnViewProps) {
               <Badge variant="default">VPN Off</Badge>
             )}
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {connected && (
               <Button
                 size="sm"
@@ -435,8 +435,8 @@ export function VpnView({ host, connected }: VpnViewProps) {
 
           {/* Live Reachable VPN Gate Servers */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <Globe className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
                 <p className="text-xs font-medium text-[var(--text-primary)]">
                   Live VPN Gate Servers (Verified Reachable from Deck)
