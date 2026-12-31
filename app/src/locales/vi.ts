@@ -331,6 +331,32 @@ export const vi: Record<TranslationKey, string> = {
   "security.auditEmpty":
     "Chưa có sự kiện bảo mật hay bảo trì nào được ghi nhận.",
   "security.auditCount": "{count} / {max} sự kiện",
+  "security.scannerTitle": "Quét toàn vẹn & Mã độc Mod / File",
+  "security.scannerDesc":
+    "Tính mã băm SHA-256 (tự soi .exe/.dll bên trong file mod .zip) và tùy chọn tra cứu VirusTotal chỉ bằng mã hash — không tốn RAM trên Deck.",
+  "security.vtConfigured": "VirusTotal Sẵn sàng",
+  "security.vtNotConfigured": "Chưa bật VirusTotal",
+  "security.clamReady": "Có ClamAV",
+  "security.vtConfigBtn": "Khóa VirusTotal",
+  "security.vtKeyPlaceholder":
+    "Dán VirusTotal v3 API key (chỉ tra cứu mã hash)",
+  "security.vtKeyHint":
+    "Chỉ gửi mã SHA-256 lên VirusTotal — tuyệt đối không upload file gốc. Key được lưu quyền 0600 trong cấu hình deck-agent.",
+  "security.clearKey": "Xóa khóa",
+  "security.dropZoneTitle":
+    "Kéo thả file mod .zip, .exe, .dll hoặc .AppImage vào đây để quét",
+  "security.dropZoneBtn": "Chọn file",
+  "security.scanPathPlaceholder": "~/Downloads hoặc ~/Applications",
+  "security.scanPathBtn": "Quét thư mục",
+  "security.autoVtCheck": "Tự tra cứu VirusTotal",
+  "security.useClamscan": "Chạy clamscan offline",
+  "security.checkVtBtn": "Tra VT",
+  "security.vtClean": "An toàn (0/{total})",
+  "security.vtMalicious": "Nguy hiểm ({mal}/{total})",
+  "security.vtSuspicious": "Đáng ngờ ({sus}/{total})",
+  "security.vtNotFound": "Chưa có trên VT",
+  "security.noExecutablesFound":
+    "Không tìm thấy file thực thi hoặc file nén nào trong đường dẫn vừa quét.",
 
   // Terminal View
   "terminal.title": "Mini PTY Terminal",

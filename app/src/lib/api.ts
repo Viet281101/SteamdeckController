@@ -1025,3 +1025,117 @@ export function getSecurityAuditLog(host: string): Promise<AuditLogResponse> {
 export function getDeckExposure(host: string): Promise<DeckExposureResponse> {
   return apiRequest<DeckExposureResponse>(host, "/api/security/exposure");
 }
+
+export interface ScannerConfigResponse {
+  virustotal_configured: boolean;
+  clamscan_available: boolean;
+}
+
+export interface VirusTotalVerdict {
+  status: "clean" | "suspicious" | "malicious" | "not_found" | "error" | string;
+  malicious: number;
+  suspicious: number;
+  harmless: number;
+  undetected: number;
+  total_engines: number;
+  permalink: string;
+  message?: string | null;
+}
+
+export interface ScannedFileEntry {
+  name: string;
+  relative_path: string;
+  size_bytes: number;
+  sha256: string;
+  kind: "file" | "archive_member" | string;
+  virustotal?: VirusTotalVerdict | null;
+  clamscan?: string | null;
+}
+
+export interface ScanReportResponse {
+  target: string;
+  scanned_count: number;
+  truncated: boolean;
+  virustotal_configured: boolean;
+  clamscan_available: boolean;
+  entries: ScannedFileEntry[];
+}
+
+export function getScannerConfig(host: string): Promise<ScannerConfigResponse> {
+  return apiRequest<ScannerConfigResponse>(
+    host,
+    "/api/security/scanner/config",
+  );
+}
+
+export function setVirusTotalApiKey(
+  host: string,
+  apiKey: string | null,
+): Promise<ScannerConfigResponse> {
+  return apiRequest<ScannerConfigResponse>(
+    host,
+    "/api/security/scanner/virustotal",
+    {
+      method: "PUT",
+      body: JSON.stringify({ api_key: apiKey }),
+    },
+  );
+}
+
+export function lookupVirusTotalHash(
+  host: string,
+  sha256: string,
+): Promise<VirusTotalVerdict> {
+  return apiRequest<VirusTotalVerdict>(host, "/api/security/scan/hash", {
+    method: "POST",
+    body: JSON.stringify({ sha256 }),
+  });
+}
+
+export function scanDeckPath(
+  host: string,
+  path: string,
+  options?: { checkVirustotal?: boolean; useClamscan?: boolean },
+): Promise<ScanReportResponse> {
+  return apiRequest<ScanReportResponse>(host, "/api/security/scan/path", {
+    method: "POST",
+    body: JSON.stringify({
+      path,
+      check_virustotal: Boolean(options?.checkVirustotal),
+      use_clamscan: Boolean(options?.useClamscan),
+    }),
+  });
+}
+
+export async function scanUploadedFile(
+  host: string,
+  file: File,
+  options?: { checkVirustotal?: boolean; useClamscan?: boolean },
+): Promise<ScanReportResponse> {
+  const token = getSavedToken();
+  const params = new URLSearchParams();
+  if (options?.checkVirustotal) params.set("check_virustotal", "true");
+  if (options?.useClamscan) params.set("use_clamscan", "true");
+  const qs = params.toString();
+  const form = new FormData();
+  form.append("file", file, file.name);
+  const res = await fetch(
+    `http://${host}/api/security/scan/upload${qs ? `?${qs}` : ""}`,
+    {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      body: form,
+    },
+  );
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`;
+    try {
+      const err = (await res.json()) as { message?: string };
+      if (err.message) msg = err.message;
+    } catch {
+      // ignore
+    }
+    throw new Error(msg);
+  }
+  return (await res.json()) as ScanReportResponse;
+}

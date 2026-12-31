@@ -327,6 +327,30 @@ export const en = {
   "security.auditEmpty":
     "No security or maintenance audit events recorded yet.",
   "security.auditCount": "{count} / {max} events",
+  "security.scannerTitle": "Mod & File Integrity Scanner",
+  "security.scannerDesc":
+    "Compute SHA-256 hashes (including .exe/.dll inside .zip mods) and optionally check VirusTotal by hash only — zero Deck RAM overhead.",
+  "security.vtConfigured": "VirusTotal Ready",
+  "security.vtNotConfigured": "VirusTotal Off",
+  "security.clamReady": "ClamAV Ready",
+  "security.vtConfigBtn": "VirusTotal Key",
+  "security.vtKeyPlaceholder": "Paste VirusTotal v3 API key (hash lookup only)",
+  "security.vtKeyHint":
+    "Only SHA-256 hashes are sent to VirusTotal — your files are never uploaded. Stored with 0600 permissions in deck-agent config.",
+  "security.clearKey": "Clear Key",
+  "security.dropZoneTitle": "Drop a mod .zip, .exe, .dll, or .AppImage to scan",
+  "security.dropZoneBtn": "Choose File",
+  "security.scanPathPlaceholder": "~/Downloads or ~/Applications",
+  "security.scanPathBtn": "Scan Path",
+  "security.autoVtCheck": "Auto-check VirusTotal",
+  "security.useClamscan": "Run offline clamscan",
+  "security.checkVtBtn": "Check VT",
+  "security.vtClean": "Clean (0/{total})",
+  "security.vtMalicious": "Malicious ({mal}/{total})",
+  "security.vtSuspicious": "Suspicious ({sus}/{total})",
+  "security.vtNotFound": "Unknown Hash",
+  "security.noExecutablesFound":
+    "No executable or archive files found in the scanned path.",
 
   // Terminal View
   "terminal.title": "Mini PTY Terminal",

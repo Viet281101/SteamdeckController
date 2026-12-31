@@ -11,6 +11,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { MalwareScannerPanel } from "@/components/MalwareScannerPanel";
 import { SecurityPanel } from "@/components/SecurityPanel";
 import {
   getDeckExposure,
@@ -97,6 +98,13 @@ export function SecurityView({ host, connected }: SecurityViewProps) {
         host={host}
         connected={connected}
         onSecurityChanged={() => void refreshPosture()}
+      />
+
+      {/* Mod / .exe / .dll Malware & Integrity Scanner (Unit 6.1) */}
+      <MalwareScannerPanel
+        host={host}
+        connected={connected}
+        onScanComplete={() => void refreshPosture()}
       />
 
       {/* Deck Exposure Check */}

@@ -79,6 +79,8 @@ pub struct AgentConfig {
     pub pairing_pin: String,
     #[serde(default)]
     pub pairing_locked: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub virustotal_api_key: Option<String>,
     #[serde(default)]
     pub paired_clients: HashMap<String, PairedClientEntry>, // token -> client info
 }
@@ -90,6 +92,7 @@ impl Default for AgentConfig {
             device_name: default_hostname(),
             pairing_pin: generate_pin(),
             pairing_locked: false,
+            virustotal_api_key: None,
             paired_clients: HashMap::new(),
         }
     }
@@ -280,6 +283,14 @@ impl AgentConfig {
         self.pairing_locked = locked;
         self.save(path)?;
         Ok(self.pairing_locked)
+    }
+
+    pub fn set_virustotal_api_key(&mut self, api_key: Option<String>, path: &Path) -> Result<bool> {
+        self.virustotal_api_key = api_key
+            .map(|k| k.trim().to_string())
+            .filter(|k| !k.is_empty());
+        self.save(path)?;
+        Ok(self.virustotal_api_key.is_some())
     }
 
     pub fn rotate_pin(&mut self, path: &Path) -> Result<String> {

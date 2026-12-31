@@ -10,6 +10,7 @@ mod mod_config;
 mod mods;
 mod overview;
 mod protocol;
+mod scanner;
 mod security;
 mod shortcuts;
 mod steam_vdf;
@@ -167,6 +168,20 @@ async fn main() -> Result<()> {
         )
         .route("/api/security/audit", get(security::get_audit_log))
         .route("/api/security/exposure", get(security::get_deck_exposure))
+        .route(
+            "/api/security/scanner/config",
+            get(scanner::get_scanner_config),
+        )
+        .route(
+            "/api/security/scanner/virustotal",
+            put(scanner::set_virustotal_key),
+        )
+        .route(
+            "/api/security/scan/upload",
+            post(scanner::scan_uploaded_file).layer(DefaultBodyLimit::disable()),
+        )
+        .route("/api/security/scan/path", post(scanner::scan_path))
+        .route("/api/security/scan/hash", post(scanner::lookup_hash))
         .layer(security::cors_layer(port))
         .with_state(state);
 
