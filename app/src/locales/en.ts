@@ -117,6 +117,13 @@ export const en = {
   "settings.accentDesc":
     "Use the theme's built-in accent or override with your preferred highlight color.",
   "settings.accentAuto": "Theme Default",
+  "settings.fontScaleLabel": "Font Size & UI Scale",
+  "settings.fontScaleDesc":
+    "Adjust text and spacing scale to match your monitor, HiDPI laptop, or phone screen.",
+  "settings.fontScaleSm": "Small (90%)",
+  "settings.fontScaleMd": "Default (100%)",
+  "settings.fontScaleLg": "Large (110%)",
+  "settings.fontScaleXl": "XL (120%)",
   "settings.displaySectionTitle": "Display & Telemetry",
   "settings.displaySectionDesc":
     "Configure how temperatures and live hardware metrics are polled and displayed.",

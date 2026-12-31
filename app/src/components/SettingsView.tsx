@@ -23,6 +23,7 @@ import { isEmbeddedWebUi } from "@/lib/platform";
 import {
   useSettings,
   type AccentId,
+  type FontScaleId,
   type TelemetryIntervalMs,
   type TempUnit,
   type ThemeId,
@@ -332,7 +333,7 @@ export function SettingsView({ host, onNavigate }: SettingsViewProps) {
                 </div>
 
                 {/* Accent Color Swatches */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 py-4">
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-medium text-[var(--text-primary)]">
                       {t("settings.accentLabel")}
@@ -381,6 +382,41 @@ export function SettingsView({ host, onNavigate }: SettingsViewProps) {
                         </button>
                       );
                     })}
+                  </div>
+                </div>
+
+                {/* Font Size / UI Scale */}
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-medium text-[var(--text-primary)]">
+                      {t("settings.fontScaleLabel")}
+                    </div>
+                    <div className="text-xs text-[var(--text-muted)]">
+                      {t("settings.fontScaleDesc")}
+                    </div>
+                  </div>
+                  <div className="inline-flex flex-wrap rounded-lg border border-[var(--border-default)] bg-[var(--bg-base)] p-0.5">
+                    {(
+                      [
+                        { id: "sm", label: t("settings.fontScaleSm") },
+                        { id: "md", label: t("settings.fontScaleMd") },
+                        { id: "lg", label: t("settings.fontScaleLg") },
+                        { id: "xl", label: t("settings.fontScaleXl") },
+                      ] as { id: FontScaleId; label: string }[]
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => updateSettings({ fontScale: opt.id })}
+                        className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                          settings.fontScale === opt.id
+                            ? "bg-[var(--bg-elevated)] text-[var(--accent-primary)]"
+                            : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
                   </div>
                 </div>
               </CardContent>

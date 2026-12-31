@@ -9,7 +9,11 @@ import {
 import "./index.css";
 
 const initialSettings = loadStoredSettings();
-applyThemeToDocument(initialSettings.theme, initialSettings.accent);
+applyThemeToDocument(
+  initialSettings.theme,
+  initialSettings.accent,
+  initialSettings.fontScale,
+);
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

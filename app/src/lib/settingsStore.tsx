@@ -15,11 +15,20 @@ export type ThemeId =
   "steam-dark" | "oled-black" | "deck-amber" | "nord-frost" | "clean-light";
 export type AccentId =
   "auto" | "blue" | "orange" | "emerald" | "violet" | "rose";
+export type FontScaleId = "sm" | "md" | "lg" | "xl";
+
+const FONT_SCALE_PCT: Record<FontScaleId, string> = {
+  sm: "90%",
+  md: "100%",
+  lg: "110%",
+  xl: "120%",
+};
 
 export interface AppSettings {
   language: Language;
   theme: ThemeId;
   accent: AccentId;
+  fontScale: FontScaleId;
   tempUnit: TempUnit;
   telemetryIntervalMs: TelemetryIntervalMs;
   autoConnect: boolean;
@@ -31,6 +40,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   language: "en",
   theme: "steam-dark",
   accent: "auto",
+  fontScale: "md",
   tempUnit: "c",
   telemetryIntervalMs: 5000,
   autoConnect: true,
@@ -61,6 +71,10 @@ function isValidAccent(v: unknown): v is AccentId {
   );
 }
 
+function isValidFontScale(v: unknown): v is FontScaleId {
+  return v === "sm" || v === "md" || v === "lg" || v === "xl";
+}
+
 function isValidTempUnit(v: unknown): v is TempUnit {
   return v === "c" || v === "f";
 }
@@ -82,6 +96,9 @@ export function loadStoredSettings(): AppSettings {
       accent: isValidAccent(parsed.accent)
         ? parsed.accent
         : DEFAULT_SETTINGS.accent,
+      fontScale: isValidFontScale(parsed.fontScale)
+        ? parsed.fontScale
+        : DEFAULT_SETTINGS.fontScale,
       tempUnit: isValidTempUnit(parsed.tempUnit)
         ? parsed.tempUnit
         : DEFAULT_SETTINGS.tempUnit,
@@ -98,7 +115,11 @@ export function loadStoredSettings(): AppSettings {
   }
 }
 
-export function applyThemeToDocument(theme: ThemeId, accent: AccentId): void {
+export function applyThemeToDocument(
+  theme: ThemeId,
+  accent: AccentId,
+  fontScale: FontScaleId = "md",
+): void {
   const root = document.documentElement;
   root.dataset.theme = theme;
   if (accent === "auto") {
@@ -106,6 +127,7 @@ export function applyThemeToDocument(theme: ThemeId, accent: AccentId): void {
   } else {
     root.dataset.accent = accent;
   }
+  root.style.fontSize = FONT_SCALE_PCT[fontScale] ?? "100%";
 }
 
 export function formatTemperature(
@@ -141,7 +163,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       // Ignore storage quota / private mode failures
     }
     document.documentElement.lang = settings.language;
-    applyThemeToDocument(settings.theme, settings.accent);
+    applyThemeToDocument(settings.theme, settings.accent, settings.fontScale);
   }, [settings]);
 
   const updateSettings = useCallback((patch: Partial<AppSettings>) => {

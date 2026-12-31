@@ -120,6 +120,13 @@ export const vi: Record<TranslationKey, string> = {
   "settings.accentDesc":
     "Dùng màu mặc định của chủ đề hoặc chọn màu nhấn riêng theo sở thích.",
   "settings.accentAuto": "Mặc định chủ đề",
+  "settings.fontScaleLabel": "Cỡ chữ & Tỉ lệ giao diện",
+  "settings.fontScaleDesc":
+    "Điều chỉnh cỡ chữ và tỉ lệ hiển thị cho vừa mắt trên màn hình laptop, màn rời hoặc điện thoại.",
+  "settings.fontScaleSm": "Nhỏ (90%)",
+  "settings.fontScaleMd": "Mặc định (100%)",
+  "settings.fontScaleLg": "Lớn (110%)",
+  "settings.fontScaleXl": "Rất lớn (120%)",
   "settings.displaySectionTitle": "Hiển thị & Thông số hệ thống",
   "settings.displaySectionDesc":
     "Cấu hình đơn vị nhiệt độ và tần suất cập nhật thông số phần cứng trên thanh trạng thái.",
