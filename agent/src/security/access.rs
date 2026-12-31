@@ -1,6 +1,6 @@
-use crate::config::{constant_time_eq, PublicPairedClient};
-use crate::http_auth::{require_bearer_token, HttpApiError};
-use crate::ws::AppState;
+use crate::core::config::{constant_time_eq, PublicPairedClient};
+use crate::core::http_auth::{require_bearer_token, HttpApiError};
+use crate::core::ws::AppState;
 use axum::extract::{ConnectInfo, Path, State};
 use axum::http::{header, HeaderMap, Method};
 use axum::Json;

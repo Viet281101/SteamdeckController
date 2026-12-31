@@ -1,4 +1,4 @@
-use crate::ws::AppState;
+use crate::core::ws::AppState;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;

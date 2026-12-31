@@ -1,7 +1,7 @@
-use crate::games::scan_steam_games;
-use crate::http_auth::{require_bearer, HttpApiError};
-use crate::uinput::InputCommand;
-use crate::ws::AppState;
+use crate::core::http_auth::{require_bearer, HttpApiError};
+use crate::core::ws::AppState;
+use crate::input::uinput::InputCommand;
+use crate::steam::games::scan_steam_games;
 use axum::body::Body;
 use axum::extract::{Path, Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
@@ -14,6 +14,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path as StdPath, PathBuf};
 use std::process::Command;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tokio_util::io::ReaderStream;
 use tracing::info;
 
 #[derive(Debug, Clone, Serialize)]
@@ -481,11 +482,21 @@ pub async fn export_recording_mp4(
     if !is_safe_segment(&id) {
         return Err(HttpApiError::bad_request("invalid recording id"));
     }
-    if let (Some(s), Some(e)) = (req.start_secs, req.end_secs) {
-        if s < 0.0 || e <= s {
-            return Err(HttpApiError::bad_request(
-                "end_secs must be greater than start_secs",
-            ));
+    if let Some(s) = req.start_secs {
+        if !s.is_finite() || s < 0.0 {
+            return Err(HttpApiError::bad_request("start_secs must be >= 0"));
+        }
+    }
+    if let Some(e) = req.end_secs {
+        if !e.is_finite() || e <= 0.0 {
+            return Err(HttpApiError::bad_request("end_secs must be > 0"));
+        }
+        if let Some(s) = req.start_secs {
+            if e <= s {
+                return Err(HttpApiError::bad_request(
+                    "end_secs must be greater than start_secs",
+                ));
+            }
         }
     }
 
@@ -553,8 +564,6 @@ pub async fn export_recording_mp4(
                 "yuv420p",
                 "-r",
                 "60",
-                "-vsync",
-                "cfr",
                 "-preset",
                 "veryfast",
                 "-crf",
@@ -632,60 +641,68 @@ pub async fn stream_exported_mp4(
         .and_then(|v| v.to_str().ok())
         .map(|s| s.to_string());
 
-    let (status, content_range, bytes, total_len) =
-        tokio::task::spawn_blocking(move || -> Result<_, HttpApiError> {
-            let mut file = fs::File::open(&path)
+    if let Some(rh) = range_hdr {
+        let path_bg = path.clone();
+        let partial = tokio::task::spawn_blocking(move || -> Result<_, HttpApiError> {
+            let mut file = fs::File::open(&path_bg)
                 .map_err(|_| HttpApiError::not_found("exported video not found"))?;
             let total_len = file
                 .metadata()
                 .map_err(|e| HttpApiError::internal(format!("stat error: {e}")))?
                 .len();
 
-            if let Some(ref rh) = range_hdr {
-                if let Some((start, end)) = parse_http_byte_range(rh, total_len) {
-                    // Cap single chunk to 4 MB for smooth streaming without huge RAM spikes
-                    let capped_end = end.min(start.saturating_add(4 * 1024 * 1024 - 1));
-                    let len = (capped_end - start + 1) as usize;
-                    file.seek(SeekFrom::Start(start))
-                        .map_err(|e| HttpApiError::internal(format!("seek error: {e}")))?;
-                    let mut buf = vec![0u8; len];
-                    file.read_exact(&mut buf)
-                        .map_err(|e| HttpApiError::internal(format!("read error: {e}")))?;
-                    return Ok((
-                        StatusCode::PARTIAL_CONTENT,
-                        Some(format!("bytes {start}-{capped_end}/{total_len}")),
-                        buf,
-                        total_len,
-                    ));
-                }
+            if let Some((start, end)) = parse_http_byte_range(&rh, total_len) {
+                // Cap single chunk to 4 MB for smooth seeking without large RAM spikes
+                let capped_end = end.min(start.saturating_add(4 * 1024 * 1024 - 1));
+                let len = (capped_end - start + 1) as usize;
+                file.seek(SeekFrom::Start(start))
+                    .map_err(|e| HttpApiError::internal(format!("seek error: {e}")))?;
+                let mut buf = vec![0u8; len];
+                file.read_exact(&mut buf)
+                    .map_err(|e| HttpApiError::internal(format!("read error: {e}")))?;
+                return Ok(Some((
+                    format!("bytes {start}-{capped_end}/{total_len}"),
+                    buf,
+                )));
             }
-
-            let mut buf = Vec::with_capacity(total_len.min(32 * 1024 * 1024) as usize);
-            file.read_to_end(&mut buf)
-                .map_err(|e| HttpApiError::internal(format!("read error: {e}")))?;
-            Ok((StatusCode::OK, None, buf, total_len))
+            Ok(None)
         })
         .await
         .map_err(|e| HttpApiError::internal(format!("stream task failed: {e}")))??;
 
-    let mut builder = Response::builder()
-        .status(status)
-        .header(header::CONTENT_TYPE, "video/mp4")
-        .header(header::ACCEPT_RANGES, "bytes")
-        .header(header::CONTENT_LENGTH, bytes.len().to_string());
-
-    if let Some(cr) = content_range {
-        builder = builder.header(header::CONTENT_RANGE, cr);
-    } else {
-        builder = builder.header(
-            header::CONTENT_DISPOSITION,
-            format!("inline; filename=\"{filename}\""),
-        );
-        let _ = total_len;
+        if let Some((content_range, bytes)) = partial {
+            return Response::builder()
+                .status(StatusCode::PARTIAL_CONTENT)
+                .header(header::CONTENT_TYPE, "video/mp4")
+                .header(header::ACCEPT_RANGES, "bytes")
+                .header(header::CONTENT_LENGTH, bytes.len().to_string())
+                .header(header::CONTENT_RANGE, content_range)
+                .body(Body::from(bytes))
+                .map_err(|e| HttpApiError::internal(format!("response build error: {e}")));
+        }
     }
 
-    builder
-        .body(Body::from(bytes))
+    // Full download: stream directly from disk (constant ~64KB RAM even for multi-GB videos)
+    let file = tokio::fs::File::open(&path)
+        .await
+        .map_err(|_| HttpApiError::not_found("exported video not found"))?;
+    let total_len = file
+        .metadata()
+        .await
+        .map_err(|e| HttpApiError::internal(format!("stat error: {e}")))?
+        .len();
+    let stream = ReaderStream::new(file);
+
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, "video/mp4")
+        .header(header::ACCEPT_RANGES, "bytes")
+        .header(header::CONTENT_LENGTH, total_len.to_string())
+        .header(
+            header::CONTENT_DISPOSITION,
+            format!("inline; filename=\"{filename}\""),
+        )
+        .body(Body::from_stream(stream))
         .map_err(|e| HttpApiError::internal(format!("response build error: {e}")))
 }
 

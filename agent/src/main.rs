@@ -1,45 +1,31 @@
-mod config;
-mod files;
-mod flatpak;
-mod games;
-mod http_auth;
-mod logs;
-mod maintenance;
-mod mdns;
-mod mod_config;
-mod mods;
-mod overview;
-mod protocol;
-mod proton;
-mod recordings;
-mod saves;
-mod scanner;
+mod apps;
+mod core;
+mod input;
 mod security;
-mod shortcuts;
-mod steam_vdf;
-mod telemetry;
-mod terminal;
-mod uinput;
-mod vpn;
-#[cfg(feature = "embed-web")]
-mod web_ui;
-mod ws;
+mod steam;
+mod system;
 
 use anyhow::Result;
+use apps::{files, flatpak, vpn};
 use axum::{
     extract::DefaultBodyLimit,
     routing::{delete, get, post, put},
     Router,
 };
-use config::AgentConfig;
-use mdns::MdnsAdvertiser;
-use security::{audit_log_path_for, AuditLog, PairingGuard};
+use core::config::AgentConfig;
+use core::mdns::MdnsAdvertiser;
+#[cfg(feature = "embed-web")]
+use core::web_ui;
+use core::ws::{ws_handler, AppState};
+use input::{terminal, uinput::InputHandle};
+use security::access::{self as sec_access, audit_log_path_for, AuditLog, PairingGuard};
+use security::scanner;
 use std::net::SocketAddr;
 use std::sync::Arc;
+use steam::{games, mod_config, mods, proton, recordings, saves, shortcuts};
+use system::{logs, maintenance, overview, telemetry};
 use tokio::sync::{broadcast, Mutex, RwLock};
 use tracing::info;
-use uinput::InputHandle;
-use ws::{ws_handler, AppState};
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -192,23 +178,23 @@ async fn main() -> Result<()> {
             "/api/maintenance/orphans/clean",
             post(maintenance::clean_orphans),
         )
-        .route("/api/security/clients", get(security::list_clients))
+        .route("/api/security/clients", get(sec_access::list_clients))
         .route(
             "/api/security/clients/revoke-others",
-            post(security::revoke_other_clients),
+            post(sec_access::revoke_other_clients),
         )
         .route(
             "/api/security/clients/{client_id}",
-            delete(security::revoke_client),
+            delete(sec_access::revoke_client),
         )
-        .route("/api/security/pin", put(security::set_pin))
-        .route("/api/security/pin/rotate", post(security::rotate_pin))
+        .route("/api/security/pin", put(sec_access::set_pin))
+        .route("/api/security/pin/rotate", post(sec_access::rotate_pin))
         .route(
             "/api/security/pairing-lock",
-            put(security::set_pairing_lock),
+            put(sec_access::set_pairing_lock),
         )
-        .route("/api/security/audit", get(security::get_audit_log))
-        .route("/api/security/exposure", get(security::get_deck_exposure))
+        .route("/api/security/audit", get(sec_access::get_audit_log))
+        .route("/api/security/exposure", get(sec_access::get_deck_exposure))
         .route(
             "/api/security/scanner/config",
             get(scanner::get_scanner_config),
@@ -223,7 +209,7 @@ async fn main() -> Result<()> {
         )
         .route("/api/security/scan/path", post(scanner::scan_path))
         .route("/api/security/scan/hash", post(scanner::lookup_hash))
-        .layer(security::cors_layer(port))
+        .layer(sec_access::cors_layer(port))
         .with_state(state);
 
     #[cfg(feature = "embed-web")]

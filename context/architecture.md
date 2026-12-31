@@ -15,7 +15,13 @@
 ## System Boundaries
 
 - `app/` — Tauri v2 desktop client (`src/` React frontend, `src-tauri/` Rust host bridge & mDNS discovery).
-- `agent/` — Standalone Rust daemon (`deck-agent`) compiled for `x86_64-unknown-linux-gnu` to run on SteamOS.
+- `agent/` — Standalone Rust daemon (`deck-agent`) compiled for `x86_64-unknown-linux-gnu` / `musl` to run on SteamOS, organized by domain layer under `agent/src/`:
+  - `core/` — `config`, `http_auth`, `mdns`, `protocol`, `ws`, `web_ui` (`embed-web`)
+  - `input/` — `uinput` (`/dev/uinput`), `terminal` (PTY WebSocket shell)
+  - `security/` — `access` (rate-limit guard, CORS, Pairing Lock, Audit Log, Exposure Check), `scanner` (SHA-256, VirusTotal, ClamAV)
+  - `steam/` — `games`, `steam_vdf`, `shortcuts`, `mods`, `mod_config`, `proton` (GE-Proton), `saves`, `recordings`
+  - `apps/` — `flatpak`, `files` (streaming transfer & AppImage), `vpn` (OpenVPN / VPN Gate)
+  - `system/` — `telemetry`, `overview`, `logs` (`journalctl`), `maintenance` (storage & orphan cleaner)
 - `protocol/` — Shared message schemas/contracts (WebSocket JSON events, REST/upload endpoints, error shapes).
 - `scripts/` — One-time Steam Deck bootstrap and `systemd --user` installation scripts.
 - `context/` — Product specs, architecture decisions, UI conventions, and progress tracking.

@@ -1,8 +1,8 @@
-use crate::config::{constant_time_eq, AgentConfig};
-use crate::http_auth::HttpApiError;
-use crate::protocol::{AgentError, ClientMessage, ServerMessage};
-use crate::security::{validate_ws_origin, AuditLog, PairingGuard};
-use crate::uinput::{InputCommand, InputHandle};
+use crate::core::config::{constant_time_eq, AgentConfig};
+use crate::core::http_auth::HttpApiError;
+use crate::core::protocol::{AgentError, ClientMessage, ServerMessage};
+use crate::input::uinput::{InputCommand, InputHandle};
+use crate::security::access::{validate_ws_origin, AuditLog, PairingGuard};
 use axum::extract::ws::{Message, WebSocket};
 use axum::extract::{ConnectInfo, State, WebSocketUpgrade};
 use axum::http::HeaderMap;

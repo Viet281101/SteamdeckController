@@ -398,7 +398,7 @@ export function App() {
           </span>
         </div>
 
-        <nav className="flex flex-1 flex-col gap-1">
+        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto">
           {NAV_ITEMS.map(({ id, labelKey, icon: Icon }) => {
             const active = activeTab === id;
             return (

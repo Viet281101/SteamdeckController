@@ -1,5 +1,5 @@
-use crate::http_auth::{require_bearer, HttpApiError};
-use crate::ws::AppState;
+use crate::core::http_auth::{require_bearer, HttpApiError};
+use crate::core::ws::AppState;
 use axum::extract::{Multipart, Query, State};
 use axum::http::HeaderMap;
 use axum::Json;
@@ -517,18 +517,26 @@ pub async fn scan_uploaded_file(
         let mut out = tokio::fs::File::create(&tmp_path)
             .await
             .map_err(|e| HttpApiError::internal(format!("failed to stage file: {e}")))?;
-        while let Some(chunk) = field
-            .chunk()
-            .await
-            .map_err(|e| HttpApiError::bad_request(format!("upload read error: {e}")))?
-        {
-            out.write_all(&chunk)
-                .await
-                .map_err(|e| HttpApiError::internal(format!("failed to write staged file: {e}")))?;
+        while let Some(chunk) = match field.chunk().await {
+            Ok(c) => c,
+            Err(e) => {
+                let _ = fs::remove_file(&tmp_path);
+                return Err(HttpApiError::bad_request(format!("upload read error: {e}")));
+            }
+        } {
+            if let Err(e) = out.write_all(&chunk).await {
+                let _ = fs::remove_file(&tmp_path);
+                return Err(HttpApiError::internal(format!(
+                    "failed to write staged file: {e}"
+                )));
+            }
         }
-        out.flush()
-            .await
-            .map_err(|e| HttpApiError::internal(format!("failed to flush staged file: {e}")))?;
+        if let Err(e) = out.flush().await {
+            let _ = fs::remove_file(&tmp_path);
+            return Err(HttpApiError::internal(format!(
+                "failed to flush staged file: {e}"
+            )));
+        }
         wrote_file = true;
     }
 

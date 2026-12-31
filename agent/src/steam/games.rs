@@ -1,12 +1,12 @@
-use crate::http_auth::{require_bearer, HttpApiError};
-use crate::shortcuts::{
+use crate::core::http_auth::{require_bearer, HttpApiError};
+use crate::core::ws::AppState;
+use crate::steam::shortcuts::{
     backups_dir, find_steam_userdata_dirs, list_non_steam_shortcuts, steam_root_dir,
     update_shortcut_launch_options_for_all_users,
 };
-use crate::steam_vdf::{
+use crate::steam::steam_vdf::{
     get_launch_options, parse_text_vdf, update_localconfig_launch_options, TextVdfNode,
 };
-use crate::ws::AppState;
 use axum::body::Body;
 use axum::extract::{Path as AxumPath, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};

@@ -1,4 +1,4 @@
-use crate::protocol::{GamepadButton, MouseButton};
+use crate::core::protocol::{GamepadButton, MouseButton};
 use anyhow::{Context, Result};
 use evdev::{
     uinput::{VirtualDevice, VirtualDeviceBuilder},

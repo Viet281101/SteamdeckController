@@ -1,5 +1,5 @@
-use crate::http_auth::{require_bearer, HttpApiError};
-use crate::ws::AppState;
+use crate::core::http_auth::{require_bearer, HttpApiError};
+use crate::core::ws::AppState;
 use axum::extract::{Path as AxumPath, Query, State};
 use axum::http::HeaderMap;
 use axum::Json;

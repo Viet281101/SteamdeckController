@@ -1,10 +1,10 @@
-use crate::games::{scan_steam_games, SteamGame};
-use crate::http_auth::{require_bearer, HttpApiError};
-use crate::logs::{collect_notable_logs, NotableLogsResponse};
-use crate::maintenance::{collect_storage_volumes, StorageVolume};
-use crate::shortcuts::steam_root_dir;
-use crate::telemetry::parse_uptime_secs;
-use crate::ws::AppState;
+use crate::core::http_auth::{require_bearer, HttpApiError};
+use crate::core::ws::AppState;
+use crate::steam::games::{scan_steam_games, SteamGame};
+use crate::steam::shortcuts::steam_root_dir;
+use crate::system::logs::{collect_notable_logs, NotableLogsResponse};
+use crate::system::maintenance::{collect_storage_volumes, StorageVolume};
+use crate::system::telemetry::parse_uptime_secs;
 use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::Json;

@@ -1,5 +1,5 @@
-use crate::http_auth::{require_bearer, HttpApiError};
-use crate::ws::AppState;
+use crate::core::http_auth::{require_bearer, HttpApiError};
+use crate::core::ws::AppState;
 use axum::body::Body;
 use axum::extract::{Path, State};
 use axum::http::{header, HeaderMap, StatusCode};
@@ -315,7 +315,7 @@ pub fn restore_save_backup_zip(zip_path: &StdPath, user_dir: &StdPath) -> Result
         let mut entry = archive
             .by_index(i)
             .map_err(|e| format!("zip read error: {e}"))?;
-        if entry.is_dir() {
+        if entry.is_dir() || entry.is_symlink() {
             continue;
         }
         let Some(rel_path) = entry.enclosed_name().map(|p| p.to_path_buf()) else {
@@ -328,6 +328,11 @@ pub fn restore_save_backup_zip(zip_path: &StdPath, user_dir: &StdPath) -> Result
             return Err("path traversal detected in save backup zip".into());
         }
         let dest = user_dir.join(&rel_path);
+        if let Ok(meta) = fs::symlink_metadata(&dest) {
+            if meta.file_type().is_symlink() {
+                return Err("refusing to overwrite symlink inside save prefix".into());
+            }
+        }
         if let Some(parent) = dest.parent() {
             fs::create_dir_all(parent).map_err(|e| format!("failed to create dir: {e}"))?;
         }

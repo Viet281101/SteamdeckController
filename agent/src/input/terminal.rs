@@ -1,7 +1,7 @@
-use crate::config::constant_time_eq;
-use crate::http_auth::HttpApiError;
-use crate::security::validate_ws_origin;
-use crate::ws::AppState;
+use crate::core::config::constant_time_eq;
+use crate::core::http_auth::HttpApiError;
+use crate::core::ws::AppState;
+use crate::security::access::validate_ws_origin;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{ConnectInfo, State};
 use axum::http::HeaderMap;

@@ -1,8 +1,8 @@
-use crate::http_auth::{require_bearer, HttpApiError};
-use crate::shortcuts::{
+use crate::core::http_auth::{require_bearer, HttpApiError};
+use crate::core::ws::AppState;
+use crate::steam::shortcuts::{
     backups_dir, list_registered_exes, steam_root_dir, upsert_shortcut_for_all_users, ShortcutSpec,
 };
-use crate::ws::AppState;
 use axum::body::Body;
 use axum::extract::{Multipart, Path as AxumPath, Query, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
