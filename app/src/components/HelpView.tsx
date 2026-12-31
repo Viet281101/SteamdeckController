@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Copy,
   ExternalLink,
+  Film,
   Gamepad2,
   HardDrive,
   HelpCircle,
@@ -16,6 +17,8 @@ import {
   Package,
   Puzzle,
   Search,
+  Settings,
+  ShieldCheck,
   Smartphone,
   Terminal,
 } from "lucide-react";
@@ -24,9 +27,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { NavTab } from "@/lib/activeTabStore";
 import {
-  GAMER_MISSIONS,
+  getGamerMissions,
+  getHelpFaqs,
   GITHUB_ISSUES_URL,
-  HELP_FAQS,
   QUICK_COMMANDS,
   type GamerMission,
 } from "@/lib/helpContent";
@@ -43,18 +46,23 @@ type HelpSection = "missions" | "faq" | "setup";
 const MISSION_ICONS: Record<string, React.ElementType> = {
   "remote-type": Gamepad2,
   "install-mods": Puzzle,
+  "gameplay-clips": Film,
+  "scan-protect": ShieldCheck,
   "use-phone": Smartphone,
   "free-space": HardDrive,
   "apps-vpn": Package,
+  "customize-app": Settings,
   "pin-devices": Lock,
 };
 
 export function HelpView({ host, onNavigate }: HelpViewProps) {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
+  const missions = useMemo(() => getGamerMissions(lang), [lang]);
+  const faqs = useMemo(() => getHelpFaqs(lang), [lang]);
   const [section, setSection] = useState<HelpSection>("missions");
   const [query, setQuery] = useState("");
   const [openFaqId, setOpenFaqId] = useState<string | null>(
-    HELP_FAQS[0]?.id ?? null,
+    faqs[0]?.id ?? null,
   );
   const [showAdvancedCmds, setShowAdvancedCmds] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -63,24 +71,24 @@ export function HelpView({ host, onNavigate }: HelpViewProps) {
   const normalizedQuery = query.trim().toLowerCase();
 
   const filteredMissions = useMemo(() => {
-    if (!normalizedQuery) return GAMER_MISSIONS;
-    return GAMER_MISSIONS.filter(
+    if (!normalizedQuery) return missions;
+    return missions.filter(
       (m) =>
         m.title.toLowerCase().includes(normalizedQuery) ||
         m.subtitle.toLowerCase().includes(normalizedQuery) ||
         m.badge.toLowerCase().includes(normalizedQuery),
     );
-  }, [normalizedQuery]);
+  }, [missions, normalizedQuery]);
 
   const filteredFaqs = useMemo(() => {
-    if (!normalizedQuery) return HELP_FAQS;
-    return HELP_FAQS.filter(
+    if (!normalizedQuery) return faqs;
+    return faqs.filter(
       (f) =>
         f.question.toLowerCase().includes(normalizedQuery) ||
         f.answer.toLowerCase().includes(normalizedQuery) ||
         f.tag.toLowerCase().includes(normalizedQuery),
     );
-  }, [normalizedQuery]);
+  }, [faqs, normalizedQuery]);
 
   const handleCopy = async (id: string, text: string) => {
     const ok = await copyTextToClipboard(text);
@@ -170,7 +178,7 @@ export function HelpView({ host, onNavigate }: HelpViewProps) {
             }`}
           >
             <HelpCircle className="h-3.5 w-3.5" />
-            Quick Fixes ({HELP_FAQS.length})
+            Quick Fixes ({faqs.length})
           </button>
           <button
             type="button"
