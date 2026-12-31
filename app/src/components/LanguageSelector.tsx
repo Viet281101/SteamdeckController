@@ -1,22 +1,29 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Globe } from "lucide-react";
 import { SUPPORTED_LANGUAGES, useI18n } from "@/lib/i18n";
+import type { Language } from "@/lib/settingsStore";
 
 interface LanguageSelectorProps {
   variant?: "default" | "compact";
   align?: "left" | "right";
+  value?: Language;
+  onChange?: (lang: Language) => void;
 }
 
 export function LanguageSelector({
   variant = "default",
   align = "right",
+  value,
+  onChange,
 }: LanguageSelectorProps) {
   const { lang, setLang } = useI18n();
+  const activeLang = value ?? lang;
+  const selectLang = onChange ?? setLang;
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
   const current =
-    SUPPORTED_LANGUAGES.find((item) => item.id === lang) ??
+    SUPPORTED_LANGUAGES.find((item) => item.id === activeLang) ??
     SUPPORTED_LANGUAGES[0];
 
   useEffect(() => {
@@ -81,7 +88,7 @@ export function LanguageSelector({
           }`}
         >
           {SUPPORTED_LANGUAGES.map((opt) => {
-            const selected = opt.id === lang;
+            const selected = opt.id === activeLang;
             return (
               <button
                 key={opt.id}
@@ -89,7 +96,7 @@ export function LanguageSelector({
                 role="option"
                 aria-selected={selected}
                 onClick={() => {
-                  setLang(opt.id);
+                  selectLang(opt.id);
                   setOpen(false);
                 }}
                 className={`flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs transition-colors cursor-pointer ${

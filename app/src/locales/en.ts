@@ -155,6 +155,14 @@ export const en = {
   "settings.repository": "GitHub Repository",
   "settings.resetDefaults": "Reset to Defaults",
   "settings.savedNotice": "Preferences are saved automatically on this device.",
+  "settings.unsavedCount": "{count} unsaved change(s)",
+  "settings.noChanges": "All changes applied",
+  "settings.discardBtn": "Discard",
+  "settings.applyBtn": "Apply Changes",
+  "settings.confirmTitle": "Apply Settings Changes?",
+  "settings.confirmDesc":
+    "Review the changes below before applying them to the app:",
+  "settings.confirmApplyBtn": "Confirm & Apply",
 
   // Health Insights
   "insights.storageCriticalTitle": "Critically low space on {label}",

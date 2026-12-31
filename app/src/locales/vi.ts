@@ -158,7 +158,15 @@ export const vi: Record<TranslationKey, string> = {
   "settings.repository": "Mã nguồn GitHub",
   "settings.resetDefaults": "Khôi phục mặc định",
   "settings.savedNotice":
-    "Các thiết lập được tự động lưu cục bộ trên thiết bị này.",
+    "Các thiết lập được lưu cục bộ trên thiết bị này sau khi bấm Áp dụng.",
+  "settings.unsavedCount": "Có {count} thay đổi chưa áp dụng",
+  "settings.noChanges": "Đã áp dụng mọi cài đặt",
+  "settings.discardBtn": "Hoàn tác",
+  "settings.applyBtn": "Áp dụng",
+  "settings.confirmTitle": "Xác nhận áp dụng cài đặt?",
+  "settings.confirmDesc":
+    "Kiểm tra lại các thay đổi bên dưới trước khi áp dụng cho ứng dụng:",
+  "settings.confirmApplyBtn": "Xác nhận & Áp dụng",
 
   // Health Insights
   "insights.storageCriticalTitle": "Bộ nhớ sắp đầy nghiêm trọng trên {label}",
