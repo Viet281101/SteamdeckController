@@ -20,6 +20,7 @@ import {
   type DeckExposureResponse,
 } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { useSettings } from "@/lib/settingsStore";
 
 interface SecurityViewProps {
   host: string;
@@ -37,6 +38,7 @@ function formatAuditTime(unixSecs: number): string {
 
 export function SecurityView({ host, connected }: SecurityViewProps) {
   const { t } = useI18n();
+  const { settings } = useSettings();
   const [exposure, setExposure] = useState<DeckExposureResponse | null>(null);
   const [auditEntries, setAuditEntries] = useState<AuditEventEntry[]>([]);
   const [auditMax, setAuditMax] = useState<number>(200);
@@ -107,103 +109,105 @@ export function SecurityView({ host, connected }: SecurityViewProps) {
         onScanComplete={() => void refreshPosture()}
       />
 
-      {/* Deck Exposure Check */}
-      <Card>
-        <CardHeader className="pb-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <Network className="h-4 w-4 text-[var(--accent-primary)]" />
-              {t("security.exposureTitle")}
-            </CardTitle>
-            {exposure && (
-              <Badge variant="default" className="font-mono text-[10px]">
-                {t("security.listeningPorts", {
-                  count: exposure.listening_ports.length,
-                })}
-              </Badge>
-            )}
-          </div>
-          <p className="text-xs text-[var(--text-muted)]">
-            {t("security.exposureDesc")}
-          </p>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {exposure && (
-            <>
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                <div className="flex items-center justify-between rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] px-3 py-2.5">
-                  <span className="text-xs font-medium text-[var(--text-primary)]">
-                    {t("security.sshdStatus")}
-                  </span>
-                  <Badge
-                    variant={exposure.sshd_active ? "warning" : "success"}
-                    className="text-[10px]"
-                  >
-                    {exposure.sshd_active
-                      ? t("security.sshdActive")
-                      : t("security.sshdInactive")}
-                  </Badge>
-                </div>
-
-                <div className="flex items-center justify-between rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] px-3 py-2.5">
-                  <span className="text-xs font-medium text-[var(--text-primary)]">
-                    {t("security.steamosReadonly")}
-                  </span>
-                  <Badge
-                    variant={
-                      exposure.steamos_readonly === "enabled"
-                        ? "success"
-                        : exposure.steamos_readonly === "disabled"
-                          ? "warning"
-                          : "default"
-                    }
-                    className="text-[10px]"
-                  >
-                    {exposure.steamos_readonly === "enabled"
-                      ? t("security.readonlyEnabled")
-                      : exposure.steamos_readonly === "disabled"
-                        ? t("security.readonlyDisabled")
-                        : t("security.readonlyUnknown")}
-                  </Badge>
-                </div>
-              </div>
-
-              {exposure.listening_ports.length > 0 && (
-                <div className="max-h-48 overflow-y-auto rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] divide-y divide-[var(--border-default)]">
-                  {exposure.listening_ports.map((p, idx) => (
-                    <div
-                      key={`${p.protocol}-${p.address}-${p.port}-${idx}`}
-                      className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs"
-                    >
-                      <div className="flex min-w-0 items-center gap-2 font-mono">
-                        <span className="uppercase text-[10px] text-[var(--text-muted)]">
-                          {p.protocol}
-                        </span>
-                        <span className="truncate text-[var(--text-primary)]">
-                          {p.address}:{p.port}
-                        </span>
-                        {p.process && (
-                          <span className="truncate text-[11px] text-[var(--text-muted)]">
-                            ({p.process})
-                          </span>
-                        )}
-                      </div>
-                      <Badge
-                        variant={p.lan_exposed ? "warning" : "default"}
-                        className="shrink-0 px-1.5 py-0 text-[10px]"
-                      >
-                        {p.lan_exposed
-                          ? t("security.lanExposed")
-                          : t("security.localOnly")}
-                      </Badge>
-                    </div>
-                  ))}
-                </div>
+      {/* Deck Exposure Check (Power User / Advanced Mode) */}
+      {settings.advancedMode && (
+        <Card>
+          <CardHeader className="pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <Network className="h-4 w-4 text-[var(--accent-primary)]" />
+                {t("security.exposureTitle")}
+              </CardTitle>
+              {exposure && (
+                <Badge variant="default" className="font-mono text-[10px]">
+                  {t("security.listeningPorts", {
+                    count: exposure.listening_ports.length,
+                  })}
+                </Badge>
               )}
-            </>
-          )}
-        </CardContent>
-      </Card>
+            </div>
+            <p className="text-xs text-[var(--text-muted)]">
+              {t("security.exposureDesc")}
+            </p>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {exposure && (
+              <>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <div className="flex items-center justify-between rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] px-3 py-2.5">
+                    <span className="text-xs font-medium text-[var(--text-primary)]">
+                      {t("security.sshdStatus")}
+                    </span>
+                    <Badge
+                      variant={exposure.sshd_active ? "warning" : "success"}
+                      className="text-[10px]"
+                    >
+                      {exposure.sshd_active
+                        ? t("security.sshdActive")
+                        : t("security.sshdInactive")}
+                    </Badge>
+                  </div>
+
+                  <div className="flex items-center justify-between rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] px-3 py-2.5">
+                    <span className="text-xs font-medium text-[var(--text-primary)]">
+                      {t("security.steamosReadonly")}
+                    </span>
+                    <Badge
+                      variant={
+                        exposure.steamos_readonly === "enabled"
+                          ? "success"
+                          : exposure.steamos_readonly === "disabled"
+                            ? "warning"
+                            : "default"
+                      }
+                      className="text-[10px]"
+                    >
+                      {exposure.steamos_readonly === "enabled"
+                        ? t("security.readonlyEnabled")
+                        : exposure.steamos_readonly === "disabled"
+                          ? t("security.readonlyDisabled")
+                          : t("security.readonlyUnknown")}
+                    </Badge>
+                  </div>
+                </div>
+
+                {exposure.listening_ports.length > 0 && (
+                  <div className="max-h-48 overflow-y-auto rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] divide-y divide-[var(--border-default)]">
+                    {exposure.listening_ports.map((p, idx) => (
+                      <div
+                        key={`${p.protocol}-${p.address}-${p.port}-${idx}`}
+                        className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs"
+                      >
+                        <div className="flex min-w-0 items-center gap-2 font-mono">
+                          <span className="uppercase text-[10px] text-[var(--text-muted)]">
+                            {p.protocol}
+                          </span>
+                          <span className="truncate text-[var(--text-primary)]">
+                            {p.address}:{p.port}
+                          </span>
+                          {p.process && (
+                            <span className="truncate text-[11px] text-[var(--text-muted)]">
+                              ({p.process})
+                            </span>
+                          )}
+                        </div>
+                        <Badge
+                          variant={p.lan_exposed ? "warning" : "default"}
+                          className="shrink-0 px-1.5 py-0 text-[10px]"
+                        >
+                          {p.lan_exposed
+                            ? t("security.lanExposed")
+                            : t("security.localOnly")}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Bounded Agent Audit Log */}
       <Card>

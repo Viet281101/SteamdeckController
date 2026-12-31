@@ -246,6 +246,16 @@ export function App() {
   const deck = useDeckSocket();
   const isConnected = deck.status === "connected";
 
+  const visibleNavItems = NAV_ITEMS.filter(
+    (item) => settings.advancedMode || item.id !== "terminal",
+  );
+
+  useEffect(() => {
+    if (!settings.advancedMode && activeTab === "terminal") {
+      setActiveTab("home");
+    }
+  }, [activeTab, settings.advancedMode]);
+
   const navigateToTab = useCallback(
     (tab: NavTab, options?: { gameAppId?: string }) => {
       setCurrentActiveTab(tab);
@@ -399,7 +409,7 @@ export function App() {
         </div>
 
         <nav className="flex flex-1 flex-col gap-1 overflow-y-auto">
-          {NAV_ITEMS.map(({ id, labelKey, icon: Icon }) => {
+          {visibleNavItems.map(({ id, labelKey, icon: Icon }) => {
             const active = activeTab === id;
             return (
               <button
@@ -471,7 +481,7 @@ export function App() {
               </button>
             </div>
             <nav className="flex flex-1 flex-col gap-1 overflow-y-auto">
-              {NAV_ITEMS.map(({ id, labelKey, icon: Icon }) => {
+              {visibleNavItems.map(({ id, labelKey, icon: Icon }) => {
                 const active = activeTab === id;
                 return (
                   <button

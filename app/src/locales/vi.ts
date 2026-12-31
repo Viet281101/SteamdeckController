@@ -113,10 +113,13 @@ export const vi: Record<TranslationKey, string> = {
   "settings.catAbout": "Thông tin",
   "settings.langSectionTitle": "Ngôn ngữ & Bản địa hóa",
   "settings.langSectionDesc":
-    "Chuyển đổi ngôn ngữ giao diện ngay lập tức mà không làm gián đoạn kết nối hiện tại.",
+    "Chọn ngôn ngữ hiển thị rồi bấm Áp dụng thay đổi để chuyển đổi mà không làm gián đoạn kết nối hiện tại.",
   "settings.interfaceLanguage": "Ngôn ngữ giao diện",
   "settings.langNote":
     "Nhật ký hệ thống (journalctl), đầu ra Terminal và mã lỗi gốc từ SteamOS được giữ nguyên tiếng Anh để chẩn đoán chính xác.",
+  "settings.advancedModeLabel": "Chế độ Nâng cao (Power User)",
+  "settings.advancedModeDesc":
+    "Hiển thị thêm các công cụ kỹ thuật (Terminal, Cố vấn AI, Cổng mạng & RootFS, Xuất JSON). Tắt đi để giao diện gọn gàng, tập trung chơi game.",
   "settings.appearanceSectionTitle": "Giao diện & Chủ đề (Theme)",
   "settings.appearanceSectionDesc":
     "Chọn bảng màu chủ đề và màu nhấn tùy chọn cho toàn bộ ứng dụng.",
@@ -454,5 +457,7 @@ export const vi: Record<TranslationKey, string> = {
   "rec.preview": "Xem thử",
   "rec.downloadMp4": "Tải .mp4",
   "rec.approachNote":
-    "Hướng A (Không tốn hiệu năng Deck): Tận dụng bộ mã hóa phần cứng AMD VCN có sẵn của SteamOS. Trình quay độc lập (gpu-screen-recorder) sẽ là tùy chọn mở rộng sau.",
+    "Sử dụng tính năng quay game phần cứng tích hợp sẵn của SteamOS (không làm tụt FPS khi chơi).",
+  "rec.ffmpegMissingHint":
+    "Không tìm thấy ffmpeg trên Deck — cần có ffmpeg để xuất clip .mp4 (SteamOS 3.6+ đã tích hợp sẵn).",
 };

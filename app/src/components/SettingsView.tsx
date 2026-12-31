@@ -195,6 +195,15 @@ export function SettingsView({ host, onNavigate }: SettingsViewProps) {
         to: draft.autoConnect ? t("common.enabled") : t("common.disabled"),
       });
     }
+    if (draft.advancedMode !== settings.advancedMode) {
+      items.push({
+        label: t("settings.advancedModeLabel"),
+        from: settings.advancedMode
+          ? t("common.enabled")
+          : t("common.disabled"),
+        to: draft.advancedMode ? t("common.enabled") : t("common.disabled"),
+      });
+    }
     return items;
   }, [draft, settings, t]);
 
@@ -293,8 +302,8 @@ export function SettingsView({ host, onNavigate }: SettingsViewProps) {
                   {t("settings.langSectionDesc")}
                 </p>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+              <CardContent className="divide-y divide-[var(--border-default)]">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-medium text-[var(--text-primary)]">
                       {t("settings.interfaceLanguage")}
@@ -308,6 +317,24 @@ export function SettingsView({ host, onNavigate }: SettingsViewProps) {
                     align="right"
                     value={draft.language}
                     onChange={(language) => updateDraft({ language })}
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-medium text-[var(--text-primary)]">
+                      {t("settings.advancedModeLabel")}
+                    </div>
+                    <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                      {t("settings.advancedModeDesc")}
+                    </p>
+                  </div>
+                  <Switch
+                    checked={draft.advancedMode}
+                    onCheckedChange={(advancedMode) =>
+                      updateDraft({ advancedMode })
+                    }
+                    aria-label={t("settings.advancedModeLabel")}
                   />
                 </div>
               </CardContent>

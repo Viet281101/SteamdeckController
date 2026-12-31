@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { RestartSteamButton } from "@/components/RestartSteamButton";
 import { getCurrentActiveTab } from "@/lib/activeTabStore";
 import { isTauri } from "@/lib/platform";
+import { shortenHomePath } from "@/lib/utils";
 import {
   AppImageEntry,
   deleteAppImage,
@@ -264,8 +265,11 @@ export function AppImagePanel({ host, connected }: AppImagePanelProps) {
               : "Drop a .AppImage file here or click to choose"}
           </p>
           <p className="text-xs text-[var(--text-muted)]">
-            Streams directly to <span className="font-mono">{appsDir}</span>,
-            applies <span className="font-mono">chmod +x</span>, and registers
+            Streams directly to{" "}
+            <span className="font-mono" title={appsDir}>
+              {shortenHomePath(appsDir)}
+            </span>
+            , applies <span className="font-mono">chmod +x</span>, and registers
             in Steam <span className="font-mono">shortcuts.vdf</span>
           </p>
           <input
@@ -361,7 +365,10 @@ export function AppImagePanel({ host, connected }: AppImagePanelProps) {
         ) : apps.length === 0 ? (
           <p className="text-xs text-[var(--text-muted)]">
             No <span className="font-mono">.AppImage</span> files found in{" "}
-            <span className="font-mono">{appsDir}</span> yet.
+            <span className="font-mono" title={appsDir}>
+              {shortenHomePath(appsDir)}
+            </span>{" "}
+            yet.
           </p>
         ) : (
           <div className="divide-y divide-[var(--border-default)] rounded-md border border-[var(--border-default)] bg-[var(--bg-base)]">

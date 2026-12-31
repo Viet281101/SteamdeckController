@@ -243,6 +243,11 @@ export function RecordingsView({ host, connected }: RecordingsViewProps) {
           {error}
         </div>
       )}
+      {!loading && !ffmpegAvailable && (
+        <div className="rounded-md border border-[var(--state-warning)]/40 bg-[var(--state-warning)]/10 px-3 py-2 text-xs text-[var(--state-warning)]">
+          {t("rec.ffmpegMissingHint")}
+        </div>
+      )}
 
       {/* Built-in HTTP Range Video Preview Player */}
       {previewFile && (

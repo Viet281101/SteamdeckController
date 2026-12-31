@@ -110,10 +110,13 @@ export const en = {
   "settings.catAbout": "About",
   "settings.langSectionTitle": "Language & Localization",
   "settings.langSectionDesc":
-    "Switch the interface language immediately without interrupting your active session.",
+    "Choose your preferred interface language and click Apply Changes to switch without interrupting your session.",
   "settings.interfaceLanguage": "Interface Language",
   "settings.langNote":
     "System logs (journalctl), terminal output, and raw OS error messages remain in their original language for accurate debugging.",
+  "settings.advancedModeLabel": "Power User / Advanced Mode",
+  "settings.advancedModeDesc":
+    "Show sysadmin tools (Mini Terminal, AI Maintenance Advisor, Deck Exposure ports, and Diagnostics JSON export). Keep off for a cleaner gamer-focused layout.",
   "settings.appearanceSectionTitle": "Appearance & Theme",
   "settings.appearanceSectionDesc":
     "Pick a color theme and optional accent highlight for the interface.",
@@ -448,7 +451,9 @@ export const en = {
   "rec.preview": "Preview",
   "rec.downloadMp4": "Download .mp4",
   "rec.approachNote":
-    "Approach A (Zero Deck Overhead): Uses SteamOS native AMD VCN Game Recording. Standalone gpu-screen-recorder support is planned as an optional future extension.",
+    "Uses SteamOS built-in hardware Game Recording (zero extra performance overhead).",
+  "rec.ffmpegMissingHint":
+    "ffmpeg was not found on your Deck — exporting .mp4 clips requires ffmpeg (included by default in SteamOS 3.6+, or install via Konsole/Flatpak).",
 } as const;
 
 export type TranslationKey = keyof typeof en;

@@ -355,23 +355,29 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
                 <HardDrive className="h-3.5 w-3.5" />
                 {t("home.storageBtn")}
               </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => onNavigate("terminal")}
-              >
-                <Terminal className="h-3.5 w-3.5" />
-                {t("nav.terminal")}
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => downloadDiagnosticsSnapshot(overview, insights)}
-                title={t("home.exportTooltip")}
-              >
-                <Download className="h-3.5 w-3.5" />
-                {t("home.exportSnapshot")}
-              </Button>
+              {settings.advancedMode && (
+                <>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => onNavigate("terminal")}
+                  >
+                    <Terminal className="h-3.5 w-3.5" />
+                    {t("nav.terminal")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() =>
+                      downloadDiagnosticsSnapshot(overview, insights)
+                    }
+                    title={t("home.exportTooltip")}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    {t("home.exportSnapshot")}
+                  </Button>
+                </>
+              )}
               <Button
                 size="sm"
                 variant="ghost"
@@ -455,7 +461,9 @@ export function HomeView({ host, connected, onNavigate }: HomeViewProps) {
             ))}
           </div>
 
-          <AiAdvisorPanel overview={overview} insights={insights} />
+          {settings.advancedMode && (
+            <AiAdvisorPanel overview={overview} insights={insights} />
+          )}
         </CardContent>
       </Card>
 

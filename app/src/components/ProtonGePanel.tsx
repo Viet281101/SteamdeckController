@@ -20,6 +20,7 @@ import {
   type ProtonReleaseItem,
 } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { shortenHomePath } from "@/lib/utils";
 import type { TaskProgressMessage } from "@/lib/protocol";
 
 interface ProtonGePanelProps {
@@ -240,8 +241,11 @@ export function ProtonGePanel({
           </div>
 
           {compatDir && (
-            <span className="truncate font-mono text-[10px] text-[var(--text-muted)]">
-              {compatDir}
+            <span
+              title={compatDir}
+              className="truncate font-mono text-[10px] text-[var(--text-muted)]"
+            >
+              {shortenHomePath(compatDir)}
             </span>
           )}
         </div>

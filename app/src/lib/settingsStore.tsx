@@ -29,6 +29,8 @@ export interface AppSettings {
   tempUnit: TempUnit;
   telemetryIntervalMs: TelemetryIntervalMs;
   autoConnect: boolean;
+  /** Show power-user tools (Terminal, AI Advisor, Deck Exposure, Export JSON). */
+  advancedMode: boolean;
 }
 
 const STORAGE_SETTINGS_KEY = "deckcontrol.settings.v1";
@@ -41,6 +43,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   tempUnit: "c",
   telemetryIntervalMs: 5000,
   autoConnect: true,
+  advancedMode: false,
 };
 
 function isValidLanguage(v: unknown): v is Language {
@@ -118,6 +121,10 @@ export function loadStoredSettings(): AppSettings {
         typeof parsed.autoConnect === "boolean"
           ? parsed.autoConnect
           : DEFAULT_SETTINGS.autoConnect,
+      advancedMode:
+        typeof parsed.advancedMode === "boolean"
+          ? parsed.advancedMode
+          : DEFAULT_SETTINGS.advancedMode,
     };
   } catch {
     return DEFAULT_SETTINGS;
