@@ -33,6 +33,7 @@ interface ModManagerPanelProps {
   host: string;
   connected: boolean;
   game: SteamGame;
+  refreshNonce?: number;
 }
 
 function prettifyKey(key: string): string {
@@ -68,6 +69,7 @@ export function ModManagerPanel({
   host,
   connected,
   game,
+  refreshNonce = 0,
 }: ModManagerPanelProps) {
   const { t } = useI18n();
   const [overview, setOverview] = useState<ModManageOverviewResponse | null>(
@@ -133,6 +135,12 @@ export function ModManagerPanel({
     setError(null);
     void loadOverview();
   }, [game.app_id, loadOverview]);
+
+  useEffect(() => {
+    if (refreshNonce > 0) {
+      void loadOverview();
+    }
+  }, [refreshNonce, loadOverview]);
 
   const loadConfigDetail = useCallback(
     async (relPath: string) => {
@@ -423,10 +431,10 @@ export function ModManagerPanel({
             className="w-full rounded-md border border-[var(--border-default)] bg-[var(--bg-base)] p-2.5 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
           />
         ) : (
-          <div className="flex max-h-[300px] flex-col gap-3 overflow-y-auto pr-1">
+          <div className="max-h-[320px] space-y-3 overflow-y-auto pr-1">
             {groupedSettings.map(([section, items]) => (
-              <div key={section} className="flex flex-col gap-1.5">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
+              <div key={section} className="space-y-1.5">
+                <span className="block text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
                   {section}
                 </span>
                 {items.map((setting) => {
@@ -443,6 +451,11 @@ export function ModManagerPanel({
                         <div className="truncate font-mono text-[10px] text-[var(--text-muted)]">
                           {setting.key}
                         </div>
+                        {setting.description && (
+                          <p className="mt-1 text-[11px] leading-snug text-[var(--text-muted)]">
+                            {setting.description}
+                          </p>
+                        )}
                       </div>
 
                       {setting.kind === "bool" ? (

@@ -11,6 +11,7 @@ import {
   RotateCcw,
   ShieldCheck,
   Sparkles,
+  Trash2,
   Upload,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -23,6 +24,8 @@ import { useI18n } from "@/lib/i18n";
 import { isTauri } from "@/lib/platform";
 import { inspectZipTopDir } from "@/lib/zipInspect";
 import {
+  clearGameModBackups,
+  deleteGameModBackup,
   deployGameMod,
   detectInstalledMods,
   listGameModBackups,
@@ -37,6 +40,7 @@ interface ModDeployPanelProps {
   host: string;
   connected: boolean;
   game: SteamGame;
+  onModsChanged?: () => void;
 }
 
 function formatBytes(bytes: number): string {
@@ -53,7 +57,12 @@ function formatTimestamp(unixSecs: number): string {
   return new Date(unixSecs * 1000).toLocaleString();
 }
 
-export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
+export function ModDeployPanel({
+  host,
+  connected,
+  game,
+  onModsChanged,
+}: ModDeployPanelProps) {
   const { t } = useI18n();
   const [target, setTarget] = useState<ModTargetRoot>("game");
   const [subpath, setSubpath] = useState("");
@@ -69,6 +78,8 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
   const [backups, setBackups] = useState<ModBackupManifest[]>([]);
   const [loadingBackups, setLoadingBackups] = useState(false);
   const [restoringId, setRestoringId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [clearingBackups, setClearingBackups] = useState(false);
 
   const [detectedMods, setDetectedMods] = useState<DetectedModItem[]>([]);
   const [loadingDetected, setLoadingDetected] = useState(false);
@@ -232,16 +243,24 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
         stripTopDir,
         onProgress: setProgress,
       });
+      const autoEnabled = res.auto_enabled_dlls ?? [];
+      const autoEnabledSuffix =
+        autoEnabled.length > 0
+          ? ` Auto-enabled in ModEngine2: ${autoEnabled.join(", ")}.`
+          : "";
       setNotice(
-        `Deployed ${res.files_deployed} file${res.files_deployed === 1 ? "" : "s"} (${res.files_overwritten} backed up & overwritten, ${res.files_added} added). Backup ID: ${res.backup_id}`,
+        `Deployed ${res.files_deployed} file${res.files_deployed === 1 ? "" : "s"} (${res.files_overwritten} backed up & overwritten, ${res.files_added} added).${autoEnabledSuffix} Backup ID: ${res.backup_id}`,
       );
       setZeroOverwriteWarning(
-        res.files_overwritten === 0 && res.files_added > 0,
+        res.files_overwritten === 0 &&
+          res.files_added > 0 &&
+          autoEnabled.length === 0,
       );
       setSelectedFile(null);
       setDetectedZipRoot(null);
       setProgress(0);
       await Promise.all([refreshBackups(), refreshDetectedMods()]);
+      onModsChanged?.();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to deploy mod/patch.",
@@ -256,6 +275,7 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
     setRestoringId(backup.backup_id);
     setError(null);
     setNotice(null);
+    setZeroOverwriteWarning(false);
     try {
       const res = await restoreGameModBackup(
         host,
@@ -266,12 +286,49 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
         `Restored backup ${res.backup_id}: ${res.files_restored} original file${res.files_restored === 1 ? "" : "s"} restored, ${res.files_removed} added file${res.files_removed === 1 ? "" : "s"} removed.`,
       );
       await refreshDetectedMods();
+      onModsChanged?.();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to restore backup.",
       );
     } finally {
       setRestoringId(null);
+    }
+  };
+
+  const handleDeleteBackup = async (backup: ModBackupManifest) => {
+    if (!connected) return;
+    setDeletingId(backup.backup_id);
+    setError(null);
+    setNotice(null);
+    setZeroOverwriteWarning(false);
+    try {
+      await deleteGameModBackup(host, game.app_id, backup.backup_id);
+      setNotice(`Removed backup ${backup.backup_id} from history.`);
+      await refreshBackups();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete backup.");
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const handleClearBackups = async () => {
+    if (!connected || backups.length === 0) return;
+    setClearingBackups(true);
+    setError(null);
+    setNotice(null);
+    setZeroOverwriteWarning(false);
+    try {
+      const res = await clearGameModBackups(host, game.app_id);
+      setNotice(
+        `Cleared ${res.deleted_count} saved backup${res.deleted_count === 1 ? "" : "s"}.`,
+      );
+      await refreshBackups();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to clear backups.");
+    } finally {
+      setClearingBackups(false);
     }
   };
 
@@ -598,9 +655,28 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
               <History className="h-4 w-4 text-[var(--accent-primary)]" />
               Mod Backups & Rollback
             </CardTitle>
-            <Badge variant="default" className="text-[10px]">
-              {backups.length} saved
-            </Badge>
+            <div className="flex items-center gap-2">
+              <Badge variant="default" className="text-[10px]">
+                {backups.length} saved
+              </Badge>
+              {backups.length > 0 && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-6 gap-1 px-2 text-[11px] text-[var(--text-muted)] hover:text-[var(--state-error)]"
+                  disabled={
+                    clearingBackups ||
+                    restoringId !== null ||
+                    deletingId !== null
+                  }
+                  onClick={() => void handleClearBackups()}
+                  title="Delete all saved mod backups for this game (does not affect installed game files)"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  {clearingBackups ? "Clearing..." : "Clear All"}
+                </Button>
+              )}
+            </div>
           </div>
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
@@ -635,15 +711,36 @@ export function ModDeployPanel({ host, connected, game }: ModDeployPanelProps) {
                     overwritten, {b.added_files.length} added
                   </p>
                 </div>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={restoringId !== null}
-                  onClick={() => void handleRestore(b)}
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  {restoringId === b.backup_id ? "Restoring..." : "Restore"}
-                </Button>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={
+                      restoringId !== null ||
+                      deletingId !== null ||
+                      clearingBackups
+                    }
+                    onClick={() => void handleRestore(b)}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    {restoringId === b.backup_id ? "Restoring..." : "Restore"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 px-2 text-[var(--text-muted)] hover:text-[var(--state-error)]"
+                    disabled={
+                      restoringId !== null ||
+                      deletingId !== null ||
+                      clearingBackups
+                    }
+                    onClick={() => void handleDeleteBackup(b)}
+                    title={`Delete backup ${b.backup_id}`}
+                    aria-label={`Delete backup ${b.backup_id}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
               </div>
             ))
           )}

@@ -47,6 +47,8 @@ pub struct QuickSetting {
     pub key: String,
     pub value: String,
     pub kind: String, // "bool" | "number" | "string"
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -192,7 +194,7 @@ fn has_allowed_config_ext(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-fn backup_config_file(src: &Path, backup_root: &Path, app_id: &str) -> Result<PathBuf> {
+pub(crate) fn backup_config_file(src: &Path, backup_root: &Path, app_id: &str) -> Result<PathBuf> {
     let dir = backup_root.join("mod-configs").join(app_id);
     fs::create_dir_all(&dir)?;
     let ts = SystemTime::now()
@@ -403,14 +405,23 @@ fn replace_enabled_in_inline_table(block: &str, enabled: bool) -> String {
 pub fn parse_quick_settings(raw: &str) -> Vec<QuickSetting> {
     let mut settings = Vec::new();
     let mut current_section = String::new();
+    let mut pending_comments: Vec<String> = Vec::new();
 
     for (idx, line) in raw.lines().enumerate() {
         let trimmed = line.trim();
-        if trimmed.is_empty()
-            || trimmed.starts_with('#')
-            || trimmed.starts_with(';')
-            || trimmed.starts_with("//")
+        if trimmed.is_empty() {
+            pending_comments.clear();
+            continue;
+        }
+        if let Some(comment_body) = trimmed
+            .strip_prefix("//")
+            .or_else(|| trimmed.strip_prefix('#'))
+            .or_else(|| trimmed.strip_prefix(';'))
         {
+            let text = comment_body.trim();
+            if !text.is_empty() {
+                pending_comments.push(text.to_string());
+            }
             continue;
         }
         if trimmed.starts_with('[') && trimmed.ends_with(']') && !trimmed.contains('=') {
@@ -419,9 +430,11 @@ pub fn parse_quick_settings(raw: &str) -> Vec<QuickSetting> {
                 .trim_end_matches(']')
                 .trim()
                 .to_string();
+            pending_comments.clear();
             continue;
         }
         let Some((lhs, rhs)) = trimmed.split_once('=') else {
+            pending_comments.clear();
             continue;
         };
         let key = lhs.trim();
@@ -431,6 +444,7 @@ pub fn parse_quick_settings(raw: &str) -> Vec<QuickSetting> {
             || key.contains('[')
             || key.len() > 64
         {
+            pending_comments.clear();
             continue;
         }
 
@@ -441,6 +455,7 @@ pub fn parse_quick_settings(raw: &str) -> Vec<QuickSetting> {
             || raw_val.starts_with('{')
             || raw_val.len() > 160
         {
+            pending_comments.clear();
             continue;
         }
 
@@ -453,12 +468,29 @@ pub fn parse_quick_settings(raw: &str) -> Vec<QuickSetting> {
             ("string".to_string(), raw_val.trim_matches('"').to_string())
         };
 
+        let description = if pending_comments.is_empty() {
+            None
+        } else {
+            let joined = pending_comments.join(" ");
+            pending_comments.clear();
+            if joined.len() > 260 {
+                let mut end = 260;
+                while !joined.is_char_boundary(end) {
+                    end -= 1;
+                }
+                Some(format!("{}...", &joined[..end]))
+            } else {
+                Some(joined)
+            }
+        };
+
         settings.push(QuickSetting {
             line: idx,
             section: current_section.clone(),
             key: key.to_string(),
             value: clean_val,
             kind,
+            description,
         });
     }
 
@@ -728,6 +760,102 @@ pub fn toggle_modengine_external_dll_in_toml(
     out.push_str(&formatted);
     out.push_str(&raw[end + 1..]);
     Ok(out)
+}
+
+pub(crate) fn is_builtin_engine_dll(fname_lower: &str) -> bool {
+    let base = fname_lower.strip_suffix(".disabled").unwrap_or(fname_lower);
+    matches!(
+        base,
+        "steam_api64.dll"
+            | "steam_api.dll"
+            | "unityplayer.dll"
+            | "xinputinterface64.dll"
+            | "incontrolnative.dll"
+            | "modengine2.dll"
+            | "bink2w64.dll"
+            | "amd_ags_x64.dll"
+            | "oo2core_6_win64.dll"
+            | "eossdk-win64-shipping.dll"
+            | "scylla_hide.dll"
+            | "hooklibraryx64.dll"
+            | "tomlplusplus.dll"
+    ) || base.starts_with("vcruntime")
+        || base.starts_with("msvcp")
+        || base.starts_with("d3dcompiler")
+}
+
+pub(crate) fn is_known_injector_dll(fname_lower: &str) -> bool {
+    matches!(
+        fname_lower,
+        "dinput8.dll"
+            | "dinput8.dll.disabled"
+            | "version.dll"
+            | "version.dll.disabled"
+            | "winhttp.dll"
+            | "winhttp.dll.disabled"
+            | "dxgi.dll"
+            | "dxgi.dll.disabled"
+    )
+}
+
+pub(crate) fn is_modengine_internal_dll_path(rel_lower: &str) -> bool {
+    rel_lower.contains("modengine2/bin/")
+}
+
+/// Locates the primary ModEngine2 `config_*.toml` for `game_name` inside `base_dir`
+/// (checking `base_dir` first, then 1-level subdirectories such as `ModEngine2/`).
+pub(crate) fn find_primary_modengine_config(base_dir: &Path, game_name: &str) -> Option<PathBuf> {
+    let canonical_base = fs::canonicalize(base_dir).ok()?;
+    let game_name_lower = game_name.to_ascii_lowercase();
+    let mut candidates: Vec<(usize, PathBuf)> = Vec::new();
+
+    let mut dirs_to_check = vec![(canonical_base.clone(), 0usize)];
+    if let Ok(entries) = fs::read_dir(&canonical_base) {
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if p.is_dir() {
+                let lower = entry.file_name().to_string_lossy().to_ascii_lowercase();
+                if !lower.starts_with('.') {
+                    dirs_to_check.push((p, 1));
+                }
+            }
+        }
+    }
+
+    for (dir, depth) in dirs_to_check {
+        let Ok(entries) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Ok(meta) = fs::symlink_metadata(&path) else {
+                continue;
+            };
+            if meta.file_type().is_symlink()
+                || !meta.file_type().is_file()
+                || meta.len() > MAX_CONFIG_FILE_BYTES
+            {
+                continue;
+            }
+            let Some(fname) = path.file_name().and_then(|n| n.to_str()) else {
+                continue;
+            };
+            let lower = fname.to_ascii_lowercase();
+            if lower.starts_with("config_")
+                && lower.ends_with(".toml")
+                && !is_modengine_template_for_other_game(&lower, &game_name_lower)
+            {
+                if let Ok(raw) = fs::read_to_string(&path) {
+                    if find_external_dlls_array_span(&raw).is_some() {
+                        candidates.push((depth, path));
+                    }
+                }
+            }
+        }
+    }
+
+    candidates.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+    candidates.into_iter().next().map(|(_, p)| p)
 }
 
 fn classify_config_kind(
@@ -1071,21 +1199,7 @@ fn scan_mod_manage_overview(
             }
 
             // 2. Toggleable DLL mods inside mod-related folders (or known DLL injectors at root/Game)
-            let is_builtin_engine_dll = matches!(
-                lower.as_str(),
-                "steam_api64.dll"
-                    | "steam_api.dll"
-                    | "unityplayer.dll"
-                    | "xinputinterface64.dll"
-                    | "incontrolnative.dll"
-                    | "modengine2.dll"
-                    | "bink2w64.dll"
-                    | "amd_ags_x64.dll"
-                    | "oo2core_6_win64.dll"
-                    | "eossdk-win64-shipping.dll"
-            ) || lower.starts_with("vcruntime")
-                || lower.starts_with("msvcp")
-                || lower.starts_with("d3dcompiler");
+            let is_builtin = is_builtin_engine_dll(&lower);
             let in_mod_folder = rel_lower.contains("mods/")
                 || rel_lower.contains("mod/")
                 || rel_lower.contains("dll/")
@@ -1093,19 +1207,10 @@ fn scan_mod_manage_overview(
                 || rel_lower.contains("bepinex/plugins/")
                 || rel_lower.starts_with("plugins/")
                 || rel_lower.contains("seamlesscoop/");
-            let is_known_injector = matches!(
-                lower.as_str(),
-                "dinput8.dll"
-                    | "dinput8.dll.disabled"
-                    | "version.dll"
-                    | "version.dll.disabled"
-                    | "winhttp.dll"
-                    | "winhttp.dll.disabled"
-                    | "dxgi.dll"
-                    | "dxgi.dll.disabled"
-            );
+            let is_known_injector = is_known_injector_dll(&lower);
 
-            if !is_builtin_engine_dll
+            if !is_builtin
+                && !is_modengine_internal_dll_path(&rel_lower)
                 && (lower.ends_with(".dll") || lower.ends_with(".dll.disabled"))
             {
                 if (in_mod_folder || is_known_injector) && seen_dlls.insert(rel.clone()) {
@@ -1120,8 +1225,9 @@ fn scan_mod_manage_overview(
                         config_rel_path: None,
                         modengine_config_rel_path: None,
                     });
-                } else if depth == 0 {
-                    // Track root-level DLLs (e.g. AutoPickup.dll sitting next to config_eldenring.toml)
+                } else if depth <= 2 {
+                    // Track root-level & subfolder DLLs (e.g. ermerchant.dll or MyMod/MyMod.dll)
+                    // for ModEngine2 setups
                     root_dll_candidates.push(rel.clone());
                 }
             }
@@ -1379,9 +1485,23 @@ pub async fn toggle_mod(
                 {
                     return Err(anyhow!("ModEngine2 config must be a .toml file"));
                 }
+                let cfg_parent_prefix = Path::new(&config_rel_path)
+                    .parent()
+                    .map(|p| p.to_string_lossy().replace('\\', "/"))
+                    .filter(|s| !s.is_empty());
+                let dll_entry_for_toml = if let Some(prefix) = cfg_parent_prefix {
+                    let norm_eff = effective_dll_rel.replace('\\', "/");
+                    norm_eff
+                        .strip_prefix(&format!("{prefix}/"))
+                        .unwrap_or(&effective_dll_rel)
+                        .to_string()
+                } else {
+                    effective_dll_rel.clone()
+                };
+
                 let raw = fs::read_to_string(&target)?;
                 let updated =
-                    toggle_modengine_external_dll_in_toml(&raw, &effective_dll_rel, enabled)?;
+                    toggle_modengine_external_dll_in_toml(&raw, &dll_entry_for_toml, enabled)?;
                 let backup = backup_config_file(&target, &backup_root, &app_id)?;
                 let tmp = target.with_extension("toml.tmp");
                 fs::write(&tmp, updated)?;
@@ -1712,5 +1832,28 @@ version = "1.7.6"
         assert_eq!(mods[0].size_bytes, 1_048_576);
 
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn parses_crlf_ini_booleans_and_comment_descriptions() {
+        let raw = "[ermerchant]\r\n\r\n; Automatically sell weapons upgraded to the highest level you've gotten on a\r\n; given character. Change to false to make all weapons sold at +0.\r\nauto_upgrade_weapons = true\r\n\r\n; Make everything in the shop cost 0 runes to buy.\r\nall_items_free = false\r\n";
+        let settings = parse_quick_settings(raw);
+        assert_eq!(settings.len(), 2);
+        assert_eq!(settings[0].section, "ermerchant");
+        assert_eq!(settings[0].key, "auto_upgrade_weapons");
+        assert_eq!(settings[0].kind, "bool");
+        assert_eq!(settings[0].value, "true");
+        assert!(settings[0]
+            .description
+            .as_deref()
+            .unwrap_or("")
+            .contains("Automatically sell weapons"));
+        assert_eq!(settings[1].key, "all_items_free");
+        assert_eq!(settings[1].kind, "bool");
+        assert_eq!(settings[1].value, "false");
+        assert_eq!(
+            settings[1].description.as_deref(),
+            Some("Make everything in the shop cost 0 runes to buy.")
+        );
     }
 }

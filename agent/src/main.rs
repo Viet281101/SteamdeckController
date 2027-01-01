@@ -148,7 +148,14 @@ async fn main() -> Result<()> {
             "/api/games/{app_id}/mods/config",
             get(mod_config::read_mod_config).put(mod_config::save_mod_config),
         )
-        .route("/api/games/{app_id}/backups", get(mods::list_mod_backups))
+        .route(
+            "/api/games/{app_id}/backups",
+            get(mods::list_mod_backups).delete(mods::clear_backups),
+        )
+        .route(
+            "/api/games/{app_id}/backups/{backup_id}",
+            delete(mods::delete_backup),
+        )
         .route(
             "/api/games/{app_id}/backups/{backup_id}/restore",
             post(mods::restore_backup),

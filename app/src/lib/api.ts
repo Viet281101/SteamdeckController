@@ -404,6 +404,7 @@ export interface ModDeployResponse {
   files_overwritten: number;
   files_added: number;
   backup_path: string;
+  auto_enabled_dlls?: string[];
 }
 
 export interface ModBackupManifest {
@@ -428,6 +429,11 @@ export interface ModRestoreResponse {
   backup_id: string;
   files_restored: number;
   files_removed: number;
+}
+
+export interface ModBackupDeleteResponse {
+  app_id: string;
+  deleted_count: number;
 }
 
 export interface DetectedModItem {
@@ -556,6 +562,33 @@ export function restoreGameModBackup(
   );
 }
 
+export function deleteGameModBackup(
+  host: string,
+  appId: string,
+  backupId: string,
+): Promise<ModBackupDeleteResponse> {
+  return apiRequest<ModBackupDeleteResponse>(
+    host,
+    `/api/games/${encodeURIComponent(appId)}/backups/${encodeURIComponent(backupId)}`,
+    {
+      method: "DELETE",
+    },
+  );
+}
+
+export function clearGameModBackups(
+  host: string,
+  appId: string,
+): Promise<ModBackupDeleteResponse> {
+  return apiRequest<ModBackupDeleteResponse>(
+    host,
+    `/api/games/${encodeURIComponent(appId)}/backups`,
+    {
+      method: "DELETE",
+    },
+  );
+}
+
 // --- Storage Breakdown & Orphaned Data Cleaner (Phase 3 Unit 3.3) ---
 
 export interface StorageVolume {
@@ -672,6 +705,7 @@ export interface QuickSetting {
   key: string;
   value: string;
   kind: "bool" | "number" | "string" | string;
+  description?: string;
 }
 
 export interface ModConfigFileSummary {
