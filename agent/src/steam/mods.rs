@@ -1,6 +1,10 @@
 use crate::core::http_auth::{require_bearer, HttpApiError};
 use crate::core::ws::AppState;
 use crate::steam::games::scan_steam_games;
+use crate::steam::mod_config::{
+    backup_config_file, find_primary_modengine_config, is_builtin_engine_dll,
+    is_known_injector_dll, is_modengine_internal_dll_path, toggle_modengine_external_dll_in_toml,
+};
 use crate::steam::shortcuts::{backups_dir, steam_root_dir};
 use anyhow::{anyhow, Context, Result};
 use axum::extract::{Multipart, Path as AxumPath, State};
@@ -38,6 +42,7 @@ pub struct ModDeployResponse {
     pub files_overwritten: usize,
     pub files_added: usize,
     pub backup_path: String,
+    pub auto_enabled_dlls: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -52,6 +57,12 @@ pub struct ModRestoreResponse {
     pub backup_id: String,
     pub files_restored: usize,
     pub files_removed: usize,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ModBackupDeleteResponse {
+    pub app_id: String,
+    pub deleted_count: usize,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -236,6 +247,111 @@ struct DeployParams {
     backup_root: PathBuf,
 }
 
+#[allow(clippy::too_many_arguments)]
+fn auto_register_modengine_dlls(
+    base_dir: &Path,
+    target_dir: &Path,
+    game_name: &str,
+    app_id: &str,
+    deployed_rel_paths: &[PathBuf],
+    backup_root: &Path,
+    backup_files_dir: &Path,
+    backed_up_files: &mut Vec<String>,
+) -> Vec<String> {
+    let candidate_dlls: Vec<PathBuf> = deployed_rel_paths
+        .iter()
+        .filter(|rel| {
+            let rel_str = rel.to_string_lossy().replace('\\', "/");
+            let rel_lower = rel_str.to_ascii_lowercase();
+            let Some(fname) = rel.file_name().and_then(|n| n.to_str()) else {
+                return false;
+            };
+            let fname_lower = fname.to_ascii_lowercase();
+            fname_lower.ends_with(".dll")
+                && !is_builtin_engine_dll(&fname_lower)
+                && !is_known_injector_dll(&fname_lower)
+                && !is_modengine_internal_dll_path(&rel_lower)
+        })
+        .cloned()
+        .collect();
+
+    if candidate_dlls.is_empty() {
+        return Vec::new();
+    }
+
+    let Some(cfg_path) = find_primary_modengine_config(base_dir, game_name) else {
+        return Vec::new();
+    };
+    let Some(cfg_dir) = cfg_path.parent() else {
+        return Vec::new();
+    };
+    let Ok(canonical_cfg_dir) = fs::canonicalize(cfg_dir) else {
+        return Vec::new();
+    };
+    let Ok(orig_raw) = fs::read_to_string(&cfg_path) else {
+        return Vec::new();
+    };
+
+    let mut updated_raw = orig_raw.clone();
+    let mut enabled_dlls = Vec::new();
+
+    for rel in candidate_dlls {
+        let full_dll = target_dir.join(&rel);
+        let Ok(canon_dll) = fs::canonicalize(&full_dll) else {
+            continue;
+        };
+        let Ok(rel_to_cfg) = canon_dll.strip_prefix(&canonical_cfg_dir) else {
+            continue;
+        };
+        let rel_to_cfg_str = rel_to_cfg.to_string_lossy().replace('\\', "/");
+        if let Ok(next_raw) =
+            toggle_modengine_external_dll_in_toml(&updated_raw, &rel_to_cfg_str, true)
+        {
+            if next_raw != updated_raw {
+                updated_raw = next_raw;
+                enabled_dlls.push(rel_to_cfg_str);
+            }
+        }
+    }
+
+    if updated_raw == orig_raw || enabled_dlls.is_empty() {
+        return Vec::new();
+    }
+
+    // Back up config_*.toml so Restore cleanly rolls back the auto-registration as well.
+    let backed_up_in_manifest = if let Ok(cfg_rel_to_target) = cfg_path.strip_prefix(target_dir) {
+        let rel_str = cfg_rel_to_target.to_string_lossy().replace('\\', "/");
+        if !backed_up_files.contains(&rel_str) {
+            let backup_dest = backup_files_dir.join(cfg_rel_to_target);
+            if let Some(parent) = backup_dest.parent() {
+                let _ = fs::create_dir_all(parent);
+            }
+            if fs::copy(&cfg_path, &backup_dest).is_ok() {
+                backed_up_files.push(rel_str);
+                true
+            } else {
+                false
+            }
+        } else {
+            true
+        }
+    } else {
+        false
+    };
+
+    if !backed_up_in_manifest && backup_config_file(&cfg_path, backup_root, app_id).is_err() {
+        return Vec::new();
+    }
+
+    let tmp = cfg_path.with_extension("toml.tmp");
+    if fs::write(&tmp, &updated_raw).is_ok() && fs::rename(&tmp, &cfg_path).is_ok() {
+        enabled_dlls
+    } else {
+        let _ = fs::remove_file(&tmp);
+        Vec::new()
+    }
+}
+
 fn deploy_staged_mod(params: DeployParams) -> Result<ModDeployResponse> {
     let target_dir = resolve_target_dir(&params.base_dir, &params.subpath)?;
     let backup_id = generate_backup_id();
@@ -246,6 +362,7 @@ fn deploy_staged_mod(params: DeployParams) -> Result<ModDeployResponse> {
 
     let mut backed_up_files = Vec::new();
     let mut added_files = Vec::new();
+    let mut deployed_rel_paths = Vec::new();
 
     let is_zip = params.extract_zip
         && params
@@ -321,6 +438,7 @@ fn deploy_staged_mod(params: DeployParams) -> Result<ModDeployResponse> {
                 .with_context(|| format!("failed to write {}", dest.display()))?;
             io::copy(&mut entry, &mut out)
                 .with_context(|| format!("failed to extract {}", dest.display()))?;
+            deployed_rel_paths.push(final_rel);
         }
     } else {
         let rel = PathBuf::from(&params.source_filename);
@@ -336,6 +454,7 @@ fn deploy_staged_mod(params: DeployParams) -> Result<ModDeployResponse> {
         )?;
         fs::copy(&params.staged_file, &dest)
             .with_context(|| format!("failed to copy mod file to {}", dest.display()))?;
+        deployed_rel_paths.push(rel);
     }
 
     let created_at = SystemTime::now()
@@ -346,6 +465,21 @@ fn deploy_staged_mod(params: DeployParams) -> Result<ModDeployResponse> {
     let files_overwritten = backed_up_files.len();
     let files_added = added_files.len();
     let files_deployed = files_overwritten + files_added;
+
+    let auto_enabled_dlls = if params.target_root_kind == "game" {
+        auto_register_modengine_dlls(
+            &params.base_dir,
+            &target_dir,
+            &params.game_name,
+            &params.app_id,
+            &deployed_rel_paths,
+            &params.backup_root,
+            &backup_files_dir,
+            &mut backed_up_files,
+        )
+    } else {
+        Vec::new()
+    };
 
     let manifest = ModBackupManifest {
         backup_id: backup_id.clone(),
@@ -372,6 +506,7 @@ fn deploy_staged_mod(params: DeployParams) -> Result<ModDeployResponse> {
         files_overwritten,
         files_added,
         backup_path: backup_dir.display().to_string(),
+        auto_enabled_dlls,
     })
 }
 
@@ -611,6 +746,99 @@ pub async fn list_mod_backups(
             .map_err(|e| HttpApiError::internal(format!("failed to list backups: {e}")))?;
 
     Ok(Json(ModBackupsListResponse { app_id, backups }))
+}
+
+fn delete_mod_backup_dir(backup_root: &Path, app_id: &str, backup_id: &str) -> Result<usize> {
+    let app_root = mods_backups_root(backup_root, app_id);
+    let backup_dir = app_root.join(backup_id);
+    if !backup_dir.exists() {
+        return Err(anyhow!("backup '{backup_id}' not found"));
+    }
+    let canon_root = fs::canonicalize(&app_root)?;
+    let canon_target = fs::canonicalize(&backup_dir)?;
+    if !canon_target.starts_with(&canon_root) || canon_target == canon_root {
+        return Err(anyhow!("backup path escapes app backup directory"));
+    }
+    fs::remove_dir_all(&canon_target)
+        .with_context(|| format!("failed to delete backup {}", canon_target.display()))?;
+    Ok(1)
+}
+
+fn clear_mod_backups_for_app(backup_root: &Path, app_id: &str) -> Result<usize> {
+    let app_root = mods_backups_root(backup_root, app_id);
+    if !app_root.is_dir() {
+        return Ok(0);
+    }
+    let canon_root = fs::canonicalize(&app_root)?;
+    let mut deleted = 0usize;
+    for entry in fs::read_dir(&canon_root)?.flatten() {
+        let p = entry.path();
+        if let Ok(canon) = fs::canonicalize(&p) {
+            if canon.starts_with(&canon_root) && canon != canon_root && canon.is_dir() {
+                fs::remove_dir_all(&canon)
+                    .with_context(|| format!("failed to remove {}", canon.display()))?;
+                deleted += 1;
+            }
+        }
+    }
+    Ok(deleted)
+}
+
+pub async fn delete_backup(
+    headers: HeaderMap,
+    State(state): State<AppState>,
+    AxumPath((app_id, backup_id)): AxumPath<(String, String)>,
+) -> Result<Json<ModBackupDeleteResponse>, HttpApiError> {
+    require_bearer(&headers, &state).await?;
+
+    if !is_valid_app_id(&app_id) {
+        return Err(HttpApiError::bad_request(
+            "app_id must be a numeric Steam AppID",
+        ));
+    }
+    if !is_valid_backup_id(&backup_id) {
+        return Err(HttpApiError::bad_request("invalid backup_id"));
+    }
+
+    let app_id_clone = app_id.clone();
+    let deleted_count = tokio::task::spawn_blocking(move || {
+        delete_mod_backup_dir(&backups_dir(), &app_id_clone, &backup_id)
+    })
+    .await
+    .map_err(|e| HttpApiError::internal(format!("delete backup task failed: {e}")))?
+    .map_err(|e| HttpApiError::bad_request(format!("delete backup failed: {e}")))?;
+
+    Ok(Json(ModBackupDeleteResponse {
+        app_id,
+        deleted_count,
+    }))
+}
+
+pub async fn clear_backups(
+    headers: HeaderMap,
+    State(state): State<AppState>,
+    AxumPath(app_id): AxumPath<String>,
+) -> Result<Json<ModBackupDeleteResponse>, HttpApiError> {
+    require_bearer(&headers, &state).await?;
+
+    if !is_valid_app_id(&app_id) {
+        return Err(HttpApiError::bad_request(
+            "app_id must be a numeric Steam AppID",
+        ));
+    }
+
+    let app_id_clone = app_id.clone();
+    let deleted_count = tokio::task::spawn_blocking(move || {
+        clear_mod_backups_for_app(&backups_dir(), &app_id_clone)
+    })
+    .await
+    .map_err(|e| HttpApiError::internal(format!("clear backups task failed: {e}")))?
+    .map_err(|e| HttpApiError::bad_request(format!("clear backups failed: {e}")))?;
+
+    Ok(Json(ModBackupDeleteResponse {
+        app_id,
+        deleted_count,
+    }))
 }
 
 pub async fn restore_backup(
@@ -1022,6 +1250,122 @@ mod tests {
         })
         .unwrap_err();
         assert!(err.to_string().contains("unsafe path"));
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn auto_enables_modengine_dll_on_deploy_and_restores_config() {
+        let base = temp_test_dir("modengine-auto-dll");
+        let game_dir = base.join("eldenring_offline");
+        let backup_root = base.join("backups");
+        fs::create_dir_all(&game_dir).unwrap();
+
+        let orig_toml = r#"[modengine]
+debug = false
+external_dlls = [ "Zibinha_DropRate.dll" ]
+
+[extension.mod_loader]
+enabled = true
+mods = [
+    { enabled = true, name = "default", path = "mod" }
+]
+"#;
+        let cfg_path = game_dir.join("config_eldenring.toml");
+        fs::write(&cfg_path, orig_toml).unwrap();
+
+        let zip_path = base.join("ermerchant.zip");
+        {
+            let f = File::create(&zip_path).unwrap();
+            let mut zw = ZipWriter::new(f);
+            let opts = SimpleFileOptions::default();
+            zw.start_file("ermerchant.dll", opts).unwrap();
+            zw.write_all(b"MZ-DLL").unwrap();
+            zw.start_file("ermerchant.ini", opts).unwrap();
+            zw.write_all(b"[ermerchant]\nall_items_free = true\n")
+                .unwrap();
+            zw.finish().unwrap();
+        }
+
+        let resp = deploy_staged_mod(DeployParams {
+            app_id: "3175367545".into(),
+            game_name: "ELDEN RING (Offline Mod)".into(),
+            target_root_kind: "game".into(),
+            base_dir: game_dir.clone(),
+            subpath: "".into(),
+            staged_file: zip_path,
+            source_filename: "ermerchant.zip".into(),
+            extract_zip: true,
+            strip_top_dir: false,
+            backup_root: backup_root.clone(),
+        })
+        .unwrap();
+
+        assert_eq!(resp.files_deployed, 2);
+        assert_eq!(resp.files_added, 2);
+        assert_eq!(resp.auto_enabled_dlls, vec!["ermerchant.dll".to_string()]);
+        let updated_toml = fs::read_to_string(&cfg_path).unwrap();
+        assert!(updated_toml.contains("Zibinha_DropRate.dll"));
+        assert!(updated_toml.contains("ermerchant.dll"));
+
+        let restored = restore_mod_backup(&backup_root, "3175367545", &resp.backup_id).unwrap();
+        assert_eq!(restored.files_restored, 1);
+        assert_eq!(restored.files_removed, 2);
+        assert!(!game_dir.join("ermerchant.dll").exists());
+        assert!(!game_dir.join("ermerchant.ini").exists());
+        assert_eq!(fs::read_to_string(&cfg_path).unwrap(), orig_toml);
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn deletes_single_and_clears_all_mod_backups() {
+        let base = temp_test_dir("mod-backup-clean");
+        let game_dir = base.join("game");
+        let backup_root = base.join("backups");
+        fs::create_dir_all(&game_dir).unwrap();
+
+        let staged1 = base.join("a.txt");
+        fs::write(&staged1, b"A").unwrap();
+        let r1 = deploy_staged_mod(DeployParams {
+            app_id: "1245620".into(),
+            game_name: "Test".into(),
+            target_root_kind: "game".into(),
+            base_dir: game_dir.clone(),
+            subpath: "".into(),
+            staged_file: staged1,
+            source_filename: "a.txt".into(),
+            extract_zip: false,
+            strip_top_dir: false,
+            backup_root: backup_root.clone(),
+        })
+        .unwrap();
+
+        let staged2 = base.join("b.txt");
+        fs::write(&staged2, b"B").unwrap();
+        let _r2 = deploy_staged_mod(DeployParams {
+            app_id: "1245620".into(),
+            game_name: "Test".into(),
+            target_root_kind: "game".into(),
+            base_dir: game_dir.clone(),
+            subpath: "".into(),
+            staged_file: staged2,
+            source_filename: "b.txt".into(),
+            extract_zip: false,
+            strip_top_dir: false,
+            backup_root: backup_root.clone(),
+        })
+        .unwrap();
+
+        assert_eq!(load_backups_for_app(&backup_root, "1245620").len(), 2);
+
+        let deleted_one = delete_mod_backup_dir(&backup_root, "1245620", &r1.backup_id).unwrap();
+        assert_eq!(deleted_one, 1);
+        assert_eq!(load_backups_for_app(&backup_root, "1245620").len(), 1);
+
+        let cleared = clear_mod_backups_for_app(&backup_root, "1245620").unwrap();
+        assert_eq!(cleared, 1);
+        assert_eq!(load_backups_for_app(&backup_root, "1245620").len(), 0);
 
         let _ = fs::remove_dir_all(&base);
     }

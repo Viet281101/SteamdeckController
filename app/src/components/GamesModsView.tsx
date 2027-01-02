@@ -90,6 +90,7 @@ export function GamesModsView({
   const [launchDraft, setLaunchDraft] = useState("");
   const [savingLaunch, setSavingLaunch] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [modRefreshNonce, setModRefreshNonce] = useState(0);
 
   const fetchGames = useCallback(async () => {
     if (!connected) return;
@@ -298,7 +299,10 @@ export function GamesModsView({
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => void fetchGames()}
+              onClick={() => {
+                void fetchGames();
+                setModRefreshNonce((n) => n + 1);
+              }}
               disabled={loading}
             >
               <RefreshCw
@@ -650,6 +654,7 @@ export function GamesModsView({
                 host={host}
                 connected={connected}
                 game={selectedGame}
+                refreshNonce={modRefreshNonce}
               />
 
               {/* Safe Mod & Localization Deployment + Rollback (Unit 3.2) */}
@@ -657,6 +662,7 @@ export function GamesModsView({
                 host={host}
                 connected={connected}
                 game={selectedGame}
+                onModsChanged={() => setModRefreshNonce((n) => n + 1)}
               />
 
               {/* Non-Steam & Proton Save Game Backup / Restore (Unit 6.3b) */}
