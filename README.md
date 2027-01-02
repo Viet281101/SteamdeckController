@@ -9,17 +9,31 @@
 
 Control, mod, and maintain your Steam Deck from any laptop, phone, or tablet on your LAN — **without ever leaving Gaming Mode**.
 
-<!-- Demo Showcase: Drop your GIF, video link, or screenshots below -->
-<!-- ![SteamDeck Controller Demo](docs/assets/demo.gif) -->
-> *Demo video & screenshots coming soon.*
+![SteamDeck Controller — Home Dashboard](screenshot/screenshot_1_home.png)
 
 ## Highlights
 
 - **Remote Input in Gaming Mode:** Type, paste, use mouse Pointer Lock, and press Steam / `...` buttons via `/dev/uinput`.
-- **Games, Mods & Localization:** Drag-and-drop mod/patch `.zip`s with automatic backups, 1-click rollback, ModEngine2/DLL toggles, and Launch Options editing.
-- **Apps & VPN:** 1-click Flathub installs, `.AppImage` → Steam shortcut deployment, and OpenVPN / VPN Gate switching.
+- **Games, Mods & Localization:** Drag-and-drop mod/patch `.zip`s with automatic backups, 1-click rollback, ModEngine2/DLL auto-enable & toggles, quick config editing, and Launch Options.
+- **Apps, Shortcuts & VPN:** 1-click Flathub installs, `.AppImage` deployment, Steam Non-Steam Shortcuts (`shortcuts.vdf`) manager, and OpenVPN / VPN Gate switching.
 - **Deck Health & Maintenance:** Live battery/thermal diagnostics, orphaned `compatdata` / `shadercache` cleanup, and an embedded mini terminal.
 - **Desktop App + Zero-Install Web UI:** Lightweight Tauri v2 desktop app or open `http://steamdeck.local:39420/` directly from any browser on LAN.
+
+## Screenshots
+
+| Games, Mods & Config Editor | Remote Input (Gaming Mode) |
+| :---: | :---: |
+| ![Games & Mods](screenshot/screenshot_3_mods.png) | ![Remote Input](screenshot/screenshot_6_remote.png) |
+| **Storage & Orphan Cleaner** | **OpenVPN & VPN Gate** |
+| ![Maintenance](screenshot/screenshot_4_maintenance.png) | ![VPN](screenshot/screenshot_2_vpn.png) |
+
+<details>
+<summary><b>Embedded Konsole (PTY Terminal)</b></summary>
+<br />
+
+![Embedded Terminal](screenshot/screenshot_5_konsole.png)
+
+</details>
 
 ## Quick Install
 
