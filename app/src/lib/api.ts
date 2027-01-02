@@ -263,6 +263,81 @@ export function deleteAppImage(
   );
 }
 
+export interface NonSteamShortcutEntry {
+  app_id: string;
+  app_name: string;
+  exe: string;
+  start_dir: string;
+  launch_options: string;
+  exe_exists: boolean;
+}
+
+export interface ShortcutsListResponse {
+  shortcuts: NonSteamShortcutEntry[];
+}
+
+export interface ShortcutMutationResponse {
+  ok: boolean;
+  app_id: string;
+  users_updated: number;
+  backup_paths: string[];
+  shortcuts: NonSteamShortcutEntry[];
+}
+
+export function listNonSteamShortcuts(
+  host: string,
+): Promise<ShortcutsListResponse> {
+  return apiRequest<ShortcutsListResponse>(host, "/api/shortcuts");
+}
+
+export function createNonSteamShortcut(
+  host: string,
+  payload: {
+    app_name: string;
+    exe: string;
+    start_dir: string;
+    launch_options: string;
+  },
+): Promise<ShortcutMutationResponse> {
+  return apiRequest<ShortcutMutationResponse>(host, "/api/shortcuts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateNonSteamShortcut(
+  host: string,
+  appId: string,
+  payload: {
+    app_name: string;
+    exe: string;
+    start_dir: string;
+    launch_options: string;
+  },
+): Promise<ShortcutMutationResponse> {
+  return apiRequest<ShortcutMutationResponse>(
+    host,
+    `/api/shortcuts/${encodeURIComponent(appId)}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function deleteNonSteamShortcut(
+  host: string,
+  appId: string,
+): Promise<ShortcutMutationResponse> {
+  return apiRequest<ShortcutMutationResponse>(
+    host,
+    `/api/shortcuts/${encodeURIComponent(appId)}`,
+    { method: "DELETE" },
+  );
+}
+
 export function installAppImage(
   host: string,
   file: File,

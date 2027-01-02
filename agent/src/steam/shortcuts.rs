@@ -1,4 +1,10 @@
+use crate::core::http_auth::{require_bearer, HttpApiError};
+use crate::core::ws::AppState;
 use anyhow::{anyhow, Context, Result};
+use axum::extract::{Path as AxumPath, State};
+use axum::http::HeaderMap;
+use axum::Json;
+use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -24,13 +30,46 @@ pub struct ShortcutsUpdateResult {
     pub backup_paths: Vec<String>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct NonSteamShortcut {
     pub app_id: String,
     pub app_name: String,
     pub exe: String,
     pub start_dir: String,
     pub launch_options: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct NonSteamShortcutItem {
+    pub app_id: String,
+    pub app_name: String,
+    pub exe: String,
+    pub start_dir: String,
+    pub launch_options: String,
+    pub exe_exists: bool,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ShortcutsListResponse {
+    pub shortcuts: Vec<NonSteamShortcutItem>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UpdateShortcutRequest {
+    pub app_name: String,
+    pub exe: String,
+    pub start_dir: String,
+    #[serde(default)]
+    pub launch_options: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ShortcutMutationResponse {
+    pub ok: bool,
+    pub app_id: String,
+    pub users_updated: usize,
+    pub backup_paths: Vec<String>,
+    pub shortcuts: Vec<NonSteamShortcutItem>,
 }
 
 pub fn steam_root_dir() -> PathBuf {
@@ -294,6 +333,412 @@ pub fn update_shortcut_launch_options_for_all_users(
     })
 }
 
+fn expand_tilde_path(raw: &str) -> String {
+    let trimmed = raw.trim().trim_matches('"');
+    if let Some(rest) = trimmed.strip_prefix("~/") {
+        let home = std::env::var("HOME").unwrap_or_else(|_| "/home/deck".to_string());
+        format!("{}/{rest}", home.trim_end_matches('/'))
+    } else if trimmed == "~" {
+        std::env::var("HOME").unwrap_or_else(|_| "/home/deck".to_string())
+    } else {
+        trimmed.to_string()
+    }
+}
+
+fn validate_vdf_shortcut_fields(
+    app_name: &str,
+    exe: &str,
+    start_dir: &str,
+    launch_options: &str,
+) -> Result<()> {
+    if app_name.contains('\0')
+        || exe.contains('\0')
+        || start_dir.contains('\0')
+        || launch_options.contains('\0')
+    {
+        return Err(anyhow!("shortcut fields cannot contain null bytes"));
+    }
+    if app_name.contains('\n')
+        || app_name.contains('\r')
+        || exe.contains('\n')
+        || exe.contains('\r')
+        || start_dir.contains('\n')
+        || start_dir.contains('\r')
+    {
+        return Err(anyhow!("shortcut name and paths cannot contain newlines"));
+    }
+    Ok(())
+}
+
+fn is_shared_launcher_exe(exe: &str) -> bool {
+    let base = Path::new(exe.trim_matches('"'))
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    matches!(
+        base.as_str(),
+        "flatpak" | "env" | "sh" | "bash" | "zsh" | "python" | "python3" | "wine" | "wine64"
+    )
+}
+
+fn shortcut_matches_appid(fields: &[(String, VdfValue)], target_id: u32) -> bool {
+    let stored = fields.iter().find_map(|(k, v)| {
+        if k.eq_ignore_ascii_case("appid") {
+            if let VdfValue::Int(id) = v {
+                return Some(*id);
+            }
+        }
+        None
+    });
+    let computed = match (
+        get_str_field_ci(fields, "Exe"),
+        get_str_field_ci(fields, "AppName"),
+    ) {
+        (Some(e), Some(n)) => Some(compute_shortcut_appid(e, n)),
+        _ => None,
+    };
+    stored == Some(target_id) || computed == Some(target_id)
+}
+
+fn backup_and_write_vdf(
+    vdf_path: &Path,
+    backup_root: &Path,
+    steam_id: &str,
+    root: &VdfValue,
+) -> Result<String> {
+    fs::create_dir_all(backup_root)
+        .with_context(|| format!("failed to create backup dir {}", backup_root.display()))?;
+    let ts = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let backup_path = backup_root.join(format!("shortcuts-{steam_id}-{ts}.vdf"));
+    fs::copy(vdf_path, &backup_path).with_context(|| {
+        format!(
+            "failed to backup {} to {}",
+            vdf_path.display(),
+            backup_path.display()
+        )
+    })?;
+
+    let encoded = serialize_binary_vdf(root);
+    let tmp_path = vdf_path.with_extension("vdf.tmp");
+    fs::write(&tmp_path, encoded)
+        .with_context(|| format!("failed to write {}", tmp_path.display()))?;
+    fs::rename(&tmp_path, vdf_path)
+        .with_context(|| format!("failed to replace {}", vdf_path.display()))?;
+
+    Ok(backup_path.display().to_string())
+}
+
+/// Updates `AppName`, `Exe`, `StartDir`, and `LaunchOptions` for a Non-Steam shortcut matching `app_id`.
+pub fn update_shortcut_for_all_users(
+    steam_root: &Path,
+    backup_root: &Path,
+    app_id: &str,
+    spec: &ShortcutSpec,
+) -> Result<ShortcutsUpdateResult> {
+    let target_id: u32 = app_id
+        .parse()
+        .map_err(|_| anyhow!("invalid Non-Steam AppID '{app_id}'"))?;
+    let clean_name = spec.app_name.trim();
+    let clean_exe = expand_tilde_path(&spec.exe);
+    if clean_name.is_empty() {
+        return Err(anyhow!("shortcut name cannot be empty"));
+    }
+    if clean_exe.is_empty() {
+        return Err(anyhow!("shortcut executable path cannot be empty"));
+    }
+    let clean_start = expand_tilde_path(&spec.start_dir);
+    let clean_opts = spec.launch_options.trim();
+    validate_vdf_shortcut_fields(clean_name, &clean_exe, &clean_start, clean_opts)?;
+    let effective_start = if clean_start.is_empty() {
+        Path::new(&clean_exe)
+            .parent()
+            .map(|p| p.display().to_string())
+            .unwrap_or_default()
+    } else {
+        clean_start
+    };
+    let quoted_exe = format!("\"{clean_exe}\"");
+    let quoted_dir = format!("\"{effective_start}\"");
+
+    let users = find_steam_userdata_dirs(steam_root);
+    let mut backup_paths = Vec::new();
+    let mut users_updated = 0usize;
+
+    for (steam_id, user_dir) in users {
+        let vdf_path = user_dir.join("config/shortcuts.vdf");
+        if !vdf_path.is_file() {
+            continue;
+        }
+        let existing = fs::read(&vdf_path)
+            .with_context(|| format!("failed to read {}", vdf_path.display()))?;
+        if existing.is_empty() {
+            continue;
+        }
+        let mut root = parse_binary_vdf(&existing)
+            .with_context(|| format!("failed to parse {}", vdf_path.display()))?;
+
+        let mut modified = false;
+        if let VdfValue::Map(root_entries) = &mut root {
+            if let Some((_, VdfValue::Map(shortcuts))) = root_entries
+                .iter_mut()
+                .find(|(k, _)| k.eq_ignore_ascii_case("shortcuts"))
+            {
+                for (_, val) in shortcuts.iter_mut() {
+                    if let VdfValue::Map(fields) = val {
+                        if shortcut_matches_appid(fields, target_id) {
+                            set_field_ci(fields, "AppName", VdfValue::Str(clean_name.to_string()));
+                            set_field_ci(fields, "Exe", VdfValue::Str(quoted_exe.clone()));
+                            set_field_ci(fields, "StartDir", VdfValue::Str(quoted_dir.clone()));
+                            set_field_ci(
+                                fields,
+                                "LaunchOptions",
+                                VdfValue::Str(spec.launch_options.trim().to_string()),
+                            );
+                            modified = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        if modified {
+            let backup = backup_and_write_vdf(&vdf_path, backup_root, &steam_id, &root)?;
+            backup_paths.push(backup);
+            users_updated += 1;
+        }
+    }
+
+    Ok(ShortcutsUpdateResult {
+        users_updated,
+        backup_paths,
+    })
+}
+
+/// Removes a Non-Steam shortcut matching `app_id` from every Steam user's `shortcuts.vdf`,
+/// re-indexing remaining entries and creating a timestamped backup first.
+pub fn delete_shortcut_for_all_users(
+    steam_root: &Path,
+    backup_root: &Path,
+    app_id: &str,
+) -> Result<ShortcutsUpdateResult> {
+    let target_id: u32 = app_id
+        .parse()
+        .map_err(|_| anyhow!("invalid Non-Steam AppID '{app_id}'"))?;
+    let users = find_steam_userdata_dirs(steam_root);
+    let mut backup_paths = Vec::new();
+    let mut users_updated = 0usize;
+
+    for (steam_id, user_dir) in users {
+        let vdf_path = user_dir.join("config/shortcuts.vdf");
+        if !vdf_path.is_file() {
+            continue;
+        }
+        let existing = fs::read(&vdf_path)
+            .with_context(|| format!("failed to read {}", vdf_path.display()))?;
+        if existing.is_empty() {
+            continue;
+        }
+        let mut root = parse_binary_vdf(&existing)
+            .with_context(|| format!("failed to parse {}", vdf_path.display()))?;
+
+        let mut modified = false;
+        if let VdfValue::Map(root_entries) = &mut root {
+            if let Some((_, VdfValue::Map(shortcuts))) = root_entries
+                .iter_mut()
+                .find(|(k, _)| k.eq_ignore_ascii_case("shortcuts"))
+            {
+                let orig_len = shortcuts.len();
+                shortcuts.retain(|(_, val)| match val {
+                    VdfValue::Map(fields) => !shortcut_matches_appid(fields, target_id),
+                    _ => true,
+                });
+                if shortcuts.len() != orig_len {
+                    for (idx, (key, _)) in shortcuts.iter_mut().enumerate() {
+                        *key = idx.to_string();
+                    }
+                    modified = true;
+                }
+            }
+        }
+
+        if modified {
+            let backup = backup_and_write_vdf(&vdf_path, backup_root, &steam_id, &root)?;
+            backup_paths.push(backup);
+            users_updated += 1;
+        }
+    }
+
+    Ok(ShortcutsUpdateResult {
+        users_updated,
+        backup_paths,
+    })
+}
+
+fn collect_shortcut_items(steam_root: &Path) -> Vec<NonSteamShortcutItem> {
+    let mut items: Vec<NonSteamShortcutItem> = list_non_steam_shortcuts(steam_root)
+        .into_iter()
+        .map(|s| {
+            let exe_exists = !s.exe.is_empty() && Path::new(&s.exe).exists();
+            NonSteamShortcutItem {
+                app_id: s.app_id,
+                app_name: s.app_name,
+                exe: s.exe,
+                start_dir: s.start_dir,
+                launch_options: s.launch_options,
+                exe_exists,
+            }
+        })
+        .collect();
+    items.sort_by_key(|s| s.app_name.to_lowercase());
+    items
+}
+
+pub async fn list_shortcuts_handler(
+    headers: HeaderMap,
+    State(state): State<AppState>,
+) -> Result<Json<ShortcutsListResponse>, HttpApiError> {
+    require_bearer(&headers, &state).await?;
+    let shortcuts = tokio::task::spawn_blocking(|| collect_shortcut_items(&steam_root_dir()))
+        .await
+        .map_err(|e| HttpApiError::internal(format!("shortcuts scan task failed: {e}")))?;
+    Ok(Json(ShortcutsListResponse { shortcuts }))
+}
+
+pub async fn create_shortcut_handler(
+    headers: HeaderMap,
+    State(state): State<AppState>,
+    Json(req): Json<UpdateShortcutRequest>,
+) -> Result<Json<ShortcutMutationResponse>, HttpApiError> {
+    require_bearer(&headers, &state).await?;
+    let clean_name = req.app_name.trim().to_string();
+    let clean_exe = expand_tilde_path(&req.exe);
+    if clean_name.is_empty() {
+        return Err(HttpApiError::bad_request("shortcut name cannot be empty"));
+    }
+    if clean_exe.is_empty() {
+        return Err(HttpApiError::bad_request(
+            "shortcut executable path cannot be empty",
+        ));
+    }
+    let clean_start = expand_tilde_path(&req.start_dir);
+    let clean_opts = req.launch_options.trim().to_string();
+    if let Err(e) = validate_vdf_shortcut_fields(&clean_name, &clean_exe, &clean_start, &clean_opts)
+    {
+        return Err(HttpApiError::bad_request(e.to_string()));
+    }
+    let effective_start = if clean_start.is_empty() {
+        Path::new(&clean_exe)
+            .parent()
+            .map(|p| p.display().to_string())
+            .unwrap_or_default()
+    } else {
+        clean_start
+    };
+
+    let (app_id, res, shortcuts) = tokio::task::spawn_blocking(move || -> Result<_> {
+        let root = steam_root_dir();
+        let spec = ShortcutSpec {
+            app_name: clean_name.clone(),
+            exe: clean_exe.clone(),
+            start_dir: effective_start,
+            launch_options: clean_opts,
+        };
+        let res = upsert_shortcut_for_all_users(&root, &backups_dir(), &spec)?;
+        let quoted_exe = format!("\"{clean_exe}\"");
+        let app_id = compute_shortcut_appid(&quoted_exe, &clean_name).to_string();
+        let shortcuts = collect_shortcut_items(&root);
+        Ok((app_id, res, shortcuts))
+    })
+    .await
+    .map_err(|e| HttpApiError::internal(format!("create shortcut task failed: {e}")))?
+    .map_err(|e| HttpApiError::bad_request(e.to_string()))?;
+
+    Ok(Json(ShortcutMutationResponse {
+        ok: true,
+        app_id,
+        users_updated: res.users_updated,
+        backup_paths: res.backup_paths,
+        shortcuts,
+    }))
+}
+
+pub async fn update_shortcut_handler(
+    headers: HeaderMap,
+    State(state): State<AppState>,
+    AxumPath(app_id): AxumPath<String>,
+    Json(req): Json<UpdateShortcutRequest>,
+) -> Result<Json<ShortcutMutationResponse>, HttpApiError> {
+    require_bearer(&headers, &state).await?;
+    if app_id.parse::<u32>().is_err() {
+        return Err(HttpApiError::bad_request("invalid Non-Steam AppID"));
+    }
+
+    let app_id_clone = app_id.clone();
+    let (res, shortcuts) = tokio::task::spawn_blocking(move || -> Result<_> {
+        let root = steam_root_dir();
+        let spec = ShortcutSpec {
+            app_name: req.app_name,
+            exe: req.exe,
+            start_dir: req.start_dir,
+            launch_options: req.launch_options,
+        };
+        let res = update_shortcut_for_all_users(&root, &backups_dir(), &app_id_clone, &spec)?;
+        if res.users_updated == 0 {
+            return Err(anyhow!("shortcut AppID {app_id_clone} not found"));
+        }
+        let shortcuts = collect_shortcut_items(&root);
+        Ok((res, shortcuts))
+    })
+    .await
+    .map_err(|e| HttpApiError::internal(format!("update shortcut task failed: {e}")))?
+    .map_err(|e| HttpApiError::bad_request(e.to_string()))?;
+
+    Ok(Json(ShortcutMutationResponse {
+        ok: true,
+        app_id,
+        users_updated: res.users_updated,
+        backup_paths: res.backup_paths,
+        shortcuts,
+    }))
+}
+
+pub async fn delete_shortcut_handler(
+    headers: HeaderMap,
+    State(state): State<AppState>,
+    AxumPath(app_id): AxumPath<String>,
+) -> Result<Json<ShortcutMutationResponse>, HttpApiError> {
+    require_bearer(&headers, &state).await?;
+    if app_id.parse::<u32>().is_err() {
+        return Err(HttpApiError::bad_request("invalid Non-Steam AppID"));
+    }
+
+    let app_id_clone = app_id.clone();
+    let (res, shortcuts) = tokio::task::spawn_blocking(move || -> Result<_> {
+        let root = steam_root_dir();
+        let res = delete_shortcut_for_all_users(&root, &backups_dir(), &app_id_clone)?;
+        if res.users_updated == 0 {
+            return Err(anyhow!("shortcut AppID {app_id_clone} not found"));
+        }
+        let shortcuts = collect_shortcut_items(&root);
+        Ok((res, shortcuts))
+    })
+    .await
+    .map_err(|e| HttpApiError::internal(format!("delete shortcut task failed: {e}")))?
+    .map_err(|e| HttpApiError::bad_request(e.to_string()))?;
+
+    Ok(Json(ShortcutMutationResponse {
+        ok: true,
+        app_id,
+        users_updated: res.users_updated,
+        backup_paths: res.backup_paths,
+        shortcuts,
+    }))
+}
+
 /// Upserts a Non-Steam shortcut into every Steam user's `shortcuts.vdf`, creating a timestamped backup first.
 pub fn upsert_shortcut_for_all_users(
     steam_root: &Path,
@@ -406,13 +851,18 @@ pub fn upsert_shortcut_in_vdf(root: &mut VdfValue, spec: &ShortcutSpec) {
     let quoted_dir = format!("\"{}\"", spec.start_dir.trim_matches('"'));
     let appid = compute_shortcut_appid(&quoted_exe, &spec.app_name);
 
-    // Update existing entry if matching Exe path
+    // Update existing entry if matching Exe path (for shared launchers like /usr/bin/flatpak,
+    // also require AppName to match so distinct Flatpak apps do not overwrite each other).
+    let shared_launcher = is_shared_launcher_exe(&spec.exe);
     for (_, val) in shortcuts_map.iter_mut() {
         if let VdfValue::Map(fields) = val {
             let same_exe = get_str_field_ci(fields, "Exe")
                 .map(|e| e.trim_matches('"') == spec.exe.trim_matches('"'))
                 .unwrap_or(false);
-            if same_exe {
+            let same_name = get_str_field_ci(fields, "AppName")
+                .map(|n| n.eq_ignore_ascii_case(&spec.app_name))
+                .unwrap_or(false);
+            if same_exe && (!shared_launcher || same_name) {
                 set_field_ci(fields, "AppName", VdfValue::Str(spec.app_name.clone()));
                 set_field_ci(fields, "Exe", VdfValue::Str(quoted_exe));
                 set_field_ci(fields, "StartDir", VdfValue::Str(quoted_dir));
@@ -691,5 +1141,131 @@ mod tests {
         assert_eq!(shortcut_entries(&parsed).len(), 2);
 
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn updates_and_deletes_shortcuts_with_backup_and_reindexing() {
+        let tmp = std::env::temp_dir().join(format!(
+            "deck_agent_vdf_crud_{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let steam_root = tmp.join("Steam");
+        let cfg_dir = steam_root.join("userdata/12345/config");
+        let backup_dir = tmp.join("backups");
+        fs::create_dir_all(&cfg_dir).unwrap();
+
+        let vdf_path = cfg_dir.join("shortcuts.vdf");
+        upsert_shortcut_file(
+            &vdf_path,
+            &backup_dir,
+            "12345",
+            &ShortcutSpec {
+                app_name: "CanhCutTeamLauncher".to_string(),
+                exe: "/home/deck/Downloads/CanhCutTeamLauncher.exe".to_string(),
+                start_dir: "/home/deck/Downloads".to_string(),
+                launch_options: String::new(),
+            },
+        )
+        .unwrap();
+        upsert_shortcut_file(
+            &vdf_path,
+            &backup_dir,
+            "12345",
+            &ShortcutSpec {
+                app_name: "ELDEN RING (Offline Mod)".to_string(),
+                exe: "/home/deck/ModEngine2/launchmod_eldenring.bat".to_string(),
+                start_dir: "/home/deck/ModEngine2".to_string(),
+                launch_options: "WINEDLLOVERRIDES=dinput8=n,b %command%".to_string(),
+            },
+        )
+        .unwrap();
+
+        let listed = list_non_steam_shortcuts(&steam_root);
+        assert_eq!(listed.len(), 2);
+        let cct = listed
+            .iter()
+            .find(|s| s.app_name == "CanhCutTeamLauncher")
+            .unwrap();
+
+        // Update name & launch options
+        let upd = update_shortcut_for_all_users(
+            &steam_root,
+            &backup_dir,
+            &cct.app_id,
+            &ShortcutSpec {
+                app_name: "CanhCut Launcher".to_string(),
+                exe: "/home/deck/Tools/CanhCutTeamLauncher.exe".to_string(),
+                start_dir: "/home/deck/Tools".to_string(),
+                launch_options: "PROTON_LOG=1 %command%".to_string(),
+            },
+        )
+        .unwrap();
+        assert_eq!(upd.users_updated, 1);
+        assert_eq!(upd.backup_paths.len(), 1);
+
+        let after_upd = list_non_steam_shortcuts(&steam_root);
+        let updated_cct = after_upd.iter().find(|s| s.app_id == cct.app_id).unwrap();
+        assert_eq!(updated_cct.app_name, "CanhCut Launcher");
+        assert_eq!(updated_cct.exe, "/home/deck/Tools/CanhCutTeamLauncher.exe");
+        assert_eq!(updated_cct.launch_options, "PROTON_LOG=1 %command%");
+
+        // Delete CanhCut shortcut -> ELDEN RING remains and is re-indexed to "0"
+        let del = delete_shortcut_for_all_users(&steam_root, &backup_dir, &cct.app_id).unwrap();
+        assert_eq!(del.users_updated, 1);
+        assert_eq!(del.backup_paths.len(), 1);
+
+        let after_del = list_non_steam_shortcuts(&steam_root);
+        assert_eq!(after_del.len(), 1);
+        assert_eq!(after_del[0].app_name, "ELDEN RING (Offline Mod)");
+
+        let raw_vdf = parse_binary_vdf(&fs::read(&vdf_path).unwrap()).unwrap();
+        if let VdfValue::Map(root_entries) = raw_vdf {
+            let (_, VdfValue::Map(shortcuts_map)) = root_entries
+                .iter()
+                .find(|(k, _)| k.eq_ignore_ascii_case("shortcuts"))
+                .unwrap()
+            else {
+                panic!("shortcuts map missing");
+            };
+            assert_eq!(shortcuts_map.len(), 1);
+            assert_eq!(shortcuts_map[0].0, "0");
+        }
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn preserves_distinct_flatpak_shortcuts_and_validates_fields() {
+        let mut root = empty_shortcuts_root();
+        upsert_shortcut_in_vdf(
+            &mut root,
+            &ShortcutSpec {
+                app_name: "Vesktop".to_string(),
+                exe: "/usr/bin/flatpak".to_string(),
+                start_dir: "/usr/bin".to_string(),
+                launch_options: "run dev.vencord.Vesktop".to_string(),
+            },
+        );
+        upsert_shortcut_in_vdf(
+            &mut root,
+            &ShortcutSpec {
+                app_name: "Heroic".to_string(),
+                exe: "/usr/bin/flatpak".to_string(),
+                start_dir: "/usr/bin".to_string(),
+                launch_options: "run com.heroicgameslauncher.hgl".to_string(),
+            },
+        );
+        assert_eq!(shortcut_entries(&root).len(), 2);
+
+        assert!(validate_vdf_shortcut_fields("Bad\0Name", "/bin/true", "/bin", "").is_err());
+        assert!(validate_vdf_shortcut_fields("Bad\nName", "/bin/true", "/bin", "").is_err());
+        assert!(validate_vdf_shortcut_fields("Good", "/bin/true", "/bin", "--flag").is_ok());
+
+        let expanded = expand_tilde_path("~/Apps/run-app.sh");
+        assert!(expanded.ends_with("/Apps/run-app.sh"));
+        assert!(!expanded.starts_with("~/"));
     }
 }
