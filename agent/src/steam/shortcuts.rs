@@ -333,6 +333,55 @@ pub fn update_shortcut_launch_options_for_all_users(
     })
 }
 
+fn expand_tilde_path(raw: &str) -> String {
+    let trimmed = raw.trim().trim_matches('"');
+    if let Some(rest) = trimmed.strip_prefix("~/") {
+        let home = std::env::var("HOME").unwrap_or_else(|_| "/home/deck".to_string());
+        format!("{}/{rest}", home.trim_end_matches('/'))
+    } else if trimmed == "~" {
+        std::env::var("HOME").unwrap_or_else(|_| "/home/deck".to_string())
+    } else {
+        trimmed.to_string()
+    }
+}
+
+fn validate_vdf_shortcut_fields(
+    app_name: &str,
+    exe: &str,
+    start_dir: &str,
+    launch_options: &str,
+) -> Result<()> {
+    if app_name.contains('\0')
+        || exe.contains('\0')
+        || start_dir.contains('\0')
+        || launch_options.contains('\0')
+    {
+        return Err(anyhow!("shortcut fields cannot contain null bytes"));
+    }
+    if app_name.contains('\n')
+        || app_name.contains('\r')
+        || exe.contains('\n')
+        || exe.contains('\r')
+        || start_dir.contains('\n')
+        || start_dir.contains('\r')
+    {
+        return Err(anyhow!("shortcut name and paths cannot contain newlines"));
+    }
+    Ok(())
+}
+
+fn is_shared_launcher_exe(exe: &str) -> bool {
+    let base = Path::new(exe.trim_matches('"'))
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    matches!(
+        base.as_str(),
+        "flatpak" | "env" | "sh" | "bash" | "zsh" | "python" | "python3" | "wine" | "wine64"
+    )
+}
+
 fn shortcut_matches_appid(fields: &[(String, VdfValue)], target_id: u32) -> bool {
     let stored = fields.iter().find_map(|(k, v)| {
         if k.eq_ignore_ascii_case("appid") {
@@ -394,21 +443,23 @@ pub fn update_shortcut_for_all_users(
         .parse()
         .map_err(|_| anyhow!("invalid Non-Steam AppID '{app_id}'"))?;
     let clean_name = spec.app_name.trim();
-    let clean_exe = spec.exe.trim().trim_matches('"');
+    let clean_exe = expand_tilde_path(&spec.exe);
     if clean_name.is_empty() {
         return Err(anyhow!("shortcut name cannot be empty"));
     }
     if clean_exe.is_empty() {
         return Err(anyhow!("shortcut executable path cannot be empty"));
     }
-    let clean_start = spec.start_dir.trim().trim_matches('"');
+    let clean_start = expand_tilde_path(&spec.start_dir);
+    let clean_opts = spec.launch_options.trim();
+    validate_vdf_shortcut_fields(clean_name, &clean_exe, &clean_start, clean_opts)?;
     let effective_start = if clean_start.is_empty() {
-        Path::new(clean_exe)
+        Path::new(&clean_exe)
             .parent()
             .map(|p| p.display().to_string())
             .unwrap_or_default()
     } else {
-        clean_start.to_string()
+        clean_start
     };
     let quoted_exe = format!("\"{clean_exe}\"");
     let quoted_dir = format!("\"{effective_start}\"");
@@ -564,7 +615,7 @@ pub async fn create_shortcut_handler(
 ) -> Result<Json<ShortcutMutationResponse>, HttpApiError> {
     require_bearer(&headers, &state).await?;
     let clean_name = req.app_name.trim().to_string();
-    let clean_exe = req.exe.trim().trim_matches('"').to_string();
+    let clean_exe = expand_tilde_path(&req.exe);
     if clean_name.is_empty() {
         return Err(HttpApiError::bad_request("shortcut name cannot be empty"));
     }
@@ -573,7 +624,12 @@ pub async fn create_shortcut_handler(
             "shortcut executable path cannot be empty",
         ));
     }
-    let clean_start = req.start_dir.trim().trim_matches('"').to_string();
+    let clean_start = expand_tilde_path(&req.start_dir);
+    let clean_opts = req.launch_options.trim().to_string();
+    if let Err(e) = validate_vdf_shortcut_fields(&clean_name, &clean_exe, &clean_start, &clean_opts)
+    {
+        return Err(HttpApiError::bad_request(e.to_string()));
+    }
     let effective_start = if clean_start.is_empty() {
         Path::new(&clean_exe)
             .parent()
@@ -582,7 +638,6 @@ pub async fn create_shortcut_handler(
     } else {
         clean_start
     };
-    let clean_opts = req.launch_options.trim().to_string();
 
     let (app_id, res, shortcuts) = tokio::task::spawn_blocking(move || -> Result<_> {
         let root = steam_root_dir();
@@ -796,13 +851,18 @@ pub fn upsert_shortcut_in_vdf(root: &mut VdfValue, spec: &ShortcutSpec) {
     let quoted_dir = format!("\"{}\"", spec.start_dir.trim_matches('"'));
     let appid = compute_shortcut_appid(&quoted_exe, &spec.app_name);
 
-    // Update existing entry if matching Exe path
+    // Update existing entry if matching Exe path (for shared launchers like /usr/bin/flatpak,
+    // also require AppName to match so distinct Flatpak apps do not overwrite each other).
+    let shared_launcher = is_shared_launcher_exe(&spec.exe);
     for (_, val) in shortcuts_map.iter_mut() {
         if let VdfValue::Map(fields) = val {
             let same_exe = get_str_field_ci(fields, "Exe")
                 .map(|e| e.trim_matches('"') == spec.exe.trim_matches('"'))
                 .unwrap_or(false);
-            if same_exe {
+            let same_name = get_str_field_ci(fields, "AppName")
+                .map(|n| n.eq_ignore_ascii_case(&spec.app_name))
+                .unwrap_or(false);
+            if same_exe && (!shared_launcher || same_name) {
                 set_field_ci(fields, "AppName", VdfValue::Str(spec.app_name.clone()));
                 set_field_ci(fields, "Exe", VdfValue::Str(quoted_exe));
                 set_field_ci(fields, "StartDir", VdfValue::Str(quoted_dir));
@@ -1175,5 +1235,37 @@ mod tests {
         }
 
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn preserves_distinct_flatpak_shortcuts_and_validates_fields() {
+        let mut root = empty_shortcuts_root();
+        upsert_shortcut_in_vdf(
+            &mut root,
+            &ShortcutSpec {
+                app_name: "Vesktop".to_string(),
+                exe: "/usr/bin/flatpak".to_string(),
+                start_dir: "/usr/bin".to_string(),
+                launch_options: "run dev.vencord.Vesktop".to_string(),
+            },
+        );
+        upsert_shortcut_in_vdf(
+            &mut root,
+            &ShortcutSpec {
+                app_name: "Heroic".to_string(),
+                exe: "/usr/bin/flatpak".to_string(),
+                start_dir: "/usr/bin".to_string(),
+                launch_options: "run com.heroicgameslauncher.hgl".to_string(),
+            },
+        );
+        assert_eq!(shortcut_entries(&root).len(), 2);
+
+        assert!(validate_vdf_shortcut_fields("Bad\0Name", "/bin/true", "/bin", "").is_err());
+        assert!(validate_vdf_shortcut_fields("Bad\nName", "/bin/true", "/bin", "").is_err());
+        assert!(validate_vdf_shortcut_fields("Good", "/bin/true", "/bin", "--flag").is_ok());
+
+        let expanded = expand_tilde_path("~/Apps/run-app.sh");
+        assert!(expanded.ends_with("/Apps/run-app.sh"));
+        assert!(!expanded.starts_with("~/"));
     }
 }
