@@ -100,6 +100,14 @@ async fn main() -> Result<()> {
             post(files::install_appimage).layer(DefaultBodyLimit::disable()),
         )
         .route("/api/appimage/{filename}", delete(files::delete_appimage))
+        .route(
+            "/api/shortcuts",
+            get(shortcuts::list_shortcuts_handler).post(shortcuts::create_shortcut_handler),
+        )
+        .route(
+            "/api/shortcuts/{app_id}",
+            put(shortcuts::update_shortcut_handler).delete(shortcuts::delete_shortcut_handler),
+        )
         .route("/api/proton/installed", get(proton::list_installed_proton))
         .route("/api/proton/releases", get(proton::list_ge_proton_releases))
         .route("/api/proton/install", post(proton::install_ge_proton))
